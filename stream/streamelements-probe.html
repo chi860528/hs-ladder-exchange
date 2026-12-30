@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://astro.streamelements.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>西陵珩 Twitch 兌換偵測器</title>
+<style>
+:root{color-scheme:dark;--bg:#0c111b;--panel:#151f2c;--line:#2a3b50;--text:#edf3fa;--muted:#9daec2;--gold:#f4c46b;--good:#57d2a5;font:16px/1.6 system-ui,-apple-system,"Noto Sans TC",sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#1f3246,#0c111b 60%);color:var(--text)}main{max-width:1000px;margin:auto;padding:24px}h1{font-size:30px;line-height:1.2;margin:0}p{margin:8px 0;color:var(--muted)}.tag{color:var(--gold);font-size:13px}.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:14px;margin-top:18px}.panel{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px}h2{margin:0 0 10px;font-size:20px}label{display:block;font-size:14px;color:var(--muted);margin-top:12px}input,select,button,textarea{font:inherit;color:var(--text);background:#1c2a3a;border:1px solid #3a526b;border-radius:7px;padding:9px 12px}input:not([type=checkbox]),select,textarea{width:100%;margin-top:5px}button{font-weight:700;cursor:pointer;min-height:43px}button.primary{background:var(--gold);color:#1d180b;border-color:var(--gold)}button:disabled{opacity:.5;cursor:default}.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.check{display:flex;gap:8px;align-items:flex-start}.state{border:1px solid var(--line);padding:12px 15px;margin-top:14px;border-radius:9px}.state strong{color:var(--good)}.counts{display:flex;gap:12px;align-items:center;margin:10px 0}.num{font-size:36px;font-weight:800;letter-spacing:-.04em;color:var(--good)}textarea{font-family:ui-monospace,monospace;font-size:12px;color:#d5e3ef;min-height:320px;resize:vertical}.card{border-left:2px solid var(--gold);padding:9px 12px;margin-top:15px;background:#26251f;color:#d7d2c6;font-size:13px}small{font-size:12px;color:var(--muted)}.warning{color:var(--gold)}@media(max-width:750px){main{padding:12px}.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main><header><div class="tag">NAGI LIVE · STREAM ELEMENTS DIAGNOSTICS</div><h1>西陵珩｜Twitch 忠誠點數偵測</h1><p>只讀驗證工具 · 不扣點、不建立獎勵、不認列股東、不上傳結果。</p></header>
+<div class="grid"><section class="panel"><h2>連接自己的 StreamElements</h2><p>在 StreamElements Dashboard 切換至 <strong>@linheng0310</strong> 的 Twitch 頻道，並取得該頻道的 Overlay Token。先使用 Overlay Token，若不具備活動事件權限才改用具備 activities:read 的憑證。</p>
+<label>Token 類型<select id="tokenType"><option value="apikey">Overlay Token (apikey)</option><option value="oauth2">OAuth2（activities:read）</option><option value="jwt">JWT（私密，僅本機使用）</option></select></label>
+<label>Token（只在你自己的本機輸入）<input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="請勿貼至聊天"></label>
+<label>StreamElements Channel ID（有的話輸入）<input id="room" type="text" autocomplete="off" spellcheck="false" placeholder="留空，由認證的 token 解析"></label>
+<label>測試獎勵名稱（選填）<input id="reward" type="text" placeholder="皓賢觀察股東席" maxlength="70"></label>
+<label class="check"><input id="confirm" type="checkbox">我已切換到西陵珩 @linheng0310 的 Twitch 帳戶，並在自己電腦的本機 HTML 開啟本頁。</label>
+<div class="buttons"><button class="primary" id="connect">開始只讀監聽</button><button id="stop" disabled>斷開</button><button id="simulate">使用虛構事件測試</button></div>
+<div class="state"><strong id="status">尚未連接</strong><p id="detail">測試按鈕無須 Token，不會發出任何網路請求。</p></div>
+<div class="card">Token 只會透過加密 WebSocket 傳送給官方 astro.streamelements.com。輸入後即清除畫面欄位，不寫入瀏覽器儲存、不顯示在報告中。此工具不會接收或輸出非原生兌換活動的內容。</div></section>
+<section class="panel"><h2>已確認的事件結構</h2><div class="counts"><div class="num" id="n">0</div><div class="muted">原生兌換活動（去重後）<br><small>不是股東數，也不是已完成的購買</small></div></div><p>當測試獎勵收到一次真正的兌換通知，將顯示是否提供穩定的使用者 ID、獎勵 ID、兌換 ID 與完成狀態。報告只含欄位名稱、布林值和已知狀態，不含觀眾名稱、訊息、Token 或完整 ID。</p>
+<textarea id="report" readonly aria-label="去識別化事件報告">等待事件；可先按「使用虛構事件測試」。</textarea>
+<div class="buttons"><button id="download" disabled>下載去識別化報告</button></div><small>把下載的 JSON 報告交給花枝丸即可。不要傳送完整的 StreamElements 設定畫面或 Token。</small></section></div>
+<p><small>資料來源：StreamElements Developers，channel.activities · Twitch channelPointsRedemption。此工具不會假定 Activity Feed 已完成兌換，真正股東認列須先核對事件欄位。斷線期間事件可能未捕捉，不能當作完整交易紀錄。</small></p></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),topic="channel.activities",endpoint="wss://astro.streamelements.com/",cleanKey=k=>typeof k==="string"&&/^[A-Za-z0-9_]{1,60}$/.test(k);
+let ws=null,connected=false,canonical="",seen=new Set(),lastReport=null,expectedRoom="",wantedTitle="";
+function reportFor(msg,room,rewardTitle="",simulation=false){
+ const a=msg?.data,d=a?.data;if(msg?.type!=="message"||msg.topic!==topic||a?.provider!=="twitch"||a?.type!=="channelPointsRedemption"||typeof d!=="object"||d===null||typeof room!=="string"||msg.room!==room||a.channel!==room)return null;
+ const fields=[],statuses=[],ids=[],titleCandidates=[];function walk(o,path,depth){if(depth>5||fields.length>=180||o==null||typeof o!=="object"||Array.isArray(o))return;for(const [k,v] of Object.entries(o)){if(!cleanKey(k))continue;const n=path+"."+k,t=v===null?"null":Array.isArray(v)?"array":typeof v;fields.push({field:n,type:t});if(/status|state/i.test(k)&&typeof v==="string"&&["FULFILLED","UNFULFILLED","CANCELED","CANCELLED","PENDING","COMPLETED"].includes(v.toUpperCase()))statuses.push({field:n,value:v.toUpperCase()});if(/^(id|_id|.*id)$/i.test(k)&&typeof v==="string"&&v.length>0)ids.push(n);if(/(title|rewardname|reward_name|itemname|name)$/i.test(k)&&typeof v==="string"&&v.length<=150)titleCandidates.push([n,v]);if(t==="object")walk(v,n,depth+1);}}walk(a,"data",0);
+ const matches=rewardTitle?titleCandidates.filter(([_,v])=>v.trim()===rewardTitle.trim()).map(([n])=>n):[];
+ const stableActivityId=typeof a.activityId==="string"&&a.activityId?a.activityId:typeof a._id==="string"&&a._id?a._id:null;
+ const report={schemaVersion:1,simulation,source:"StreamElements channel.activities",provider:"twitch",type:"channelPointsRedemption",roomAndChannelMatch:true,activityIdPresent:Boolean(stableActivityId),providerUserIdPresent:typeof d.providerId==="string"&&d.providerId.length>0,possibleIdFields:ids,statusFields:statuses,testRewardMatches:rewardTitle?matches:null,fieldTypes:fields};return {key:stableActivityId,report}
+}
+function setState(s,t,good=false){$("status").textContent=s;$("status").style.color=good?"#57d2a5":"#f4c46b";$("detail").textContent=t}
+function show(report,real){lastReport=report;$("report").value=JSON.stringify(report,null,2);$("download").disabled=false;if(real){$("n").textContent=seen.size;setState("收到原生兌換活動","已產生去識別化結構；尚未認列股東或確認兌換完成。",true)}else setState("虛構測試通過","此報告是人工測試資料，不能證明實際 Twitch 事件已到達。",true)}
+function stop(){if(ws){ws.onclose=null;ws.close();ws=null}connected=false;canonical="";$("connect").disabled=false;$("stop").disabled=true;setState("已停止","不再接收事件。已產生的去識別化報告仍可下載。")}
+$("stop").onclick=stop;
+$("simulate").onclick=()=>{const mock={type:"message",topic,room:"demo-room",data:{provider:"twitch",type:"channelPointsRedemption",channel:"demo-room",activityId:"FAKE123",data:{providerId:"FAKE-user",reward:{id:"FAKE-reward",title:"皓賢觀察股東席"},redemptionId:"FAKE-redemption",status:"FULFILLED",displayName:"example",userInput:"not shown"}}};const x=reportFor(mock,"demo-room","皓賢觀察股東席",true);show(x.report,false)}
+$("connect").onclick=()=>{
+ if(location.protocol!=="file:"){setState("請使用下載的本機 HTML","為避免把 Token 放在網站，正式連線只允許 file: 本機版本。");return}
+ if(!$("confirm").checked){setState("請先確認頻道","選擇西陵珩的 Twitch 帳戶，並勾選確認。");return}
+ let token=$("token").value.trim(),tokenType=$("tokenType").value;expectedRoom=$("room").value.trim();wantedTitle=$("reward").value.trim();
+ if(!token||token.length>10000||!/^[A-Za-z0-9_.~+-]+$/.test(token)){setState("憑證格式不正確","請在本機貼上正確 Token，不要傳給任何人。");return}
+ if(expectedRoom&&!/^[a-zA-Z0-9_-]{1,100}$/.test(expectedRoom)){setState("Channel ID 格式不正確","請重新確認或留空。");return}
+ $("token").value="";$("connect").disabled=true;$("stop").disabled=false;seen=new Set();$("n").textContent="0";lastReport=null;$("download").disabled=true;$("report").value="等待正式事件...";
+ setState("建立加密連線","只連接 StreamElements 官方 WebSocket。");
+ let sock;try{sock=new WebSocket(endpoint);ws=sock}catch{token="";stop();return};
+ const nonce="nagi-read-probe-1";
+ const clear=()=>{token=""};const timer=setTimeout(()=>{if(!connected&&ws===sock){clear();sock.close();setState("認證逾時","請確認本機網路與 StreamElements Token。");}},20000);
+ sock.onmessage=e=>{if(ws!==sock)return;let m;try{m=JSON.parse(e.data)}catch{return}
+  if(m.type==="welcome"){const data={topic,token,token_type:tokenType};if(expectedRoom)data.room=expectedRoom;sock.send(JSON.stringify({type:"subscribe",nonce,data}));clear();return}
+  if(m.type==="response"&&m.nonce===nonce){clear();clearTimeout(timer);if(m.error||m.data?.topic!==topic||typeof m.data?.room!=="string"||(expectedRoom&&m.data.room!==expectedRoom)){setState("訂閱未通過","請確認 Token 具有 activities:read 且來源是正確 Twitch 頻道。");sock.close();return}canonical=m.data.room;connected=true;setState("已連接 StreamElements","等待西陵珩指定獎勵的測試兌換活動；目前不會建立股東。",true);return}
+  if(m.type==="reconnect"){clear();setState("服務要求重新連線","請按斷開後重新開始監聽，勿依賴斷線期間的結果。");sock.close();return}
+  if(!connected)return;const result=reportFor(m,canonical,wantedTitle);if(!result)return;
+  if(result.key){if(seen.has(result.key))return;seen.add(result.key);}
+  show(result.report,true);if(!result.key)$("detail").textContent="活動沒有可驗證的穩定 ID；僅產生報告，不計入去重數。";
+ };
+ sock.onerror=()=>{clear();clearTimeout(timer);setState("連線錯誤","請確認本機網路、Token 權限與 StreamElements 是否在線。")};
+ sock.onclose=()=>{clear();clearTimeout(timer);if(ws===sock){ws=null;connected=false;canonical="";$("connect").disabled=false;$("stop").disabled=true;if($("status").textContent==="已連接 StreamElements"||$("status").textContent==="收到原生兌換活動")setState("連線已中斷","先確認測試結果，再重新監聽。")}};
+};
+$("download").onclick=()=>{if(!lastReport)return;const link=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify(lastReport,null,2)],{type:"application/json"}));link.href=u;link.download=(lastReport.simulation?"NAGI-demo-schema":"NAGI-SE-redemption-schema")+".json";link.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+</script></body></html>

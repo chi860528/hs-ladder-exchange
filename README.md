@@ -59,3 +59,11 @@ npm run stream:live
 [Streamer.bot WebSocket 事件](https://docs.streamer.bot/api/websocket/events/twitch/reward-redemption) · [完成或取消事件](https://docs.streamer.bot/api/websocket/events/twitch/reward-redemption-updated) · [Twitch EventSub](https://dev.twitch.tv/docs/eventsub/reference/channel-points)。
 
 現有正式股票頁的即時 API 不受影響。店內 Demo 使用與股價相同的排名公式，但是測試名次與持有數是模擬，不扣實際點數。實際兌換連線須由使用者授權後做端對端驗證；本次測試僅使用 synthetic events。
+
+### 使用現成 StreamElements（備選方案，優先驗證）
+
+Nightbot 可維持原樣。StreamElements 官方 Astro WebSocket 有 `channel.activities` 中的原生 Twitch `channelPointsRedemption` 活動，但公開文件未列出該活動的完整獎勵 ID、兌換 ID 及完成狀態。不能只憑收到 Activity Feed 事件就把觀眾算成股東。
+
+本機工具：下載並在自己的電腦以 Chrome 開啟 `stream/streamelements-probe.html`；網站上託管的版本不能啟用正式連線（僅接受 file:）。預設 Overlay Token，若活動讀取權限不足，可用透過 OAuth2 應用授權的 `activities:read` 或其他具有相同權限、只在本機使用的 token。請勿把任何 token 或完整個資上傳到 GitHub、ChatGPT 或其他聊天工具。切換至西陵珩的 Twitch 頻道並開始只讀監聽，在測試獎勵有一筆真實活動時下載去識別化 JSON 報告。只有取得可驗證的指定 reward 和穩定 redemption ID、完成狀態，才設計自動認列；缺少時保留人工確認或直接 Twitch EventSub。真實資料尚未接入現行股東計數。
+
+官方文件：[Activity Topic](https://docs.streamelements.com/websockets/topics/channel-activities) · [Astro WebSocket](https://docs.streamelements.com/websockets)。
