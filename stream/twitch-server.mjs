@@ -1,3 +1,4 @@
+import {archiveDaily,activitySummary,attribution} from "./market-tape.mjs";
 import http from "node:http";
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,readdirSync,copyFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
@@ -59,7 +60,7 @@ const sockets=createSocketManager({
 });
 function halt(){sockets.stop()}
 function connect(){sockets.start()}
-function commitQuote(projected){if(!projected)return;if(projected.changed){saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
+function commitQuote(projected){if(!projected)return;if(projected.changed){archiveDaily(projected.state);saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
 function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:"v12"}))}
 function recordEvent(data){
  const now=Date.now(),key="r:"+data.redemptionId;
@@ -95,8 +96,8 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&u.pathname==="/")return reply(res,statusPage());
   if(req.method==="GET"&&u.pathname==="/quotes")return reply(res,quotesHtml);
   if(req.method==="GET"&&u.pathname==="/trend")return reply(res,trendHtml);
-  if(req.method==="GET"&&u.pathname==="/api/ticker")return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q),regions:regionalStatus(regions)}),200,"application/json; charset=utf-8");
-  if(req.method==="GET"&&u.pathname==="/api/quotes")return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");
+  if(req.method==="GET"&&u.pathname==="/api/ticker")return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q),regions:regionalStatus(regions),points:inverseState.points.slice(-120).map(({t,season,seriesId,long,inverse})=>({t,season,seriesId,long,inverse}))}),200,"application/json; charset=utf-8");
+  if(req.method==="GET"&&u.pathname==="/api/quotes")return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity:activitySummary(ledger),connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");
   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname)){return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'))}
   if(req.method==="GET"&&u.pathname==="/admin"){
    const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin="));

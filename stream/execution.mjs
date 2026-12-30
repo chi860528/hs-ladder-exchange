@@ -4,6 +4,7 @@ import {advanceInverse,taipeiDay} from "./inverse.mjs";
 import {marketQuoteV10,sentimentEpoch} from "./sentiment.mjs";
 import {projectBreadth,priceBreadth} from "./breadth.mjs";
 import {marketQuoteV11,marketQuoteV12} from "./flow.mjs";
+import {eventImpact} from "./market-tape.mjs";
 // Project exactly the quote pair that will be published, without touching live state.
 export function projectMarket(ledger,raw,previous,inverseState,{event=false,now=Date.now(),model="v9"}={}){
  if(!freshQuote(raw,now))return null;
@@ -35,15 +36,17 @@ const ref=(q,side,now)=>{const r=quoteForInstrument(q,side,now);return r?{...r,q
 export function completeClaim(candidate,key,live,state,now=Date.now(),model="v9"){
  const e=candidate.events[key];if(e?.state!=="awaiting_quote")return null;
  const side=entryInstrument(e),before=ref(live,side,now);if(!before)return null;
+ const beforeMarket=model==="v12"?marketQuoteV12(candidate,live,now):null;
  e.state="granted";e.reference=before;if(model==="v10"||model==="v11"||model==="v12")e.sentimentEpoch=sentimentEpoch(candidate,Math.min(now,e.fulfilledEventAt??e.fulfilledAt??now)).id;
  let projected=projectMarket(candidate,live,live,state,{event:true,now,model});
  const after=projected&&ref(projected.quote,side,now);
  if(!after){e.state="awaiting_quote";e.reference=null;delete e.sentimentEpoch;return null}
- e.reference=after;e.executionBasis="afterImpact";e.referenceAt=now;return projected;
+ e.reference=after;e.executionBasis="afterImpact";e.referenceAt=now;if(beforeMarket)e.impact=eventImpact(beforeMarket,projected.quote);return projected;
 }
 export function executeSwitch(candidate,sw,live,state,now=Date.now(),model="v9"){
+ const beforeMarket=model==="v12"?marketQuoteV12(candidate,live,now):null;
  if(model==="v10"||model==="v11"||model==="v12")sw.sentimentEpoch=sentimentEpoch(candidate,now).id;(candidate.switches??=[]).push(sw);const projected=projectMarket(candidate,live,live,state,{event:true,now,model});
  const after=projected&&ref(projected.quote,sw.to,now);
  if(!after)throw Error("人氣反映後新方向無有效行情，換邊尚未執行。請稍後再試。");
- sw.reference=after;sw.executionBasis="afterImpact";sw.referenceAt=now;return projected;
+ sw.reference=after;sw.executionBasis="afterImpact";sw.referenceAt=now;if(beforeMarket)sw.impact=eventImpact(beforeMarket,projected.quote);return projected;
 }
