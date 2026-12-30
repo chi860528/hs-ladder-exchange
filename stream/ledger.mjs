@@ -1,3 +1,4 @@
+import {activeLots} from "./positions.mjs";
 export const price = rank => 100 * Math.pow(100 / rank, 0.25);
 const idOk = x => typeof x === "string" && /^[A-Za-z0-9_-]{1,90}$/.test(x);
 export const unitsFor = (config,rewardId) => {const n=config.rewardUnits ? (Object.hasOwn(config.rewardUnits,rewardId)?config.rewardUnits[rewardId]:0) : rewardId===config.rewardId?1:0;return Number.isSafeInteger(n)&&n>0&&n<=100000?n:0};
@@ -37,10 +38,10 @@ export function settleAwaiting(ledger,q,now=Date.now()){
  let n=0;for(const e of Object.values(ledger.events)){if(e.state==="awaiting_quote"){const ref=quoteForInstrument(q,entryInstrument(e),now);if(ref){e.reference=ref;e.state="granted";n++}}}return n;
 }
 export function snapshot(ledger,q,{mode="live",connection="offline",now=Date.now(),instrument="long"}={}){
- const entries=Object.values(ledger.events).filter(e=>entryInstrument(e)===instrument),grants=entries.filter(e=>e.state==="granted"&&e.reference);
+ const entries=Object.values(ledger.events).filter(e=>entryInstrument(e)===instrument),grants=activeLots(ledger).filter(e=>entryInstrument(e)===instrument);
  const users=new Map(),current=quoteForInstrument(q,instrument,now),fresh=Boolean(current);
  for(const e of grants){const key=e.uid+"|"+e.reference.season+"|"+(e.reference.seriesId||"");let p=users.get(key);if(!p){p={alias:e.alias,season:e.reference.season,seriesId:e.reference.seriesId,units:0,total:0,latest:0};users.set(key,p)}const units=entryUnits(e);p.units+=units;p.total+=e.reference.price*units;p.latest=Math.max(p.latest,e.fulfilledAt||e.seenAt)}
  const positions=[...users.values()].map(p=>{const avg=p.total/p.units,same=fresh&&q.season===p.season&&(instrument!=="inverse"||p.seriesId===current.seriesId);return{alias:p.alias,season:p.season,units:p.units,avg,nonComparable:fresh&&!same,change:same?(current.price-avg)*p.units:null,pct:same?(current.price/avg-1)*100:null,latest:p.latest}}).sort((a,b)=>b.latest-a.latest);
  const oldQuote=instrument==="inverse"?(q?.inverse&&Number.isFinite(q.inverse.price)?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.inverse.price}:null):(q?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.market?.price??price(q.rank)}:null);
- return {mode,instrument,connection,fresh,quote:current||oldQuote,holders:new Set(grants.map(e=>e.uid)).size,units:grants.reduce((n,e)=>n+entryUnits(e),0),completedRedemptions:grants.length,pending:entries.filter(e=>["pending","awaiting_quote"].includes(e.state)).length,positions:positions.slice(0,20),recent:positions[0]||null};
+ return {mode,instrument,connection,fresh,quote:current||oldQuote,holders:new Set(grants.map(e=>e.uid)).size,units:grants.reduce((n,e)=>n+entryUnits(e),0),completedRedemptions:entries.filter(e=>e.state==="granted"&&e.reference).length,switchIns:(ledger.switches||[]).filter(e=>e.to===instrument).length,pending:entries.filter(e=>["pending","awaiting_quote"].includes(e.state)).length,positions:positions.slice(0,20),recent:positions[0]||null};
 }
