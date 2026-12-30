@@ -27,3 +27,35 @@ GitHub Pages 只能執行靜態前端，不會執行 Worker 的 /api 路由，�
 - 圖表是排行觀測快照 OHLC，名次變動次數不是對戰場次。
 - 即時快照與手動場次儲存在瀏覽器；頁面關閉不持續收集。
 - GitHub 移植版本與現有私人站點獨立，不修改原站；尚未部署至使用者帳戶。
+
+## Twitch 直播觀察股（測試）
+
+這是一個固定的直播觀賞體驗，而非證券、虛擬貨幣、下注或可轉換的積分。觀眾每次完成指定的自訂獎勵兌換，保證取得一份不可轉讓的觀察紀錄；模擬價值僅作排行榜觀賞。沒有賣出兌回、現金、獎品、收益分配、玩家互轉。排行價格與兌換完全獨立。
+
+**測試（不連 Twitch，不會扣點）：**
+
+```powershell
+npm run check
+npm run stream:demo
+```
+
+主持台：http://127.0.0.1:8789/ ；OBS Browser Source：http://127.0.0.1:8789/overlay。選擇 Demo A/B/C/D，點「模擬收到 1 次兌換」，再修改測試名次，可觀察人數與認領股數分開統計及模擬變化。Demo 和正式資料檔永遠分開。
+
+**正式版設定（尚未接實際頻道、需先在測試環境驗證）：**
+1. 在 Windows 下載 [Streamer.bot](https://streamer.bot/)，認證自己的 Twitch Broadcaster 帳號，確認具有頻道點數與自訂獎勵設定資格。這份範例不直接要求 Twitch token。
+2. 建立指定自訂獎勵「皓賢觀察股東席」，固定成本（例如 500 點，由你決定）。開啟完成確認隊列，先不要選自動完成。獎勵說明：「一份不可轉讓的直播觀察紀錄，依排行顯示參考變化，無任何現金、獎品或點數回兌。你的匿名股東代號會顯示於直播。」不要設定依結果發放任何價值。請在正式啟用前確認符合 [Twitch 忠誠點數政策](https://legal.twitch.com/en/legal/channel-points-acceptable-use-policy/)。
+3. 於 Streamer.bot > Platforms > Twitch > Channel Point Rewards，找到西陵珩（https://www.twitch.tv/linheng0310）的這個獎勵，複製 Reward ID。連線時先驗證登入名稱與頻道資格並自動讀取數字 ID；其後只接受指定 broadcaster ID 與 Reward ID 的事件。
+4. 在 Streamer.bot > Servers/Clients > WebSocket Server 啟動 127.0.0.1:8080 的本機 WebSocket。建議開啟 Authentication，設定本機密碼，勿使用 0.0.0.0 或把 WebSocket 暴露到互聯網。若已有不同 port，設定 SB_WS_URL。
+5. 在 PowerShell 設定（以下示例值需替換，本機密碼不要貼到聊天或 GitHub）：
+```powershell
+$env:NAGI_REWARD_ID = "你的獎勵ID"
+# 頻道 ID 會由 Streamer.bot 已登入的 @linheng0310 帳號驗證後讀取。
+# SB_PASSWORD 只在你自己的本機設定
+npm run stream:live
+```
+6. 將 OBS Browser Source 指向上方本機 overlay。先確認已訂閱事件、正式榜單新鮮且獎勵規範清楚，再在 Twitch 內完成一個測試兌換。只有 FULFILLED 事件會建立觀察紀錄；UNFULFILLED 只列等待確認，CANCELED 不新增，重送相同 redemption ID 不重複計數。若沒有新鮮報價，完成後暫時等待下一筆有效觀測，記錄其時間而不倒填。主播沒有直接由此程式取消、完成兌換或調整點數。
+7. 預設直播僅顯示匿名股東代號；只有獎勵預先明確告知觀眾且允許顯示暱稱時，才在本機設 NAGI_SHOW_NAMES=1。使用者 ID 存在本機 JSON（.nagi-local/live.json），不進 GitHub、不在 overlay API 公開。獎勵 ID、登入資訊、資料檔不可提交。直播前應備份該資料目錄。若 Streamer.bot 或橋接器斷線，沒有收到的事件不會自動回填；回到 Twitch 兌換隊列核對，正式直播前先做端對端測試。
+
+[Streamer.bot WebSocket 事件](https://docs.streamer.bot/api/websocket/events/twitch/reward-redemption) · [完成或取消事件](https://docs.streamer.bot/api/websocket/events/twitch/reward-redemption-updated) · [Twitch EventSub](https://dev.twitch.tv/docs/eventsub/reference/channel-points)。
+
+現有正式股票頁的即時 API 不受影響。店內 Demo 使用與股價相同的排名公式，但是測試名次與持有數是模擬，不扣實際點數。實際兌換連線須由使用者授權後做端對端驗證；本次測試僅使用 synthetic events。

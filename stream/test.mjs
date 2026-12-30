@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {newLedger,ingest,snapshot,settleAwaiting,price} from "./ledger.mjs";
+const l=newLedger(),conf={rewardId:"rwd",broadcasterId:"broadcaster",showNames:false},now=1700000000000;
+const q={region:"AP",player:"Nagitololz",season:158,rank:26,observedAt:now,isFallback:false};
+const e=(id,uid,status="FULFILLED",extra={})=>({redemptionId:id,user:{id:uid,name:"Untrusted <name>"},reward:{id:"rwd"},broadcaster:{id:"broadcaster"},status,...extra});
+assert.equal(ingest(l,e("a","userA","UNFULFILLED"),conf,q,now).result,"pending");
+assert.equal(snapshot(l,q,{now}).holders,0);
+assert.equal(ingest(l,e("a","userA"),conf,q,now).result,"granted");
+assert.equal(ingest(l,e("a","userA"),conf,q,now).result,"duplicate");
+ingest(l,e("b","userA"),conf,q,now);ingest(l,e("c","userB"),conf,q,now);
+let s=snapshot(l,{...q,rank:21},{now});assert.equal(s.holders,2);assert.equal(s.units,3);assert.equal(s.positions.find(x=>x.units===2).change,(price(21)-price(26))*2);
+assert.ok(!JSON.stringify(s).includes("userA")&&!JSON.stringify(s).includes("Untrusted"));
+assert.equal(ingest(l,e("z","userC","CANCELED"),conf,q,now).result,"canceled");assert.equal(snapshot(l,q,{now}).units,3);
+assert.equal(ingest(l,e("test","userC","FULFILLED",{isTest:true}),conf,q,now).result,"ignored");
+assert.equal(ingest(l,e("wrong","userC","FULFILLED",{reward:{id:"other"}}),conf,q,now).result,"ignored");
+assert.equal(ingest(l,e("d","userC"),conf,{...q,observedAt:now-300000},now).result,"awaiting_quote");assert.equal(snapshot(l,q,{now}).holders,2);assert.equal(settleAwaiting(l,q,now),1);assert.equal(snapshot(l,q,{now}).units,4);
+assert.equal(snapshot(l,{...q,season:159},{now}).positions[0].change,null);assert.equal(snapshot(l,q,{now:now+300000}).positions[0].change,null);
+console.log("PASS: unique viewers, repeated redemptions, cancellation, unrelated/test events, stale quotes, season rollover, anonymous overlay.");

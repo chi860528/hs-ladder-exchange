@@ -1,1 +1,12 @@
-{"name":"hs-ladder-exchange","private":true,"type":"module","scripts":{"dev":"node scripts/dev.mjs","check":"node --check worker/index.js && node scripts/test.mjs","deploy":"wrangler deploy"}}
+{
+  "name": "hs-ladder-exchange",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "check": "node --check worker/index.js && node scripts/test.mjs && node stream/test.mjs",
+    "deploy": "wrangler deploy",
+    "stream:demo": "node stream/server.mjs",
+    "stream:live": "node stream/server.mjs --live"
+  }
+}
