@@ -15,7 +15,7 @@ export function activeLots(ledger){
   ids.add(s.id);let count=0,alias=null;const consumed=new Set();
   for(const c of s.consumed){const lot=lots.get(c.lotId);if(!lot||lot.uid!==s.uid||lot.instrument!==s.from||consumed.has(c.lotId)||!Number.isSafeInteger(c.units)||c.units<=0||c.units>lot.units)fail();consumed.add(c.lotId);lot.units-=c.units;count+=c.units;alias??=lot.alias}
   if(count!==s.units||!alias)fail();
-  lots.set(s.id,{lotId:s.id,uid:s.uid,alias,units:s.units,instrument:s.to,reference:s.reference,state:"granted",effectiveAt:s.at,fulfilledAt:s.at,seenAt:s.at,sentimentEligible:true,source:"switch",executionBasis:s.executionBasis});
+  lots.set(s.id,{lotId:s.id,uid:s.uid,alias,units:s.units,instrument:s.to,reference:s.reference,state:"granted",effectiveAt:s.at,fulfilledAt:s.at,seenAt:s.at,sentimentEligible:true,source:"switch",executionBasis:s.executionBasis,sentimentEpoch:s.sentimentEpoch});
  }
  return [...lots.values()].filter(l=>l.units>0);
 }

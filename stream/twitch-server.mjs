@@ -14,11 +14,12 @@ import {dataDir} from "./data-dir.mjs";
 import {projectMarket,completeClaim,executeSwitch} from "./execution.mjs";
 import {validateLedger} from "./migration.mjs";
 import {planSwitch,SWITCH_COOLDOWN} from "./positions.mjs";
+import {appendReset,confirmStance} from "./sentiment.mjs";
 
 const host="127.0.0.1",port=8789,origin="http://localhost:"+port,redirect=origin+"/oauth/callback",home=dirname(fileURLToPath(import.meta.url));
 const dir=dataDir();
 mkdirSync(dir,{recursive:true});
-const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8");
+const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8"),trendHtml=readFileSync(resolve(home,"trend.html"),"utf8");
 const inverseFile=resolve(dir,"nagi-inverse-quotes-v1.json");let inverseState=newInverse();if(existsSync(inverseFile)){try{inverseState=JSON.parse(readFileSync(inverseFile,"utf8"));if(inverseState.version!==1||!Array.isArray(inverseState.points))throw Error()}catch{console.error("反1行情紀錄異常，停止以免覆寫。請保留備份。");process.exit(1)}}
 const saveInverse=(state=inverseState)=>{writeFileSync(inverseFile+".tmp",JSON.stringify(state),{mode:0o600});renameSync(inverseFile+".tmp",inverseFile)};
 let connection="尚未授權 Twitch",q=null,hint=2,busy=false,ledger=newLedger(),file=null,config=null,token=null,clientId="",auth=null,adminSession=null,rewards=[],refreshing=null,quoteTimer;
@@ -27,15 +28,17 @@ try{const files=readdirSync(dir).filter(x=>/^twitch-\d+-multi\.json$/.test(x));i
 const random=()=>randomBytes(32).toString("base64url");
 const controlKey=random();
 const save=(candidate=ledger)=>{if(!file)return;writeFileSync(file+".tmp",JSON.stringify(candidate,null,2),{mode:0o600});renameSync(file+".tmp",file)};
+const ensureInitialEpoch=l=>{if(l.sentimentResets?.some(r=>r.kind==="initial"))return false;appendReset(l,{id:random(),kind:"initial",reason:"V10 比例人氣啟用"});return true};
+if(ensureInitialEpoch(ledger)&&file){copyFileSync(file,file+".before-v10-epoch-"+Date.now()+".bak");save()}
 const load=(b,units,products)=>{const p=resolve(dir,"twitch-"+b+"-multi.json");if(file&&file!==p)throw Error("本機股東名冊與授權頻道不符，停止避免清空");let l=newLedger();if(existsSync(p)){l=JSON.parse(readFileSync(p,"utf8"));if(l.version!==1||!l.events||typeof l.events!=="object"||Array.isArray(l.events)||l.broadcasterId!==b||!l.rewardUnits||typeof l.rewardUnits!=="object")throw Error("本機資料不符，停止避免覆寫")}else{l.broadcasterId=b;l.rewardUnits={};l.importedRewards=[]}
  l.rewardProducts??={};for(const [r,n] of Object.entries(units)){if(Object.hasOwn(l.rewardUnits,r)&&(l.rewardUnits[r]!==n||(l.rewardProducts[r]||"long")!==products[r]))throw Error("既有獎勵股數或商品不符，停止避免重算");l.rewardUnits[r]=n;l.rewardProducts[r]=products[r];if(!l.importedRewards?.includes(r)){const old=resolve(dir,"twitch-"+b+"-"+r+".json");if(existsSync(old)){if(products[r]!=="long")throw Error("反1獎勵不能移轉舊版多方紀錄");mergeLegacy(l,JSON.parse(readFileSync(old,"utf8")),r,n);}(l.importedRewards??=[]).push(r)}}
- validateLedger(l);file=p;ledger=l;save();if(freshQuote(q))publishMarket(q,true);
+ ensureInitialEpoch(l);validateLedger(l);file=p;ledger=l;save();if(freshQuote(q))publishMarket(q,true);
 };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const headers={"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"same-origin"};
 function reply(res,body,status=200,content="text/html; charset=utf-8"){res.writeHead(status,{...headers,"content-type":content,"content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});res.end(body)}
 const jump=(res,path,extra={})=>{res.writeHead(303,{...headers,"referrer-policy":"no-referrer",location:path,...extra});res.end()};
-const statusPage=(message="")=>`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>皓賢 Twitch 官方串接</title><style>body{background:#101722;color:#e8edf5;font:17px/1.6 system-ui;max-width:760px;margin:40px auto;padding:20px}input,button,select{font:inherit;padding:10px;max-width:100%}a{color:#efc56c}button{background:#efc56c;color:#171616;border:0;border-radius:6px}p{color:#a9bacb}b{color:#70d8a0}code{color:#efc56c}</style><h1>皓賢 NAGI ｜ Twitch 官方串接</h1><p>只讀、僅本機，匿名統計；未完成或取消的兌換不列入。無真實金錢、回售或獎品。</p><p><b>${esc(connection)}</b></p><p>本機已認列：皓賢 ${snapshot(ledger,q).units.toLocaleString("zh-TW")} 股 ｜ 反1 ${snapshot(ledger,q,{instrument:"inverse"}).units.toLocaleString("zh-TW")} 股。${file?"已載入名冊":"尚無名冊，舊版請先匯入"}</p><p>${esc(message)}</p><form method="post" action="/authorize"><input type="hidden" name="key" value="${controlKey}"><label>Client ID（公開識別碼） <input required name="client" pattern="[A-Za-z0-9]{16,100}" value="${esc(clientId)}"></label> <button>登入 Twitch 授權</button></form>${rewards.length?`<form method="post" action="/select"><input type="hidden" name="key" value="${controlKey}"><p>皓賢及皓賢反1各三種獎勵可同時監聽；各商品以不同觀眾帳號獨立統計股東。</p>${rewards.filter(r=>sharesForTitle(r.title)).sort((a,b)=>(productForTitle(a.title)==="long"?0:1)-(productForTitle(b.title)==="long"?0:1)||sharesForTitle(a.title)-sharesForTitle(b.title)).map(r=>`<label style="display:block"><input type="checkbox" name="reward" value="${esc(r.id)}" ${r.is_enabled&&(config?.rewardUnits?Object.hasOwn(config.rewardUnits,r.id):true)?"checked":""} ${r.is_enabled?"":"disabled"}> ${productForTitle(r.title)==="inverse"?"【反1】":"【皓賢】"} ${esc(r.title)} · ${esc(r.cost)} 點 · <strong>${sharesForTitle(r.title).toLocaleString("zh-TW")} 股</strong> · ${r.should_redemptions_skip_request_queue?"直接完成":"待審"}${r.is_enabled?(r.is_paused?" · 暫停，仍可監聽":""):" · 停用"}</label>`).join("")||"<p>尚未找到名稱相符的皓賢獎勵。</p>"} <button>開始監聽選取的獎勵</button></form>`:""}<p>行情：<a href="/quotes" target="_blank">皓賢／反1共同股票頁</a> ｜ 直播網址：<a href="/overlay" target="_blank">雙向漲幅 OBS</a> ｜ <a href="/overlay?instrument=inverse" target="_blank">單獨反1 OBS</a> ｜ <a href="/dashboard" target="_blank">股東面板</a> ｜ <a href="/admin" target="_blank">主播股東名冊／換邊（私人）</a></p><p>若獎勵設定為跳過申請佇列，Twitch 會直接回報 fulfilled；否則須於 Twitch 佇列完成才計入。關閉程式或斷線期間無法保證補回。請保持獎勵啟用但暫停，完成監聽後解除暫停；下播前先暫停認購。</p><p>此頁可重新整理查看連線狀態。股東資料（v7 起使用固定位置）：${esc(dir)}。舊版請先關閉程式並用「匯入舊股東.cmd」合併。授權憑證只存記憶體、不寫入磁碟、不進 GitHub。</p>`;
+const statusPage=(message="")=>`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>皓賢 Twitch 官方串接</title><style>body{background:#101722;color:#e8edf5;font:17px/1.6 system-ui;max-width:760px;margin:40px auto;padding:20px}input,button,select{font:inherit;padding:10px;max-width:100%}a{color:#efc56c}button{background:#efc56c;color:#171616;border:0;border-radius:6px}p{color:#a9bacb}b{color:#70d8a0}code{color:#efc56c}</style><h1>皓賢 NAGI ｜ Twitch 官方串接</h1><p>只讀、僅本機，匿名統計；未完成或取消的兌換不列入。無真實金錢、回售或獎品。</p><p><b>${esc(connection)}</b></p><p>本機已認列：皓賢 ${snapshot(ledger,q).units.toLocaleString("zh-TW")} 股 ｜ 反1 ${snapshot(ledger,q,{instrument:"inverse"}).units.toLocaleString("zh-TW")} 股。${file?"已載入名冊":"尚無名冊，舊版請先匯入"}</p><p>${esc(message)}</p><form method="post" action="/authorize"><input type="hidden" name="key" value="${controlKey}"><label>Client ID（公開識別碼） <input required name="client" pattern="[A-Za-z0-9]{16,100}" value="${esc(clientId)}"></label> <button>登入 Twitch 授權</button></form>${rewards.length?`<form method="post" action="/select"><input type="hidden" name="key" value="${controlKey}"><p>皓賢及皓賢反1各三種獎勵可同時監聽；各商品以不同觀眾帳號獨立統計股東。</p>${rewards.filter(r=>sharesForTitle(r.title)).sort((a,b)=>(productForTitle(a.title)==="long"?0:1)-(productForTitle(b.title)==="long"?0:1)||sharesForTitle(a.title)-sharesForTitle(b.title)).map(r=>`<label style="display:block"><input type="checkbox" name="reward" value="${esc(r.id)}" ${r.is_enabled&&(config?.rewardUnits?Object.hasOwn(config.rewardUnits,r.id):true)?"checked":""} ${r.is_enabled?"":"disabled"}> ${productForTitle(r.title)==="inverse"?"【反1】":"【皓賢】"} ${esc(r.title)} · ${esc(r.cost)} 點 · <strong>${sharesForTitle(r.title).toLocaleString("zh-TW")} 股</strong> · ${r.should_redemptions_skip_request_queue?"直接完成":"待審"}${r.is_enabled?(r.is_paused?" · 暫停，仍可監聽":""):" · 停用"}</label>`).join("")||"<p>尚未找到名稱相符的皓賢獎勵。</p>"} <button>開始監聽選取的獎勵</button></form>`:""}<p>行情：<a href="/quotes" target="_blank">皓賢／反1共同股票頁</a> ｜ <a href="/trend" target="_blank">人氣騰落／多空排列</a> ｜ 直播網址：<a href="/overlay" target="_blank">雙向漲幅 OBS</a> ｜ <a href="/overlay?instrument=inverse" target="_blank">單獨反1 OBS</a> ｜ <a href="/dashboard" target="_blank">股東面板</a> ｜ <a href="/admin" target="_blank">主播股東名冊／換邊（私人）</a></p><p>若獎勵設定為跳過申請佇列，Twitch 會直接回報 fulfilled；否則須於 Twitch 佇列完成才計入。關閉程式或斷線期間無法保證補回。請保持獎勵啟用但暫停，完成監聽後解除暫停；下播前先暫停認購。</p><p>此頁可重新整理查看連線狀態。股東資料（v7 起使用固定位置）：${esc(dir)}。舊版請先關閉程式並用「匯入舊股東.cmd」合併。授權憑證只存記憶體、不寫入磁碟、不進 GitHub。</p>`;
 async function postToken(params){const r=await fetch("https://id.twitch.tv/oauth2/token",{method:"POST",body:new URLSearchParams(params),signal:AbortSignal.timeout(10000),redirect:"error"});if(!r.ok)throw Error("Twitch 授權失敗（"+r.status+"）");const t=await r.json();if(typeof t.access_token!=="string"||typeof t.refresh_token!=="string")throw Error("授權資料不完整");return t}
 async function validate(t){const r=await fetch("https://id.twitch.tv/oauth2/validate",{headers:{Authorization:"OAuth "+t.access_token},signal:AbortSignal.timeout(10000),redirect:"error"});if(r.status===401)return null;if(!r.ok)throw Error("Twitch 驗證暫時失敗");return r.json()}
 async function ensureToken(){
@@ -54,7 +57,7 @@ const sockets=createSocketManager({
 function halt(){sockets.stop()}
 function connect(){sockets.start()}
 function commitQuote(projected){if(!projected)return;if(projected.changed){saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
-function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event}))}
+function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:"v10"}))}
 function recordEvent(data){
  const now=Date.now(),key="r:"+data.redemptionId;
  // A fulfilled award waiting for a valid quote is already committed, not a new event.
@@ -62,12 +65,12 @@ function recordEvent(data){
  const next=structuredClone(ledger),r=ingest(next,data,config,q,now);
  if(["ignored","duplicate","conflict"].includes(r.result))return;
  let projected=null;
- if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now)}
+ if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,"v10")}
  save(next);ledger=next;commitQuote(projected);
 }
 function settlePending(){
  const keys=Object.keys(ledger.events).filter(k=>ledger.events[k].state==="awaiting_quote").sort((a,b)=>(ledger.events[a].fulfilledAt||0)-(ledger.events[b].fulfilledAt||0));
- for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState);if(projected){save(next);ledger=next;commitQuote(projected)}}
+ for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),"v10");if(projected){save(next);ledger=next;commitQuote(projected)}}
 }
 async function poll(){if(busy)return;busy=true;try{const r=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await r.json();if(r.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){const n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){publishMarket(n);hint=d.foundPage||hint;settlePending()}}}catch{}finally{busy=false}}
 poll();quoteTimer=setInterval(poll,60000);
@@ -80,6 +83,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&u.pathname==="/overlay"&&u.searchParams.get("view")!=="holders")return reply(res,tickerHtml);
   if(req.method==="GET"&&u.pathname==="/")return reply(res,statusPage());
   if(req.method==="GET"&&u.pathname==="/quotes")return reply(res,quotesHtml);
+  if(req.method==="GET"&&u.pathname==="/trend")return reply(res,trendHtml);
   if(req.method==="GET"&&u.pathname==="/api/ticker")return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q)}),200,"application/json; charset=utf-8");
   if(req.method==="GET"&&u.pathname==="/api/quotes")return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q),points:inverseState.points.slice(-2000),connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");
   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname)){return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'))}
@@ -89,7 +93,17 @@ const server=http.createServer(async(req,res)=>{
    const v=await ensureToken();if(!config||v.user_id!==config.broadcasterId)return reply(res,statusPage("請先選擇認購獎勵，載入本機名冊。"),403);
    const copy=structuredClone(ledger),lookup=await accountNames(copy,helix);
    if(session!==adminSession||!token)return reply(res,"授權已失效",403,"text/plain");
-   return reply(res,renderAdmin(copy,q,{...lookup,controlKey,notice:u.searchParams.get("switched")==="1"?"換邊成功，原始兌換與總股數均已保留。":""}));
+   return reply(res,renderAdmin(copy,q,{...lookup,controlKey,notice:u.searchParams.get("switched")==="1"?"換邊成功，原始兌換與總股數均已保留。":u.searchParams.get("reset")==="1"?"人氣週期已重置。所有人的股數、買點與操作歷史保持不變。":u.searchParams.get("confirmed")==="1"?"已確認本期股東立場；股數與買點不變。":""}));
+  }
+  if(req.method==="POST"&&["/admin/sentiment-reset","/admin/stance"].includes(u.pathname)){
+   const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin="));
+   if(!session||!token||!config||!file||cookie!=="nagi_admin="+session)return reply(res,"請先使用主播帳號登入並啟動監聽。",403,"text/plain; charset=utf-8");
+   const f=await form(req),v=await ensureToken();if(session!==adminSession||!config||v.user_id!==config.broadcasterId||v.user_id!==ledger.broadcasterId)throw Error("主播授權已失效，請重新登入。");
+   const next=structuredClone(ledger),reset=u.pathname==="/admin/sentiment-reset",now=Date.now();
+   if(f.get("confirmed")!=="yes")throw Error("請確認操作。");
+   const changed=reset?appendReset(next,{id:f.get("requestId"),reason:f.get("reason"),at:now}):confirmStance(next,{id:f.get("requestId"),uid:f.get("uid"),now});
+   if(changed){validateLedger(next);if(reset)copyFileSync(file,file+".before-sentiment-reset-"+now+".bak");save(next);ledger=next;if(freshQuote(q))publishMarket(q,true)}
+   return jump(res,reset?"/admin?reset=1":"/admin?confirmed=1");
   }
   if(req.method==="POST"&&u.pathname==="/admin/switch"){
    const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin="));
@@ -99,7 +113,7 @@ const server=http.createServer(async(req,res)=>{
    if(f.get("confirmed")!=="yes"||!/^\d+$/.test(quantityText))throw Error("請確認觀眾本人要求並輸入正整數股數。");
    const sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),cooldownMs:SWITCH_COOLDOWN});
    if(sw){
-    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState);validateLedger(next);
+    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,Date.now(),"v10");validateLedger(next);
     if(!ledger.switches?.length)copyFileSync(file,file+".before-v8-switches-"+Date.now()+".bak");
     save(next);ledger=next;commitQuote(projected);
    }

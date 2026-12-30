@@ -30,7 +30,7 @@ export function ingest(ledger,data,config,q,now=Date.now()){
  if(config.showNames && typeof data.user?.name==="string")entry.alias=data.user.name.slice(0,40);
  if(!entry.reference)entry.reference=quoteForInstrument(q,instrument,now);
  if(status==="CANCELED"){entry.state="canceled";ledger.events[key]=entry;return{result:"canceled"}}
- if(status==="FULFILLED"){entry.state=entry.reference?"granted":"awaiting_quote";entry.fulfilledAt=now;if(config.sentiment===true)entry.sentimentEligible=true;}
+ if(status==="FULFILLED"){entry.state=entry.reference?"granted":"awaiting_quote";entry.fulfilledAt=now;if(Number.isFinite(data.fulfilledEventAt)&&data.fulfilledEventAt<=now+2000)entry.fulfilledEventAt=Math.min(now,data.fulfilledEventAt);if(config.sentiment===true)entry.sentimentEligible=true;}
  ledger.events[key]=entry;
  return {result:entry.state};
 }
