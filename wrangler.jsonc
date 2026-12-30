@@ -1,0 +1,6 @@
+{
+  "name": "hs-ladder-exchange",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false
+}
