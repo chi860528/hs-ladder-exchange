@@ -11,7 +11,7 @@ export function advanceInverse(state,q,now=Date.now()){
  if(s&&t<=s.lastAt)return t===s.lastAt&&q.season===s.season&&q.rank===s.lastRank&&p===(s.lastLong??price(s.lastRank))?{...s.lastQuote,observedAt:q.observedAt}:null;
  const start=(reason,anchorRank=q.rank,anchorAt=t,anchorPrice=100)=>({season:q.season,seriesId:q.season+":"+anchorAt,lastAt:anchorAt,lastRank:anchorRank,lastPrice:anchorPrice,lastLong:anchorAt===t?p:price(anchorRank),day:taipeiDay(anchorAt),baseRank:anchorRank,baseAt:anchorAt,basePrice:anchorPrice,baseLong:anchorAt===t?p:price(anchorRank),reason});
  if(!s||s.season!==q.season){
-  if(!s&&q.season===158&&day===taipeiDay(anchorTime)+1)s=start("2026/12/29 末筆歷史快照（第21名）",21,anchorTime,100);
+  if(!s&&(q.region==="AP"||q.primaryRegion==="AP")&&q.season===158&&day===taipeiDay(anchorTime)+1)s=start("2026/12/29 末筆歷史快照（第21名）",21,anchorTime,100);
   else s=start("新基期：首次有效快照");
  }
  if(s.day!==day){
@@ -21,6 +21,6 @@ export function advanceInverse(state,q,now=Date.now()){
  const baseLong=s.baseLong??price(s.baseRank),change=-(p/baseLong-1),v=s.lastPrice===null?0:s.basePrice*(1+change);
  const quote={price:v>0?v:null,dayChange:v>0?change*100:null,basePrice:s.basePrice,baseRank:s.baseRank,baseAt:s.baseAt,baseLong,longDayChange:-change*100,seriesId:s.seriesId,season:q.season,observedAt:q.observedAt,quoteAt:t,newBase: taipeiDay(s.baseAt)===day,reason:v>0?s.reason:"反向計價觸及零以下，暫停認列、下個觀測日另建基期"};
  s.lastAt=t;s.lastRank=q.rank;s.lastPrice=quote.price;s.lastLong=p;s.lastQuote=quote;state.series=s;
- state.points.push({t,season:q.season,rank:q.rank,long:p,fundamental:price(q.rank),sourceAt:q.observedAt,marketModel:q.market?.model||"v8",inverse:quote.price,seriesId:quote.seriesId});if(state.points.length>12000)state.points=state.points.slice(-12000);
+ state.points.push({t,season:q.season,rank:q.rank,long:p,fundamental:q.market?.fundamental??q.fundamentalPrice??price(q.rank),sourceAt:q.observedAt,marketModel:q.market?.model||"v8",inverse:quote.price,seriesId:quote.seriesId});if(state.points.length>12000)state.points=state.points.slice(-12000);
  return quote;
 }

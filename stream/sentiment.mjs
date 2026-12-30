@@ -28,7 +28,7 @@ export function sentimentAccounts(ledger,now=Date.now()){
 export function marketQuoteV10(ledger,q,now=Date.now()){
  const {epoch,accounts}=sentimentAccounts(ledger,now);let long=0,inverse=0,n=0;
  for(const a of accounts.values())if(a.active){long+=a.longVote;inverse+=a.inverseVote;n++}
- const net=long-inverse,ratio=n?net/n:0,adjustment=0.05*net/(n+4),fundamental=price(q.rank);
+ const net=long-inverse,ratio=n?net/n:0,adjustment=0.05*net/(n+4),fundamental=q.fundamentalPrice??price(q.rank);
  return {model:"v10",fundamental,price:fundamental*(1+adjustment),crowd:{long,inverse,net,ratio,adjustment,accounts:n,totalAccounts:accounts.size,neutral:Math.max(0,n-long-inverse),epochId:epoch.id,epochAt:epoch.at,epochKind:epoch.kind,nextResetAt:epoch.nextAt,switchWeight:0.5}};
 }
 const okId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{16,90}$/.test(x);

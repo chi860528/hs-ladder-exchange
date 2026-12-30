@@ -2,18 +2,19 @@ import {activeLots} from "./positions.mjs";
 export const price = rank => 100 * Math.pow(100 / rank, 0.25);
 const idOk = x => typeof x === "string" && /^[A-Za-z0-9_-]{1,90}$/.test(x);
 export const unitsFor = (config,rewardId) => {const n=config.rewardUnits ? (Object.hasOwn(config.rewardUnits,rewardId)?config.rewardUnits[rewardId]:0) : rewardId===config.rewardId?1:0;return Number.isSafeInteger(n)&&n>0&&n<=100000?n:0};
+export const zeroNoise=n=>Math.abs(n)<1e-10?0:n;
 const entryUnits = e=>Number.isSafeInteger(e.units)&&e.units>0?e.units:1;
 const rankOk = r => Number.isSafeInteger(r) && r > 0;
 export const newLedger = () => ({version:1, events:{}});
 export function freshQuote(q, now=Date.now()){
- return Boolean(q && q.region==="AP" && q.player==="Nagitololz" && !q.isFallback && rankOk(q.rank) && Number.isSafeInteger(q.season) && q.season>0 && Number.isFinite(q.observedAt) && now-q.observedAt>=-2000 && now-q.observedAt<=120000);
+ return Boolean(q && (q.region==="AP"||(q.region==="GLOBAL"&&Number.isFinite(q.fundamentalPrice)&&q.fundamentalPrice>0)) && q.player==="Nagitololz" && !q.isFallback && rankOk(q.rank) && Number.isSafeInteger(q.season) && q.season>0 && Number.isFinite(q.observedAt) && now-q.observedAt>=-2000 && now-q.observedAt<=120000);
 }
 export const instrumentFor=(config,rewardId)=>config.rewardProducts?.[rewardId]==="inverse"?"inverse":"long";
 export const entryInstrument=e=>e.instrument==="inverse"?"inverse":"long";
 export function quoteForInstrument(q,instrument="long",now=Date.now()){
  if(!freshQuote(q,now))return null;
- if(instrument==="inverse"){const r=q.inverse;if(!r||r.season!==q.season||r.observedAt!==q.observedAt||!Number.isFinite(r.price)||r.price<=0||typeof r.seriesId!=="string")return null;return {rank:q.rank,season:q.season,price:r.price,observedAt:q.observedAt,seriesId:r.seriesId}}
- return {rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.market?.price??price(q.rank)};
+ if(instrument==="inverse"){const r=q.inverse;if(!r||r.season!==q.season||r.observedAt!==q.observedAt||!Number.isFinite(r.price)||r.price<=0||typeof r.seriesId!=="string")return null;return {rank:q.rank,season:q.season,price:r.price,observedAt:q.observedAt,seriesId:r.seriesId,...(q.region==="GLOBAL"?{region:q.region,primaryRegion:q.primaryRegion}: {})}}
+ return {rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.market?.price??q.fundamentalPrice??price(q.rank),...(q.region==="GLOBAL"?{region:q.region,primaryRegion:q.primaryRegion}:{})};
 }
 export function comparableReference(ref,q,instrument="long",now=Date.now()){const current=quoteForInstrument(q,instrument,now);return current&&ref&&ref.season===current.season&&(instrument!=="inverse"||ref.seriesId===current.seriesId)?current:null}
 // A claim is a non-transferable on-stream observation experience; no currency balance, payout, or exchange.
@@ -41,7 +42,7 @@ export function snapshot(ledger,q,{mode="live",connection="offline",now=Date.now
  const entries=Object.values(ledger.events).filter(e=>entryInstrument(e)===instrument),grants=activeLots(ledger).filter(e=>entryInstrument(e)===instrument);
  const users=new Map(),current=quoteForInstrument(q,instrument,now),fresh=Boolean(current);
  for(const e of grants){const key=e.uid+"|"+e.reference.season+"|"+(e.reference.seriesId||"");let p=users.get(key);if(!p){p={alias:e.alias,season:e.reference.season,seriesId:e.reference.seriesId,units:0,total:0,latest:0};users.set(key,p)}const units=entryUnits(e);p.units+=units;p.total+=e.reference.price*units;p.latest=Math.max(p.latest,e.fulfilledAt||e.seenAt)}
- const positions=[...users.values()].map(p=>{const avg=p.total/p.units,same=fresh&&q.season===p.season&&(instrument!=="inverse"||p.seriesId===current.seriesId);return{alias:p.alias,season:p.season,units:p.units,avg,nonComparable:fresh&&!same,change:same?(current.price-avg)*p.units:null,pct:same?(current.price/avg-1)*100:null,latest:p.latest}}).sort((a,b)=>b.latest-a.latest);
- const oldQuote=instrument==="inverse"?(q?.inverse&&Number.isFinite(q.inverse.price)?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.inverse.price}:null):(q?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.market?.price??price(q.rank)}:null);
+ const positions=[...users.values()].map(p=>{const avg=p.total/p.units,same=fresh&&q.season===p.season&&(instrument!=="inverse"||p.seriesId===current.seriesId);return{alias:p.alias,season:p.season,units:p.units,avg,nonComparable:fresh&&!same,change:same?zeroNoise((current.price-avg)*p.units):null,pct:same?zeroNoise((current.price/avg-1)*100):null,latest:p.latest}}).sort((a,b)=>b.latest-a.latest);
+ const oldQuote=instrument==="inverse"?(q?.inverse&&Number.isFinite(q.inverse.price)?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.inverse.price}:null):(q?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.market?.price??q.fundamentalPrice??price(q.rank)}:null);
  return {mode,instrument,connection,fresh,quote:current||oldQuote,holders:new Set(grants.map(e=>e.uid)).size,units:grants.reduce((n,e)=>n+entryUnits(e),0),completedRedemptions:entries.filter(e=>e.state==="granted"&&e.reference).length,switchIns:(ledger.switches||[]).filter(e=>e.to===instrument).length,pending:entries.filter(e=>["pending","awaiting_quote"].includes(e.state)).length,positions:positions.slice(0,20),recent:positions[0]||null};
 }

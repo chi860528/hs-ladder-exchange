@@ -47,19 +47,19 @@ export default {
   if(url.pathname==="/stream-demo")return new Response(STREAM_DEMO,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
   if(url.pathname==="/"||url.pathname.toLowerCase()==="/stock/nagitololz")return new Response(PAGE,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
   if(url.pathname==="/api/stock/nagitololz"){
-   const season=url.searchParams.get("season")||"",hint=Number(url.searchParams.get("hint")||"2");
-   if((season&&!/^[1-9]\d{0,3}$/.test(season))||!Number.isSafeInteger(hint)||hint<1||hint>5000)return response({error:"無效的賽季或頁碼"},400);
-   const get=async page=>{let target=new URL("/api/leaderboard",url.origin);target.searchParams.set("region","AP");target.searchParams.set("page",String(page));if(season)target.searchParams.set("season",season);let r=await this.fetch(new Request(target));let d=await r.json();return {d,page,success:r.ok&&!d.isFallback&&Array.isArray(d.rows)}};
+   const season=url.searchParams.get("season")||"",region=url.searchParams.get("region")||"AP",scan=url.searchParams.get("scan")==="1",hint=Number(url.searchParams.get("hint")||"2");
+   if(!["AP","US","EU"].includes(region)||(season&&!/^[1-9]\d{0,3}$/.test(season))||!Number.isSafeInteger(hint)||hint<1||hint>5000)return response({error:"無效的賽季或頁碼"},400);
+   const get=async page=>{let target=new URL("/api/leaderboard",url.origin);target.searchParams.set("region",region);target.searchParams.set("page",String(page));if(season)target.searchParams.set("season",season);let r=await this.fetch(new Request(target));let d=await r.json();return {d,page,success:r.ok&&!d.isFallback&&Array.isArray(d.rows)}};
    const find=x=>{if(!x.success)return null;let a=x.d.rows.filter(r=>r.accountid==="Nagitololz");return a.length===1?{...x.d,rows:a,foundPage:x.page}:null};
    try{
     let first=await get(hint),found=find(first);if(found)return response(found);
-    let nextPages=[hint-1,hint+1,1,2,3].filter((p,i,a)=>p>=1&&p<=5000&&p!==hint&&a.indexOf(p)===i).slice(0,4);
+    let nextPages=(scan?[hint+1,hint+2]:[hint-1,hint+1,1,2,3]).filter((p,i,a)=>p>=1&&p<=5000&&p!==hint&&a.indexOf(p)===i).slice(0,4);
     let rest=await Promise.all(nextPages.map(get)), matches=rest.map(find).filter(Boolean);
     if(matches.length===1)return response(matches[0]);
     if(matches.length>1)return response({error:"跨頁資料暫時不一致，未採用任何名次"},503);
-    if(![first,...rest].some(x=>x.success)&&(!season||season==="158"))return response({...NAGI_SEED,error:"官方連線失敗"});
-    return response({error:"未在已核對的排行榜頁面找到 Nagitololz；不以其他選手或推算排名替代。"},404);
-   }catch(e){if(!season||season==="158")return response({...NAGI_SEED,error:"官方連線失敗"});return response({error:"官方連線失敗"},503);}
+    const checked=[first,...rest].filter(x=>x.success);if(!checked.length){if(region==="AP"&&!scan&&(!season||season==="158"))return response({...NAGI_SEED,error:"官方連線失敗"});return response({region,error:"官方連線失敗"},503)}
+    const d=checked[0].d;return response({region,seasonId:d.seasonId,totalPages:d.totalPages,observedAt:d.observedAt,checkedPages:checked.map(x=>x.page),error:"未在已核對的排行榜頁面找到 Nagitololz；不以其他選手或推算排名替代。"},404);
+   }catch(e){if(region==="AP"&&!scan&&(!season||season==="158"))return response({...NAGI_SEED,error:"官方連線失敗"});return response({region,error:"官方連線失敗"},503);}
   }
   if(url.pathname!=="/api/leaderboard")return response({error:"Not found"},404);
   const region=url.searchParams.get("region")||"AP",page=Number(url.searchParams.get("page")||"1"),season=url.searchParams.get("season")||"";

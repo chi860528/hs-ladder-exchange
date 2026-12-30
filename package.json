@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "check": "node --check worker/index.js && node scripts/test.mjs && node stream/test.mjs && node stream/se-probe-test.mjs && node stream/twitch-test.mjs && node --check stream/twitch-server.mjs && node stream/twitch-socket-test.mjs && node stream/twitch-multi-test.mjs && node stream/twitch-admin-test.mjs && node scripts/test-quote-labels.mjs && node scripts/test-index.mjs && node stream/inverse-test.mjs && node stream/v7-test.mjs && node stream/v8-test.mjs && node stream/v9-test.mjs && node stream/v10-test.mjs && node stream/breadth-test.mjs && node stream/v11-test.mjs",
+    "check": "node --check worker/index.js && node scripts/test.mjs && node stream/test.mjs && node stream/se-probe-test.mjs && node stream/twitch-test.mjs && node --check stream/twitch-server.mjs && node stream/twitch-socket-test.mjs && node stream/twitch-multi-test.mjs && node stream/twitch-admin-test.mjs && node scripts/test-quote-labels.mjs && node scripts/test-index.mjs && node stream/inverse-test.mjs && node stream/v7-test.mjs && node stream/v8-test.mjs && node stream/v9-test.mjs && node stream/v10-test.mjs && node stream/breadth-test.mjs && node stream/v11-test.mjs && node stream/v12-test.mjs && node stream/regions-test.mjs",
     "deploy": "wrangler deploy",
     "stream:demo": "node stream/server.mjs",
     "stream:live": "node stream/server.mjs --live",
