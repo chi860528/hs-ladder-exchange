@@ -1,4 +1,4 @@
-/* Reusable, read-only intraday observations. Axes use actual recorded coverage, not fabricated sessions. */
+/* Reusable, read-only intraday observations. Actual coverage, not fabricated sessions. */
 let sessionFeed=null,sessionSide="long",sessionDays=1,sessionHover=null;
 const sessionDay=86400000,sessionTW=28800000,sessionStep=300000,sessionHour=3600000;
 const sessionDayStart=t=>Math.floor((t+sessionTW)/sessionDay)*sessionDay-sessionTW;
@@ -23,6 +23,27 @@ function sessionTicks(start,end){
  const ticks=[start];for(let t=start+step;t<end;t+=step)ticks.push(t);
  if(end-ticks.at(-1)>=step*.65)ticks.push(end);return ticks;
 }
+const sessionUp="#ff637d",sessionDown="#37cfb0",sessionNeutral="#aebdce",sessionMeanColor="#a2a9b3";
+function sessionSegments(rows,idx){
+ const out=[];let seg=[];
+ for(const r of rows){if(seg.length&&r[0]-seg.at(-1)[0]>2*sessionStep){out.push(seg);seg=[]}seg.push([r[0],r[idx]])}
+ if(seg.length)out.push(seg);return out;
+}
+// A baseline crossing only splits connected drawing geometry; it never adds a synthetic observation.
+function sessionColoredRuns(seg,base){
+ const pieces=[];
+ for(let i=1;i<seg.length;i++){
+  const a=seg[i-1],b=seg[i],da=a[1]-base,db=b[1]-base;
+  if(da*db<0){const cut=[a[0]+(b[0]-a[0])*(-da)/(db-da),base];pieces.push({side:Math.sign(da),points:[a,cut]},{side:Math.sign(db),points:[cut,b]})}
+  else pieces.push({side:Math.sign(da||db),points:[a,b]});
+ }
+ const merged=[];for(const p of pieces){const m=merged.at(-1);if(m?.side===p.side)m.points.push(p.points[1]);else merged.push({side:p.side,points:[...p.points]})}
+ return merged;
+}
+function sessionMeanRows(rows,idx){
+ let sum=0,n=0;return rows.map(r=>{sum+=r[idx];return [r[0],sum/++n]});
+}
+function sessionPriceColor(v,base){return v>base?sessionUp:v<base?sessionDown:sessionNeutral}
 function renderSessionChart(feed,side){
  sessionFeed=feed;sessionSide=side;const box=document.getElementById("sessionChart"),desc=document.getElementById("sessionDesc"),hover=document.getElementById("sessionHover");if(!box)return;box.replaceChildren();box.onpointermove=null;box.onpointerleave=null;sessionHover=null;if(hover)hover.textContent="";if(!feed||!Number.isFinite(feed.quoteAt)){if(desc)desc.textContent="尚無有效觀測";box.append(sessionSVG("text",{x:450,y:150,fill:"#9eb1c6","text-anchor":"middle"},"等待本機行情"));return}
  const lastDay=sessionDayStart(feed.quoteAt),requestedStart=lastDay-(sessionDays-1)*sessionDay,idx=side==="inverse"?2:1,vi=side==="inverse"?4:3,arr=sessionRows(feed).filter(r=>Array.isArray(r)&&Number.isFinite(r[0])&&r[0]>=requestedStart&&r[0]<=feed.quoteAt).sort((a,b)=>a[0]-b[0]),rows=arr.filter(r=>Number.isFinite(r[idx]));
@@ -35,15 +56,29 @@ function renderSessionChart(feed,side){
  const pad=Math.max(.10,Math.abs(mid)*.0015,(hi-lo)*.13,(Math.abs(mid)*.005-(hi-lo))/2),max=Math.max(1,...arr.map(r=>Number.isFinite(r[vi])?r[vi]:0)),X=t=>58+(t-start)/(end-start)*790,Y=v=>232-(v-lo+pad)/(hi-lo+2*pad)*194,V=n=>329-n/max*64;
  const baseLabel=prior?"前觀測日末價 "+sessionDate(prior.t).slice(0,5)+" "+sessionFmt(base):"首筆觀測基準 "+sessionDate(observedFirst)+" "+sessionFmt(base);
  if(desc)desc.textContent=selectedLabel+" ｜ 價格實際觀測 "+sessionDate(observedFirst)+" – "+sessionDate(observedLast)+" ｜ "+observedDays+"/"+sessionDays+" 日有價格"+(missingDays?"，缺 "+missingDays+" 日":"")+" ｜ "+baseLabel+" ｜ 5分鐘快照"+(gapCount?"；中間缺觀測時段留白":"；缺資料留白");
- for(let i=0;i<5;i++){const v=lo-pad+(hi-lo+2*pad)*i/4,y=Y(v);box.append(sessionSVG("line",{x1:58,x2:848,y1:y,y2:y,stroke:"#2d3a4b"}),sessionSVG("text",{x:48,y:y+4,fill:v>base?"#ff6d85":v<base?"#40d5a9":"#a8b9ce","text-anchor":"end","font-size":12},sessionFmt(v)))}
+ box.append(sessionSVG("line",{x1:58,x2:75,y1:15,y2:15,stroke:sessionUp,"stroke-width":2}),sessionSVG("line",{x1:75,x2:92,y1:15,y2:15,stroke:sessionDown,"stroke-width":2}),sessionSVG("text",{x:98,y:19,fill:"#d3dce8","font-size":12},"觀測價"),sessionSVG("line",{x1:174,x2:197,y1:15,y2:15,stroke:sessionMeanColor,"stroke-width":1.6}),sessionSVG("text",{x:203,y:19,fill:sessionMeanColor,"font-size":12},"觀測均價（等權，非 VWAP）"),sessionSVG("line",{x1:409,x2:432,y1:15,y2:15,stroke:"#adbac9","stroke-dasharray":"4 3"}),sessionSVG("text",{x:438,y:19,fill:"#a8b9ce","font-size":12},"基準 "+sessionFmt(base)));
+ for(let i=0;i<5;i++){const v=lo-pad+(hi-lo+2*pad)*i/4,y=Y(v);box.append(sessionSVG("line",{x1:58,x2:848,y1:y,y2:y,stroke:"#2d3a4b"}),sessionSVG("text",{x:48,y:y+4,fill:sessionPriceColor(v,base),"text-anchor":"end","font-size":12},sessionFmt(v)))}
  const showDate=sessionDayStart(start)!==sessionDayStart(end);for(const t of sessionTicks(start,end)){const x=X(t);box.append(sessionSVG("line",{x1:x,x2:x,y1:32,y2:329,stroke:"#253344"}),sessionSVG("text",{x,y:250,fill:"#a8b9ce","font-size":12,"text-anchor":"middle"},showDate?sessionDate(t):sessionDate(t).slice(-5)))}
- box.append(sessionSVG("line",{x1:58,x2:848,y1:Y(base),y2:Y(base),stroke:"#adbac9","stroke-dasharray":"5 4"}));
- let seg=[];const flush=()=>{if(seg.length>1)box.append(sessionSVG("polyline",{points:seg.map(r=>X(r[0])+","+Y(r[idx])).join(" "),fill:"none",stroke:"#79aaff","stroke-width":2.2,"stroke-linejoin":"round"}));else if(seg.length===1)box.append(sessionSVG("circle",{cx:X(seg[0][0]),cy:Y(seg[0][idx]),r:3,fill:"#79aaff"}));seg=[]};
- for(const r of rows){if(seg.length&&r[0]-seg.at(-1)[0]>2*sessionStep)flush();seg.push(r)}flush();
+ const segments=sessionSegments(rows,idx),runs=segments.flatMap(s=>sessionColoredRuns(s,base)),coord=p=>X(p[0])+","+Y(p[1]);
+ for(const run of runs){if(run.side===0)continue;const ps=run.points,c=run.side>0?sessionUp:sessionDown;box.append(sessionSVG("polygon",{points:[X(ps[0][0])+","+Y(base),...ps.map(coord),X(ps.at(-1)[0])+","+Y(base)].join(" "),fill:c,"fill-opacity":.16,stroke:"none","data-role":"price-area"}))}
+ box.append(sessionSVG("line",{x1:58,x2:848,y1:Y(base),y2:Y(base),stroke:"#adbac9","stroke-dasharray":"5 4","data-role":"baseline"}));
+ for(const run of runs){const color=run.side>0?sessionUp:run.side<0?sessionDown:sessionNeutral;box.append(sessionSVG("polyline",{points:run.points.map(coord).join(" "),fill:"none",stroke:color,"stroke-width":2.2,"stroke-linejoin":"round","stroke-linecap":"round","data-role":"price-line"}))}
+ for(const seg of segments)if(seg.length===1)box.append(sessionSVG("circle",{cx:X(seg[0][0]),cy:Y(seg[0][1]),r:2.8,fill:sessionPriceColor(seg[0][1],base),"data-role":"price-point"}));
+ // Equal-weight mean of valid five-minute price snapshots inside the selected interval.
+ // The gray path, like the price path, is discontinuous through missing intervals.
+ const mean=sessionMeanRows(rows,idx);let meanPath="",prev=null;
+ for(const p of mean){meanPath+=(prev&&p[0]-prev[0]<=2*sessionStep?" L":" M")+coord(p);prev=p}
+ box.append(sessionSVG("path",{d:meanPath.trim(),fill:"none",stroke:sessionMeanColor,"stroke-width":1.45,"stroke-linecap":"round","stroke-linejoin":"round","data-role":"observation-mean"}));
+ const hiRow=rows.reduce((a,b)=>b[idx]>a[idx]?b:a),loRow=rows.reduce((a,b)=>b[idx]<a[idx]?b:a);
+ function mark(r,label,dy){const x=X(r[0]),y=Y(r[idx]),align=x>770?"end":"start",tx=align==="end"?x-7:x+7;
+  box.append(sessionSVG("circle",{cx:x,cy:y,r:3.1,fill:sessionPriceColor(r[idx],base),stroke:"#17222f","stroke-width":1.2,"data-role":"extreme"}),sessionSVG("text",{x:tx,y:y+dy,fill:"#e2edf6","font-size":12,"text-anchor":align,"paint-order":"stroke",stroke:"#101821","stroke-width":3,"stroke-linejoin":"round"},label+" "+sessionFmt(r[idx])))
+ }
+ if(hiRow[idx]===loRow[idx])mark(hiRow,"高低", -9);else{mark(hiRow,"高", -9);mark(loRow,"低",14)}
  box.append(sessionSVG("line",{x1:58,x2:848,y1:329,y2:329,stroke:"#52657a"}),sessionSVG("text",{x:58,y:270,fill:"#efc56c","font-size":12},"觀測成交量（股）"));
  const width=Math.max(1,Math.min(6,790*sessionStep/(end-start)*.75));for(const r of arr)if(Number.isFinite(r[vi])&&r[vi]>0)box.append(sessionSVG("rect",{x:X(r[0])-width/2,y:V(r[vi]),width,height:329-V(r[vi]),fill:"#f0b94f"}));
  const haveVolume=arr.some(r=>Number.isFinite(r[vi]));box.append(sessionSVG("text",{x:48,y:333,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},"0"),sessionSVG("text",{x:48,y:268,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},haveVolume?max:"—"),sessionSVG("text",{x:848,y:350,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},haveVolume?"認股＋同檔換倉，非對戰場次":"等待新版同步成交量"));
- const last=rows.at(-1);box.append(sessionSVG("circle",{cx:X(last[0]),cy:Y(last[idx]),r:3.5,fill:"#efc56c"}));if(hover)hover.textContent="末筆 "+sessionDate(last[0])+" ｜ "+sessionFmt(last[idx])+" 點";
- sessionHover={rows,arr,idx,vi,start,end,requestedStart,first,actualEnd,observedFirst,observedLast,missingDays,gapCount,X,feed};box.onpointermove=e=>{const r=box.getBoundingClientRect(),px=(e.clientX-r.left)*900/r.width;if(px<58||px>848)return;const t=start+(px-58)/790*(end-start),p=arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0).reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a);if(hover)hover.textContent=Math.abs(p[0]-t)>2*sessionStep?sessionDate(t)+" ｜ 缺觀測":sessionDate(p[0])+" ｜ "+sessionFmt(p[idx])+" 點 ｜ 觀測量 "+(Number.isFinite(p[vi])?p[vi]+" 股":"—")};box.onpointerleave=()=>{if(hover)hover.textContent="末筆 "+sessionDate(last[0])+" ｜ "+sessionFmt(last[idx])+" 點"}
+ const last=rows.at(-1),meanByTime=new Map(mean),volumeSum=arr.reduce((s,r)=>s+(Number.isFinite(r[vi])?r[vi]:0),0),partialVolume=haveVolume&&arr.some(r=>!Number.isFinite(r[vi])),summary="末筆 "+sessionDate(last[0])+" ｜ "+sessionFmt(last[idx])+" 點 ｜ 高 "+sessionFmt(hiRow[idx])+" · 低 "+sessionFmt(loRow[idx])+" ｜ 觀測均價 "+sessionFmt(mean.at(-1)[1])+" ｜ 已記錄觀測量 "+(haveVolume?volumeSum.toLocaleString("zh-TW")+" 股"+(partialVolume?"（部分）":""):"—");
+ box.append(sessionSVG("circle",{cx:X(last[0]),cy:Y(last[idx]),r:3.5,fill:sessionPriceColor(last[idx],base),stroke:"#e2edf6","stroke-width":.75,"data-role":"last-price"}));if(hover)hover.textContent=summary;
+ sessionHover={rows,arr,idx,vi,start,end,requestedStart,first,actualEnd,observedFirst,observedLast,missingDays,gapCount,X,feed,mean};box.onpointermove=e=>{const r=box.getBoundingClientRect(),px=(e.clientX-r.left)*900/r.width;if(px<58||px>848)return;const t=start+(px-58)/790*(end-start),p=arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0).reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a);if(hover)hover.textContent=Math.abs(p[0]-t)>2*sessionStep?sessionDate(t)+" ｜ 缺觀測":sessionDate(p[0])+" ｜ "+sessionFmt(p[idx])+" 點 ｜ 觀測均價 "+sessionFmt(meanByTime.get(p[0]))+" ｜ 觀測量 "+(Number.isFinite(p[vi])?p[vi]+" 股":"—")};box.onpointerleave=()=>{if(hover)hover.textContent=summary}
 }
 function initSessionChart(){document.querySelectorAll("[data-session-days]").forEach(b=>b.onclick=()=>{sessionDays=+b.dataset.sessionDays;document.querySelectorAll("[data-session-days]").forEach(x=>x.classList.toggle("active",x===b));renderSessionChart(sessionFeed,sessionSide)})}
