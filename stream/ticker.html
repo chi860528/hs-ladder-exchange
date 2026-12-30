@@ -6,7 +6,7 @@ const $=s=>document.getElementById(s),fmt=n=>Number.isFinite(n)?n.toFixed(2):"�
 const mode=new URLSearchParams(location.search).get("instrument");if(mode==="long")$("inverse").hidden=true;if(mode==="inverse")$("long").hidden=true;
 function view(d){const q=d.quote,inv=q?.inverse,up=inv?.longDayChange,down=inv?.dayChange;
  for(const [id,v,chg] of [["long",q?.market?.price??d.long?.quote?.price,up],["inverse",inv?.price,down]]){
-  const p=$(id+"Price"),c=$(id+"Day");p.textContent=fmt(v);p.className="price "+cls(chg);c.className="change "+cls(chg);c.textContent=!d.fresh?"行情暫停／未更新":!Number.isFinite(v)?"暫無有效價格":inv?.newBase&&chg===0?"新基期／非漲跌":(inv?.newBase?"基期內：":"日漲跌：")+sg(chg);$(id).classList.toggle("stale",!d.fresh);
+  const p=$(id+"Price"),c=$(id+"Day");p.textContent=fmt(v);p.className="price "+cls(chg);c.className="change "+cls(chg);c.textContent=!d.fresh?"行情暫停／未更新":!Number.isFinite(v)?"暫無有效價格":inv?.newBase&&chg===0?"新基期／非漲跌":(inv?.newBase?"基期內：":q?.market?.modelChangedToday?"含改版：":"日漲跌：")+sg(chg);$(id).classList.toggle("stale",!d.fresh);
  }
 }
 async function refresh(){try{const r=await fetch("/api/ticker",{cache:"no-store"});if(!r.ok)throw Error();view(await r.json())}catch{for(const id of ["long","inverse"]){$(id).classList.add("stale");$(id+"Day").textContent="本機未連線"}}}refresh();setInterval(refresh,1500);

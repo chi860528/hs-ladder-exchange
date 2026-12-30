@@ -21,6 +21,6 @@ export function advanceInverse(state,q,now=Date.now()){
  const baseLong=s.baseLong??price(s.baseRank),change=-(p/baseLong-1),v=s.lastPrice===null?0:s.basePrice*(1+change);
  const quote={price:v>0?v:null,dayChange:v>0?change*100:null,basePrice:s.basePrice,baseRank:s.baseRank,baseAt:s.baseAt,baseLong,longDayChange:-change*100,seriesId:s.seriesId,season:q.season,observedAt:q.observedAt,quoteAt:t,newBase: taipeiDay(s.baseAt)===day,reason:v>0?s.reason:"反向計價觸及零以下，暫停認列、下個觀測日另建基期"};
  s.lastAt=t;s.lastRank=q.rank;s.lastPrice=quote.price;s.lastLong=p;s.lastQuote=quote;state.series=s;
- state.points.push({t,season:q.season,rank:q.rank,long:p,fundamental:price(q.rank),sourceAt:q.observedAt,inverse:quote.price,seriesId:quote.seriesId});if(state.points.length>12000)state.points=state.points.slice(-12000);
+ state.points.push({t,season:q.season,rank:q.rank,long:p,fundamental:price(q.rank),sourceAt:q.observedAt,marketModel:q.market?.model||"v8",inverse:quote.price,seriesId:quote.seriesId});if(state.points.length>12000)state.points=state.points.slice(-12000);
  return quote;
 }

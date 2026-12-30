@@ -4,23 +4,23 @@ import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash,randomBytes} from "node:crypto";
 import worker from "../worker/index.js";
-import {newLedger,freshQuote,ingest,settleAwaiting,snapshot,quoteForInstrument} from "./ledger.mjs";
+import {newLedger,freshQuote,ingest,snapshot,quoteForInstrument} from "./ledger.mjs";
 import {scope,validAccount} from "./twitch-events.mjs";
 import {createSocketManager} from "./twitch-socket.mjs";
 import {sharesForTitle,productForTitle,selectedRewardUnits,selectedRewardProducts,mergeLegacy} from "./twitch-rewards.mjs";
 import {accountNames,renderAdmin} from "./twitch-admin.mjs";
 import {newInverse,advanceInverse} from "./inverse.mjs";
 import {dataDir} from "./data-dir.mjs";
-import {marketQuote} from "./market.mjs";
+import {projectMarket,completeClaim,executeSwitch} from "./execution.mjs";
 import {validateLedger} from "./migration.mjs";
-import {planSwitch} from "./positions.mjs";
+import {planSwitch,SWITCH_COOLDOWN} from "./positions.mjs";
 
 const host="127.0.0.1",port=8789,origin="http://localhost:"+port,redirect=origin+"/oauth/callback",home=dirname(fileURLToPath(import.meta.url));
 const dir=dataDir();
 mkdirSync(dir,{recursive:true});
 const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8");
 const inverseFile=resolve(dir,"nagi-inverse-quotes-v1.json");let inverseState=newInverse();if(existsSync(inverseFile)){try{inverseState=JSON.parse(readFileSync(inverseFile,"utf8"));if(inverseState.version!==1||!Array.isArray(inverseState.points))throw Error()}catch{console.error("反1行情紀錄異常，停止以免覆寫。請保留備份。");process.exit(1)}}
-const saveInverse=()=>{writeFileSync(inverseFile+".tmp",JSON.stringify(inverseState),{mode:0o600});renameSync(inverseFile+".tmp",inverseFile)};
+const saveInverse=(state=inverseState)=>{writeFileSync(inverseFile+".tmp",JSON.stringify(state),{mode:0o600});renameSync(inverseFile+".tmp",inverseFile)};
 let connection="尚未授權 Twitch",q=null,hint=2,busy=false,ledger=newLedger(),file=null,config=null,token=null,clientId="",auth=null,adminSession=null,rewards=[],refreshing=null,quoteTimer;
 // Restore the existing ledger before requesting any quote; reauthorization never clears it.
 try{const files=readdirSync(dir).filter(x=>/^twitch-\d+-multi\.json$/.test(x));if(files.length>1)throw Error("多個頻道名冊，請先檢查備份");if(files.length===1){file=resolve(dir,files[0]);ledger=validateLedger(JSON.parse(readFileSync(file,"utf8")));if(files[0]!=="twitch-"+ledger.broadcasterId+"-multi.json")throw Error("名冊檔名與頻道不符");connection="已載入既有股東；尚未授權 Twitch"}}catch(e){console.error("本機名冊無法安全載入："+e.message);process.exit(1)}
@@ -49,20 +49,27 @@ const sockets=createSocketManager({
  config:()=>config,canRetry:()=>Boolean(token&&config),
  subscribe:async body=>{const o=await helix("/eventsub/subscriptions",{method:"POST",body:JSON.stringify(body)});return o.data?.[0]},
  onStatus:text=>connection=text,onGap:()=>{},
- onEvent:data=>{const r=ingest(ledger,data,config,q);if(!["ignored","duplicate","conflict"].includes(r.result)){save();if(r.result==="granted"&&freshQuote(q))publishMarket(q,true)}}
+ onEvent:data=>recordEvent(data)
 });
 function halt(){sockets.stop()}
 function connect(){sockets.start()}
-function publishMarket(n,event=false){
- if(!freshQuote(n))return;
- const market=marketQuote(ledger,n),same=q&&q.observedAt===n.observedAt&&q.rank===n.rank&&q.season===n.season&&q.market?.price===market.price;
- if(same)return;
- // A redemption can move the observed market between official rank snapshots. Keep source age separate.
- const last=inverseState.series?.lastAt??0,quoteAt=event?Math.max(Date.now(),last+1):Math.max(n.observedAt,last+1);
- const next={region:n.region,player:n.player,season:n.season,rank:n.rank,observedAt:n.observedAt,isFallback:false,market,quoteAt};
- next.inverse=advanceInverse(inverseState,next);q=next;saveInverse();
+function commitQuote(projected){if(!projected)return;if(projected.changed){saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
+function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event}))}
+function recordEvent(data){
+ const now=Date.now(),key="r:"+data.redemptionId;
+ // A fulfilled award waiting for a valid quote is already committed, not a new event.
+ if(ledger.events[key]?.state==="awaiting_quote"&&data.status==="FULFILLED")return;
+ const next=structuredClone(ledger),r=ingest(next,data,config,q,now);
+ if(["ignored","duplicate","conflict"].includes(r.result))return;
+ let projected=null;
+ if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now)}
+ save(next);ledger=next;commitQuote(projected);
 }
-async function poll(){if(busy)return;busy=true;try{const r=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await r.json();if(r.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){const n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){publishMarket(n);hint=d.foundPage||hint;if(settleAwaiting(ledger,q)){save();publishMarket(n,true)}}}}catch{}finally{busy=false}}
+function settlePending(){
+ const keys=Object.keys(ledger.events).filter(k=>ledger.events[k].state==="awaiting_quote").sort((a,b)=>(ledger.events[a].fulfilledAt||0)-(ledger.events[b].fulfilledAt||0));
+ for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState);if(projected){save(next);ledger=next;commitQuote(projected)}}
+}
+async function poll(){if(busy)return;busy=true;try{const r=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await r.json();if(r.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){const n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){publishMarket(n);hint=d.foundPage||hint;settlePending()}}}catch{}finally{busy=false}}
 poll();quoteTimer=setInterval(poll,60000);
 setInterval(async()=>{if(!token)return;try{await ensureToken()}catch{halt();token=null;adminSession=null;rewards=[];connection="Twitch 認證失效，請重新授權"}},30*60*1000);
 async function form(req){const same="http://"+req.headers.host, source=req.headers.origin, site=req.headers["sec-fetch-site"];if(site==="cross-site"||site==="same-site"||!(source===same||((source==="null"||source===undefined)&&site==="same-origin")))throw Error("禁止跨站操作，請從 http://localhost:8789/ 重新開啟設定頁。");if(!req.headers["content-type"]?.startsWith("application/x-www-form-urlencoded"))throw Error("格式錯誤");let raw="";for await(const c of req){raw+=c;if(raw.length>4096)throw Error("輸入過長")}const f=new URLSearchParams(raw);if(f.get("key")!==controlKey)throw Error("請重新整理設定頁");return f}
@@ -90,11 +97,11 @@ const server=http.createServer(async(req,res)=>{
    const f=await form(req),v=await ensureToken();if(session!==adminSession||!config||v.user_id!==config.broadcasterId||v.user_id!==ledger.broadcasterId)throw Error("主播授權已失效，請重新登入。");
    const from=f.get("from"),to=from==="long"?"inverse":"long",quantityText=f.get("quantity")||"";
    if(f.get("confirmed")!=="yes"||!/^\d+$/.test(quantityText))throw Error("請確認觀眾本人要求並輸入正整數股數。");
-   const sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from)});
+   const sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),cooldownMs:SWITCH_COOLDOWN});
    if(sw){
-    const next=structuredClone(ledger);(next.switches??=[]).push(sw);validateLedger(next);
+    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState);validateLedger(next);
     if(!ledger.switches?.length)copyFileSync(file,file+".before-v8-switches-"+Date.now()+".bak");
-    save(next);ledger=next;if(freshQuote(q))publishMarket(q,true);
+    save(next);ledger=next;commitQuote(projected);
    }
    return jump(res,"/admin?switched=1");
   }

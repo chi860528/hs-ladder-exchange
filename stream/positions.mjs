@@ -15,18 +15,20 @@ export function activeLots(ledger){
   ids.add(s.id);let count=0,alias=null;const consumed=new Set();
   for(const c of s.consumed){const lot=lots.get(c.lotId);if(!lot||lot.uid!==s.uid||lot.instrument!==s.from||consumed.has(c.lotId)||!Number.isSafeInteger(c.units)||c.units<=0||c.units>lot.units)fail();consumed.add(c.lotId);lot.units-=c.units;count+=c.units;alias??=lot.alias}
   if(count!==s.units||!alias)fail();
-  lots.set(s.id,{lotId:s.id,uid:s.uid,alias,units:s.units,instrument:s.to,reference:s.reference,state:"granted",effectiveAt:s.at,fulfilledAt:s.at,seenAt:s.at,sentimentEligible:true,source:"switch"});
+  lots.set(s.id,{lotId:s.id,uid:s.uid,alias,units:s.units,instrument:s.to,reference:s.reference,state:"granted",effectiveAt:s.at,fulfilledAt:s.at,seenAt:s.at,sentimentEligible:true,source:"switch",executionBasis:s.executionBasis});
  }
  return [...lots.values()].filter(l=>l.units>0);
 }
-export function planSwitch(ledger,{id,uid,from,quantity,reference,sourceQuote,at=Date.now()}){
+export const SWITCH_COOLDOWN=10*60*1000;
+export const switchable=(lot,now=Date.now(),cooldownMs=SWITCH_COOLDOWN)=>lot.source!=="switch"||now-lot.effectiveAt>=cooldownMs;
+export function planSwitch(ledger,{id,uid,from,quantity,reference,sourceQuote,at=Date.now(),cooldownMs=0}){
  const to=from==="long"?"inverse":"long";
  if(!/^s:[A-Za-z0-9_-]{16,90}$/.test(id||"")||!/^\d+$/.test(uid||"")||!sides.has(from)||!Number.isSafeInteger(quantity)||quantity<=0)throw Error("請選擇有效方向及正整數股數。");
  const prior=(ledger.switches||[]).find(s=>s.id===id);
  if(prior){if(prior.uid!==uid||prior.from!==from||prior.units!==quantity)throw Error("換邊識別碼衝突，請重新整理。");return null}
  if(!validRef(reference,to))throw Error("新方向行情暫未更新，請等有效報價再換邊。");
- const selected=activeLots(ledger).filter(e=>e.uid===uid&&e.instrument===from).sort((a,b)=>a.effectiveAt-b.effectiveAt||a.lotId.localeCompare(b.lotId));
- if(selected.reduce((sum,l)=>sum+l.units,0)<quantity)throw Error("可換邊股數不足；待確認、取消或另一方向的持股不能使用。");
+ const matching=activeLots(ledger).filter(e=>e.uid===uid&&e.instrument===from),selected=matching.filter(e=>switchable(e,at,cooldownMs)).sort((a,b)=>a.effectiveAt-b.effectiveAt||a.lotId.localeCompare(b.lotId));
+ if(selected.reduce((sum,l)=>sum+l.units,0)<quantity)throw Error("可換邊股數不足；待確認、另一方向及換邊後冷卻中的持股不能使用。");
  let left=quantity;const consumed=[];let sourceSum=0,comparable=!!sourceQuote;
  for(const l of selected){if(left===0)break;const n=Math.min(left,l.units);consumed.push({lotId:l.lotId,units:n,reference:l.reference});left-=n;sourceSum+=n*l.reference.price;if(!sourceQuote||l.reference.season!==sourceQuote.season||(from==="inverse"&&l.reference.seriesId!==sourceQuote.seriesId))comparable=false}
  return {id,uid,from,to,units:quantity,reference,at,consumed,sourceQuote:sourceQuote??null,sourceAverage:comparable?sourceSum/quantity:null,sourcePct:comparable?(sourceQuote.price/(sourceSum/quantity)-1)*100:null};
