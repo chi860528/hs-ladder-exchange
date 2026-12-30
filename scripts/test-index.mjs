@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import {readFileSync} from "node:fs";
 import worker from "../worker/index.js";
 const origin="https://test.local";
-const h=await (await worker.fetch(new Request(origin+"/index"))).text(),script=h.match(/<script>([\s\S]+)<\/script>/)[1];new Function(script);
+const retired=await worker.fetch(new Request(origin+"/index"));assert.equal(retired.status,302);
+const source=readFileSync(new URL("../worker/index.js",import.meta.url),"utf8"),h=JSON.parse(source.match(/^const INDEX_PAGE=(.*);$/m)[1]),script=h.match(/<script>([\s\S]+)<\/script>/)[1];new Function(script);
 const fn=script.slice(script.indexOf("function indexValue"),script.indexOf("let state"));
 const context={P:r=>100*Math.pow(100/r,.25),members:[{weight:.5,baseRank:100},{weight:.5,baseRank:25}]};
 const base=vm.runInNewContext(fn+"\nindexValue(members,[100,25])",context);assert.equal(base,1000);

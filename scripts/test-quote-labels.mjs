@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import worker from "../worker/index.js";
-const h=await (await worker.fetch(new Request("https://test.local/stock/Nagitololz"))).text();
+const h=await (await worker.fetch(new Request("https://test.local/stock/Nagitololz?archive=ap"))).text();
 let body=h.match(/<script>([\s\S]+)<\/script>/)[1];new Function(body);
 const fn=body.slice(body.indexOf("function updateTerminal("),body.indexOf("function render(){"));
 const time=t=>Date.parse(t+"+08:00"),now=time("2026-12-30T19:42:40");

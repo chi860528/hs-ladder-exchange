@@ -8,5 +8,5 @@ const reg=[{region:"AP",status:"found",last:{rank:18,observedAt:now},baseRank:20
 assert(f.fresh);assert.equal(f.regions[1].rank,481);assert.equal(f.regions[2].rank,null);assert.equal(f.regions[0].weight,.5);assert.equal(f.long.volume,100);assert.equal(f.points.length,1);assert(!JSON.stringify(f).includes("PRIVATE"));assert(!JSON.stringify(f).includes("SECRET"));assert.equal(cleanPublicFeed({...f,admin:"secret"}).admin,undefined);
 const src=readFileSync(new URL("twitch-server.mjs",import.meta.url),"utf8");
 assert(src.indexOf('皓賢／反1 雙向行情')<src.indexOf('Client ID（公開識別碼）'));assert(src.indexOf('私人股東名冊／換倉')<src.indexOf('Client ID（公開識別碼）'));assert(src.indexOf('直播瀏覽器網址')>src.indexOf('授權憑證只存記憶體'));
-assert(src.includes('原個股頁 · 亞服日K'));assert(src.includes('t.hint=20'));assert(src.includes('public-pair'));assert(src.includes('public-pause'));
+assert(src.includes('正反個股專業行情'));assert(src.includes('t.hint=20'));assert(src.includes('public-pair'));assert(src.includes('public-pause'));
 console.log("PASS V14: aggregate-only public payload, all regional values and equal coefficients, admin homepage ordering, key controls, NA verified hint");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import worker from "../worker/index.js";
 const root="https://test.local";
 for(const view of ["terminal","research","rank"]){
-  const r=await worker.fetch(new Request(root+"/stock/Nagitololz?view="+view));
+  const r=await worker.fetch(new Request(root+"/stock/Nagitololz?archive=ap&view="+view));
   assert.equal(r.status,200);const h=await r.text();assert.ok(h.includes("皓賢"));assert.equal((h.match(/"source":"hearthgg"/g)||[]).length,1045);
   assert.ok(h.includes("白底研究")&&h.includes("排名追蹤"));
   new Function(h.match(/<script>([\s\S]+)<\/script>/)[1]);
