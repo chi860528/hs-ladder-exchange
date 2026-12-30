@@ -28,7 +28,7 @@ try{const files=readdirSync(dir).filter(x=>/^twitch-\d+-multi\.json$/.test(x));i
 const random=()=>randomBytes(32).toString("base64url");
 const controlKey=random();
 const save=(candidate=ledger)=>{if(!file)return;writeFileSync(file+".tmp",JSON.stringify(candidate,null,2),{mode:0o600});renameSync(file+".tmp",file)};
-const ensureInitialEpoch=l=>{if(l.sentimentResets?.some(r=>r.kind==="initial"))return false;appendReset(l,{id:random(),kind:"initial",reason:"V10 比例人氣啟用"});return true};
+const ensureInitialEpoch=l=>{if(l.sentimentResets?.some(r=>r.kind==="initial"))return false;appendReset(l,{id:random(),kind:"initial",reason:"比例人氣首次啟用"});return true};
 if(ensureInitialEpoch(ledger)&&file){copyFileSync(file,file+".before-v10-epoch-"+Date.now()+".bak");save()}
 const load=(b,units,products)=>{const p=resolve(dir,"twitch-"+b+"-multi.json");if(file&&file!==p)throw Error("本機股東名冊與授權頻道不符，停止避免清空");let l=newLedger();if(existsSync(p)){l=JSON.parse(readFileSync(p,"utf8"));if(l.version!==1||!l.events||typeof l.events!=="object"||Array.isArray(l.events)||l.broadcasterId!==b||!l.rewardUnits||typeof l.rewardUnits!=="object")throw Error("本機資料不符，停止避免覆寫")}else{l.broadcasterId=b;l.rewardUnits={};l.importedRewards=[]}
  l.rewardProducts??={};for(const [r,n] of Object.entries(units)){if(Object.hasOwn(l.rewardUnits,r)&&(l.rewardUnits[r]!==n||(l.rewardProducts[r]||"long")!==products[r]))throw Error("既有獎勵股數或商品不符，停止避免重算");l.rewardUnits[r]=n;l.rewardProducts[r]=products[r];if(!l.importedRewards?.includes(r)){const old=resolve(dir,"twitch-"+b+"-"+r+".json");if(existsSync(old)){if(products[r]!=="long")throw Error("反1獎勵不能移轉舊版多方紀錄");mergeLegacy(l,JSON.parse(readFileSync(old,"utf8")),r,n);}(l.importedRewards??=[]).push(r)}}
@@ -57,7 +57,7 @@ const sockets=createSocketManager({
 function halt(){sockets.stop()}
 function connect(){sockets.start()}
 function commitQuote(projected){if(!projected)return;if(projected.changed){saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
-function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:"v10"}))}
+function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:"v11"}))}
 function recordEvent(data){
  const now=Date.now(),key="r:"+data.redemptionId;
  // A fulfilled award waiting for a valid quote is already committed, not a new event.
@@ -65,12 +65,12 @@ function recordEvent(data){
  const next=structuredClone(ledger),r=ingest(next,data,config,q,now);
  if(["ignored","duplicate","conflict"].includes(r.result))return;
  let projected=null;
- if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,"v10")}
+ if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,"v11")}
  save(next);ledger=next;commitQuote(projected);
 }
 function settlePending(){
  const keys=Object.keys(ledger.events).filter(k=>ledger.events[k].state==="awaiting_quote").sort((a,b)=>(ledger.events[a].fulfilledAt||0)-(ledger.events[b].fulfilledAt||0));
- for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),"v10");if(projected){save(next);ledger=next;commitQuote(projected)}}
+ for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),"v11");if(projected){save(next);ledger=next;commitQuote(projected)}}
 }
 async function poll(){if(busy)return;busy=true;try{const r=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await r.json();if(r.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){const n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){publishMarket(n);hint=d.foundPage||hint;settlePending()}}}catch{}finally{busy=false}}
 poll();quoteTimer=setInterval(poll,60000);
@@ -113,7 +113,7 @@ const server=http.createServer(async(req,res)=>{
    if(f.get("confirmed")!=="yes"||!/^\d+$/.test(quantityText))throw Error("請確認觀眾本人要求並輸入正整數股數。");
    const sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),cooldownMs:SWITCH_COOLDOWN});
    if(sw){
-    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,Date.now(),"v10");validateLedger(next);
+    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,Date.now(),"v11");validateLedger(next);
     if(!ledger.switches?.length)copyFileSync(file,file+".before-v8-switches-"+Date.now()+".bak");
     save(next);ledger=next;commitQuote(projected);
    }
