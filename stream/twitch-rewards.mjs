@@ -1,18 +1,21 @@
 // Only the named rewards and explicit shares are accepted from the user's request.
-const tierMap=new Map([["認購皓賢股(10股)",10],["認購皓賢股(100股)",100],["認購皓賢股(1張)",1000]]);
-export const sharesForTitle=title=>tierMap.get(String(title||"").normalize("NFKC").replace(/\s/g,""))||0;
+const tiers=new Map();
+for(const [suffix,units] of [["10股",10],["100股",100],["1張",1000]])for(const [prefix,instrument] of [["認購皓賢股","long"],["認購皓賢反1","inverse"],["認購皓賢反1股","inverse"]])tiers.set(prefix+"("+suffix+")",{units,instrument});
+export const rewardTier=title=>tiers.get(String(title||"").normalize("NFKC").replace(/\s/g,""))||null;
+export const sharesForTitle=title=>rewardTier(title)?.units||0;
+export const productForTitle=title=>rewardTier(title)?.instrument||null;
 export function selectedRewardUnits(rewards,ids){
- if(!ids.length||new Set(ids).size!==ids.length||ids.length>3)throw Error("請選擇 1 至 3 種皓賢專用獎勵");
- const result={};
+ if(!ids.length||new Set(ids).size!==ids.length||ids.length>6)throw Error("請選擇 1 至 6 種皓賢／反1專用獎勵");
+ const result={},seen=new Set();
  for(const id of ids){
-  const r=rewards.find(r=>r.id===id&&r.is_enabled);
-  const units=sharesForTitle(r?.title);
-  if(!r||!/^[0-9a-f-]{36}$/i.test(id)||!units)throw Error("請選擇已啟用的皓賢專用獎勵");
-  if(Object.values(result).includes(units))throw Error("同一股數有多個獎勵，請只選其中一個");
-  result[id]=units;
+  const r=rewards.find(r=>r.id===id&&r.is_enabled),tier=rewardTier(r?.title);
+  if(!r||!/^[0-9a-f-]{36}$/i.test(id)||!tier)throw Error("請選擇已啟用的皓賢／反1專用獎勵");
+  const key=tier.instrument+"|"+tier.units;if(seen.has(key))throw Error("同一商品及股數有重複獎勵，請只選其中一個");
+  seen.add(key);result[id]=tier.units;
  }
  return result;
 }
+export function selectedRewardProducts(rewards,ids){selectedRewardUnits(rewards,ids);return Object.fromEntries(ids.map(id=>[id,productForTitle(rewards.find(r=>r.id===id)?.title)]))}
 export function mergeLegacy(target,legacy,rewardId,units){
  if(legacy.version!==1||legacy.rewardId!==rewardId||legacy.broadcasterId!==target.broadcasterId||!legacy.events||typeof legacy.events!=="object"||Array.isArray(legacy.events))throw Error("舊版資料不符，請備份後檢查");
  for(const [key,e] of Object.entries(legacy.events)){

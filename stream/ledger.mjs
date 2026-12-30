@@ -7,31 +7,39 @@ export const newLedger = () => ({version:1, events:{}});
 export function freshQuote(q, now=Date.now()){
  return Boolean(q && q.region==="AP" && q.player==="Nagitololz" && !q.isFallback && rankOk(q.rank) && Number.isSafeInteger(q.season) && q.season>0 && Number.isFinite(q.observedAt) && now-q.observedAt>=-2000 && now-q.observedAt<=120000);
 }
+export const instrumentFor=(config,rewardId)=>config.rewardProducts?.[rewardId]==="inverse"?"inverse":"long";
+export const entryInstrument=e=>e.instrument==="inverse"?"inverse":"long";
+export function quoteForInstrument(q,instrument="long",now=Date.now()){
+ if(!freshQuote(q,now))return null;
+ if(instrument==="inverse"){const r=q.inverse;if(!r||r.season!==q.season||r.observedAt!==q.observedAt||!Number.isFinite(r.price)||r.price<=0||typeof r.seriesId!=="string")return null;return {rank:q.rank,season:q.season,price:r.price,observedAt:q.observedAt,seriesId:r.seriesId}}
+ return {rank:q.rank,season:q.season,observedAt:q.observedAt,price:price(q.rank)};
+}
+export function comparableReference(ref,q,instrument="long",now=Date.now()){const current=quoteForInstrument(q,instrument,now);return current&&ref&&ref.season===current.season&&(instrument!=="inverse"||ref.seriesId===current.seriesId)?current:null}
 // A claim is a non-transferable on-stream observation experience; no currency balance, payout, or exchange.
 export function ingest(ledger,data,config,q,now=Date.now()){
  if(!data || data.isTest===true || data.isFromSharedChatGuest===true || !unitsFor(config,data.reward?.id) || data.broadcaster?.id!==config.broadcasterId) return {result:"ignored"};
- const id=data.redemptionId, uid=data.user?.id,rewardId=data.reward?.id,units=unitsFor(config,rewardId),status=String(data.status||"").toUpperCase();
+ const id=data.redemptionId, uid=data.user?.id,rewardId=data.reward?.id,units=unitsFor(config,rewardId),instrument=instrumentFor(config,rewardId),status=String(data.status||"").toUpperCase();
  if(!idOk(id)||!idOk(uid)||!["UNFULFILLED","FULFILLED","CANCELED"].includes(status))return {result:"ignored"};
  const key="r:"+id, existing=ledger.events[key];
- if(existing && (existing.uid!==uid || (existing.rewardId&&existing.rewardId!==rewardId) || entryUnits(existing)!==units))return {result:"conflict"};
+ if(existing && (existing.uid!==uid || (existing.rewardId&&existing.rewardId!==rewardId) || entryUnits(existing)!==units || entryInstrument(existing)!==instrument))return {result:"conflict"};
  if(existing?.state==="granted"||existing?.state==="canceled")return {result:"duplicate"};
- const entry=existing||{uid,rewardId,units,alias:"股東 "+(Object.values(ledger.events).find(e=>e.uid===uid)?.alias?.replace(/^股東 /,"")||String(new Set(Object.values(ledger.events).map(e=>e.uid)).size+1).padStart(3,"0")),seenAt:now,reference:null,state:"pending"};
+ const entry=existing||{uid,rewardId,units,instrument,alias:"股東 "+(Object.values(ledger.events).find(e=>e.uid===uid)?.alias?.replace(/^股東 /,"")||String(new Set(Object.values(ledger.events).map(e=>e.uid)).size+1).padStart(3,"0")),seenAt:now,reference:null,state:"pending"};
  // User names are not retained unless broadcaster has enabled opt-in display and disclosed it in the reward.
  if(config.showNames && typeof data.user?.name==="string")entry.alias=data.user.name.slice(0,40);
- if(freshQuote(q,now)&&!entry.reference) entry.reference={rank:q.rank,season:q.season,observedAt:q.observedAt,price:price(q.rank)};
+ if(!entry.reference)entry.reference=quoteForInstrument(q,instrument,now);
  if(status==="CANCELED"){entry.state="canceled";ledger.events[key]=entry;return{result:"canceled"}}
  if(status==="FULFILLED"){entry.state=entry.reference?"granted":"awaiting_quote";entry.fulfilledAt=now;}
  ledger.events[key]=entry;
  return {result:entry.state};
 }
 export function settleAwaiting(ledger,q,now=Date.now()){
- if(!freshQuote(q,now))return 0;
- let n=0;for(const e of Object.values(ledger.events)){if(e.state==="awaiting_quote"){e.reference={rank:q.rank,season:q.season,observedAt:q.observedAt,price:price(q.rank)};e.state="granted";n++}}return n;
+ let n=0;for(const e of Object.values(ledger.events)){if(e.state==="awaiting_quote"){const ref=quoteForInstrument(q,entryInstrument(e),now);if(ref){e.reference=ref;e.state="granted";n++}}}return n;
 }
-export function snapshot(ledger,q,{mode="live",connection="offline",now=Date.now()}={}){
- const grants=Object.values(ledger.events).filter(e=>e.state==="granted"&&e.reference);
- const users=new Map(), fresh=freshQuote(q,now);
- for(const e of grants){const key=e.uid+"|"+e.reference.season;let p=users.get(key);if(!p){p={alias:e.alias,season:e.reference.season,units:0,total:0,latest:0};users.set(key,p)}const units=entryUnits(e);p.units+=units;p.total+=e.reference.price*units;p.latest=Math.max(p.latest,e.fulfilledAt||e.seenAt)}
- const positions=[...users.values()].map(p=>{const avg=p.total/p.units,same=fresh&&q.season===p.season;return{alias:p.alias,season:p.season,units:p.units,avg,change:same?(price(q.rank)-avg)*p.units:null,pct:same?(price(q.rank)/avg-1)*100:null,latest:p.latest}}).sort((a,b)=>b.latest-a.latest);
- return {mode,connection,fresh,quote:q?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:price(q.rank)}:null,holders:new Set(grants.map(e=>e.uid)).size,units:grants.reduce((n,e)=>n+entryUnits(e),0),completedRedemptions:grants.length,pending:Object.values(ledger.events).filter(e=>["pending","awaiting_quote"].includes(e.state)).length,positions:positions.slice(0,20),recent:positions[0]||null};
+export function snapshot(ledger,q,{mode="live",connection="offline",now=Date.now(),instrument="long"}={}){
+ const entries=Object.values(ledger.events).filter(e=>entryInstrument(e)===instrument),grants=entries.filter(e=>e.state==="granted"&&e.reference);
+ const users=new Map(),current=quoteForInstrument(q,instrument,now),fresh=Boolean(current);
+ for(const e of grants){const key=e.uid+"|"+e.reference.season+"|"+(e.reference.seriesId||"");let p=users.get(key);if(!p){p={alias:e.alias,season:e.reference.season,seriesId:e.reference.seriesId,units:0,total:0,latest:0};users.set(key,p)}const units=entryUnits(e);p.units+=units;p.total+=e.reference.price*units;p.latest=Math.max(p.latest,e.fulfilledAt||e.seenAt)}
+ const positions=[...users.values()].map(p=>{const avg=p.total/p.units,same=fresh&&q.season===p.season&&(instrument!=="inverse"||p.seriesId===current.seriesId);return{alias:p.alias,season:p.season,units:p.units,avg,change:same?(current.price-avg)*p.units:null,pct:same?(current.price/avg-1)*100:null,latest:p.latest}}).sort((a,b)=>b.latest-a.latest);
+ const oldQuote=instrument==="inverse"?(q?.inverse&&Number.isFinite(q.inverse.price)?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:q.inverse.price}:null):(q?{rank:q.rank,season:q.season,observedAt:q.observedAt,price:price(q.rank)}:null);
+ return {mode,instrument,connection,fresh,quote:current||oldQuote,holders:new Set(grants.map(e=>e.uid)).size,units:grants.reduce((n,e)=>n+entryUnits(e),0),completedRedemptions:grants.length,pending:entries.filter(e=>["pending","awaiting_quote"].includes(e.state)).length,positions:positions.slice(0,20),recent:positions[0]||null};
 }
