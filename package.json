@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "check": "node --check worker/index.js && node scripts/test.mjs && node stream/test.mjs && node stream/se-probe-test.mjs && node stream/twitch-test.mjs && node --check stream/twitch-server.mjs && node stream/twitch-socket-test.mjs && node stream/twitch-multi-test.mjs",
+    "check": "node --check worker/index.js && node scripts/test.mjs && node stream/test.mjs && node stream/se-probe-test.mjs && node stream/twitch-test.mjs && node --check stream/twitch-server.mjs && node stream/twitch-socket-test.mjs && node stream/twitch-multi-test.mjs && node stream/twitch-admin-test.mjs",
     "deploy": "wrangler deploy",
     "stream:demo": "node stream/server.mjs",
     "stream:live": "node stream/server.mjs --live",
