@@ -1,3 +1,4 @@
+import {intradaySeries,breadthPoints} from "./intraday.mjs";
 import {makePublicFeed} from "./public-feed.mjs";
 import {archiveDaily,activitySummary,attribution} from "./market-tape.mjs";
 import http from "node:http";
@@ -95,7 +96,7 @@ poll();quoteTimer=setInterval(poll,60000);
 async function publishPublic(){
  if(!publicKey||publicBusy||!q)return;publicBusy=true;
  const key=publicKey;
- try{const payload=makePublicFeed(q,inverseState,regionalStatus(regions),activitySummary(ledger),freshQuote(q)?attribution(q,inverseState.points):null,freshQuote(q));
+ try{const activity=activitySummary(ledger);const payload=makePublicFeed(q,inverseState,regionalStatus(regions),activity,freshQuote(q)?attribution(q,inverseState.points):null,freshQuote(q),intradaySeries(q,inverseState,activity));
  const resp=await fetch(publicUrl+"/api/publish",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+key},body:JSON.stringify(payload),signal:AbortSignal.timeout(10000),redirect:"error"});
  if(publicKey===key)publicStatus=resp.ok?"已同步公開行情："+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):resp.status===401?"配對碼無效":"公開同步暫時失敗（"+resp.status+"）";
  }catch{if(publicKey===key)publicStatus="公開同步暫時失敗；下次自動重試"}finally{publicBusy=false}
@@ -113,7 +114,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&u.pathname==="/trend")return reply(res,trendHtml);
   if(req.method==="GET"&&u.pathname==="/api/sync-status")return reply(res,JSON.stringify({status:publicStatus}),200,"application/json; charset=utf-8");
   if(req.method==="GET"&&u.pathname==="/api/ticker")return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q),regions:regionalStatus(regions),points:inverseState.points.slice(-120).map(({t,season,seriesId,long,inverse})=>({t,season,seriesId,long,inverse}))}),200,"application/json; charset=utf-8");
-  if(req.method==="GET"&&u.pathname==="/api/quotes")return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity:activitySummary(ledger),connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");
+  if(req.method==="GET"&&u.pathname==="/api/quotes"){const activity=activitySummary(ledger);return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),breadthPoints:breadthPoints(inverseState,q),intraday:intradaySeries(q,inverseState,activity),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity,connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");}
   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname)){return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'))}
   if(req.method==="GET"&&u.pathname==="/admin"){
    const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin="));

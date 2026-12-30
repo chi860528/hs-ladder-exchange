@@ -30,7 +30,7 @@ export function activitySummary(ledger,now=Date.now()){
  let total=0;for(const r of day){total+=r.qty;for(const side of ["long","inverse"])add(sides[side],r,side)}
  const volumes={};
  for(const m of [5,15,60,1440]){
-  const map=new Map(),start=bucket(now,m)-399*m*60000;
+  const map=new Map(),start=bucket(now,m)-(m===5?1439:399)*m*60000;
   for(const r of rows){const t=bucket(r.at,m);if(t<start)continue;let v=map.get(t);if(!v)map.set(t,v={t,long:empty(),inverse:empty()});for(const side of ["long","inverse"])add(v[side],r,side)}
   volumes[m]=[...map.values()];
  }
