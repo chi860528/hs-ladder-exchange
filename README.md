@@ -79,3 +79,6 @@ StreamElements 真實讀取已確認有原生兌換事件與 provider 使用者 
 6. 授權憑證只留程式記憶體；關閉重開需重新授權。觀察紀錄以頻道及 reward ID 隔離保存在 .nagi-local/ 下，不會交付給觀眾或同步 GitHub。不要刪除資料檔；定期備份。斷線期間不保證補回事件，曾斷線會標示需核對。正式記錄不混入 demo 或原 Streamer.bot 資料。
 
 官方文件：[PKCE](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#pkce-enhanced-authorization-code-grant-flow)、[WebSocket 事件](https://dev.twitch.tv/docs/eventsub/handling-websocket-events/)、[自訂獎勵事件](https://dev.twitch.tv/docs/eventsub/reference/channel-points/)。目前程式在本機與合成事件測試；實際 Twitch 授權及正式兌換需在西陵珩帳號完成才能確認。
+
+### v4 三級認購
+選擇三種獎勵：認購皓賢股(10股)、(100股)、(1張＝1,000股)。可同時接收，依完成事件精確股數累計，觀眾 ID 去重。不計未完成及取消。若 v3 已經有任何實際認購，關閉 v3 後將舊資料夾的 .nagi-local 完整複製至 v4 專案資料夾；首次選取獎勵時會保留舊紀錄並按各級實際股數移入，新資料庫和舊檔分開；不重複認列。不必重新註冊 Twitch 應用。

@@ -1,4 +1,4 @@
-import {kinds,WS,subscription,eventData,reconnectURL} from "./twitch-events.mjs";
+import {kinds,WS,subscription,eventData,reconnectURL,selectedRewards,subscriptionKey} from "./twitch-events.mjs";
 // Keep the original Twitch connection active during the documented handoff.
 // All actual recognition remains in the caller's idempotent ledger.
 export function createSocketManager({open=url=>new WebSocket(url),subscribe,onEvent,onStatus,onGap,config,canRetry=()=>true,setTimer=setTimeout,clearTimer=clearTimeout}){
@@ -7,7 +7,7 @@ export function createSocketManager({open=url=>new WebSocket(url),subscribe,onEv
  function close(c){if(!c)return;clearTimer(c.timer);c.timer=null;try{c.socket.close()}catch{}}
  function stop(){clearTimer(retry);retry=null;const a=active,b=candidate;active=candidate=null;close(a);close(b)}
  function failed(reason,reconnect=true){gap=true;stop();onGap(reason);onStatus(reason);if(reconnect&&canRetry())retry=setTimer(()=>start(false),7000)}
- function monitoring(){onStatus("西陵珩 · Twitch 官方監聽中"+(gap?"（曾斷線，缺口需核對）":""))}
+ function monitoring(){onStatus("西陵珩 · Twitch 官方監聽中（"+selectedRewards(config()).length+" 種獎勵）"+(gap?"（曾斷線，缺口需核對）":""))}
  function start(reset=true){stop();if(reset)gap=false;onStatus("正在訂閱 Twitch 兌換事件…");create(WS,null)}
  function create(url,old){
   let socket;try{socket=open(url)}catch{failed("WebSocket 連接失敗，等待重試");return}
@@ -27,8 +27,8 @@ export function createSocketManager({open=url=>new WebSocket(url),subscribe,onEv
       if(candidate!==c)throw Error("unexpected candidate");
       const previous=active;active=c;candidate=null;c.ready=true;close(previous);monitoring();
     }else{
-      for(const kind of kinds){const cfg=config();const a=await subscribe(subscription(kind,cfg.broadcasterId,cfg.rewardId,s.id));if(!current(c))return;
-       if(!a?.id||a.type!==kind||a.condition?.reward_id!==cfg.rewardId||a.condition?.broadcaster_user_id!==cfg.broadcasterId||a.status!=="enabled")throw Error("subscription rejected");c.subs.set(kind,a.id)}
+      const cfg=config();for(const reward of selectedRewards(cfg))for(const kind of kinds){const a=await subscribe(subscription(kind,cfg.broadcasterId,reward,s.id));if(!current(c))return;
+       if(!a?.id||a.type!==kind||a.condition?.reward_id!==reward||a.condition?.broadcaster_user_id!==cfg.broadcasterId||a.status!=="enabled")throw Error("subscription rejected");c.subs.set(subscriptionKey(cfg,kind,reward),a.id)}
       c.ready=true;for(const event of c.queued)notify(event);c.queued=[];monitoring()
     }return;
    }
