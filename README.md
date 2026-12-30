@@ -67,3 +67,15 @@ Nightbot 可維持原樣。StreamElements 官方 Astro WebSocket 有 `channel.ac
 本機工具：下載並在自己的電腦以 Chrome 開啟 `stream/streamelements-probe.html`；網站上託管的版本不能啟用正式連線（僅接受 file:）。預設 Overlay Token，若活動讀取權限不足，可用透過 OAuth2 應用授權的 `activities:read` 或其他具有相同權限、只在本機使用的 token。請勿把任何 token 或完整個資上傳到 GitHub、ChatGPT 或其他聊天工具。切換至西陵珩的 Twitch 頻道並開始只讀監聽，在測試獎勵有一筆真實活動時下載去識別化 JSON 報告。只有取得可驗證的指定 reward 和穩定 redemption ID、完成狀態，才設計自動認列；缺少時保留人工確認或直接 Twitch EventSub。真實資料尚未接入現行股東計數。
 
 官方文件：[Activity Topic](https://docs.streamelements.com/websockets/topics/channel-activities) · [Astro WebSocket](https://docs.streamelements.com/websockets)。
+
+### Twitch 官方自動認列（推薦，替代 Streamer.bot）
+StreamElements 真實讀取已確認有原生兌換事件與 provider 使用者 ID，但該次資料缺少可認證的 reward ID、redemption ID 與完成狀態，因此正式股東計數採 Twitch 官方 EventSub WebSocket。新橋接器不需要 StreamElements 或 Streamer.bot，不會修改 Twitch 點數或兌換。使用一次性 PKCE OAuth 授權，只要求 `channel:read:redemptions`，不使用 Client Secret。
+
+1. 安裝 Node.js 22+：[官方網站](https://nodejs.org/en/download)。解壓完整專案；雙擊「啟動皓賢Twitch.cmd」，或在 PowerShell 執行 `npm run stream:twitch`。
+2. 前往 [Twitch Developer Console](https://dev.twitch.tv/console/apps)，以 @linheng0310 登入，註冊 Public 類型應用程式，OAuth Redirect URL 設為 `http://localhost:8789/oauth/callback`，按 Add，類別 Application Integration。在 Manage 複製公開 Client ID。不要建立 Client Secret。
+3. 瀏覽器開啟 http://localhost:8789/，在本機設定頁輸入 Client ID，按登入 Twitch 授權，確認帳號及僅讀點數兌換權限。應用程式驗證 Twitch 登入名稱、Client ID、使用者 ID、scope，之後列出西陵珩的自訂獎勵。
+4. 選擇專用皓賢獎勵。每完成一筆兌換 = 一單位、以去重後 Twitch ID 統計不同股東，顯示匿名代號；不能回售或轉讓換取任何價值。自動認列只在 Twitch 回報 FULFILLED 時發生。若想不用人工審核，請自行在該專用獎勵設定「跳過申請佇列」，確保固定保證取得觀察紀錄、無現金或獎品；若保留佇列，由你在 Twitch 完成才認列。
+5. OBS Browser Source: http://localhost:8789/overlay；主持監看 http://localhost:8789/dashboard。保持本機程式開啟，先確認顯示「Twitch 官方監聽中」及新鮮榜單才做一次實際兌換測試。
+6. 授權憑證只留程式記憶體；關閉重開需重新授權。觀察紀錄以頻道及 reward ID 隔離保存在 .nagi-local/ 下，不會交付給觀眾或同步 GitHub。不要刪除資料檔；定期備份。斷線期間不保證補回事件，曾斷線會標示需核對。正式記錄不混入 demo 或原 Streamer.bot 資料。
+
+官方文件：[PKCE](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#pkce-enhanced-authorization-code-grant-flow)、[WebSocket 事件](https://dev.twitch.tv/docs/eventsub/handling-websocket-events/)、[自訂獎勵事件](https://dev.twitch.tv/docs/eventsub/reference/channel-points/)。目前程式在本機與合成事件測試；實際 Twitch 授權及正式兌換需在西陵珩帳號完成才能確認。
