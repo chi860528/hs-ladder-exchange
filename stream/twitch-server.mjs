@@ -5,13 +5,14 @@ import {fileURLToPath} from "node:url";
 import {createHash,randomBytes} from "node:crypto";
 import worker from "../worker/index.js";
 import {newLedger,freshQuote,ingest,settleAwaiting,snapshot} from "./ledger.mjs";
-import {scope,kinds,WS,validAccount,subscription,eventData,reconnectURL} from "./twitch-events.mjs";
+import {scope,validAccount} from "./twitch-events.mjs";
+import {createSocketManager} from "./twitch-socket.mjs";
 
 const host="127.0.0.1",port=8789,origin="http://localhost:"+port,redirect=origin+"/oauth/callback",home=dirname(fileURLToPath(import.meta.url));
 const dir=resolve(process.env.NAGI_DATA_DIR||".nagi-local");
 mkdirSync(dir,{recursive:true});
 const html=readFileSync(resolve(home,"overlay.html"),"utf8");
-let connection="尚未授權 Twitch",q=null,hint=2,busy=false,ledger=newLedger(),file=null,config=null,token=null,clientId="",auth=null,rewards=[],ws=null,watch=null,retry=null,epoch=0,subs=new Map(),ready=false,refreshing=null,hadGap=false,quoteTimer;
+let connection="尚未授權 Twitch",q=null,hint=2,busy=false,ledger=newLedger(),file=null,config=null,token=null,clientId="",auth=null,rewards=[],refreshing=null,quoteTimer;
 const random=()=>randomBytes(32).toString("base64url");
 const controlKey=random();
 const save=()=>{if(!file)return;writeFileSync(file+".tmp",JSON.stringify(ledger,null,2),{mode:0o600});renameSync(file+".tmp",file)};
@@ -30,31 +31,14 @@ async function ensureToken(){
  if(!validAccount(v,clientId))throw Error("請使用西陵珩 @linheng0310 帳號授權，且需有讀取兌換權限");return v;
 }
 async function helix(path,opts={}){if(!token)throw Error("請先授權");const send=()=>fetch("https://api.twitch.tv/helix"+path,{...opts,headers:{"Client-Id":clientId,Authorization:"Bearer "+token.access_token,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),redirect:"error"});let r=await send();if(r.status===401){await ensureToken();r=await send()}if(!r.ok)throw Error("Twitch API "+r.status);return r.json()}
-function halt(){epoch++;ready=false;clearTimeout(watch);clearTimeout(retry);watch=retry=null;const old=ws;ws=null;if(old)old.close();subs.clear()}
-function fail(msg,reconnect=true){hadGap=true;halt();connection=msg;if(reconnect&&token&&config)retry=setTimeout(()=>connect(),7000)}
-function connect(url=WS,transfer=false){
- const generation=++epoch,previous=ws,oldSubs=new Map(subs);if(!transfer){ready=false;subs.clear();connection="正在訂閱 Twitch 兌換事件…"}else {hadGap=true;connection="Twitch 服務交接中（需核對交接期間）"}
- let socket;try{socket=new WebSocket(url)}catch{fail("WebSocket 連接失敗，等待重試");return}ws=socket;let timer=10000;
- const isCurrent=()=>generation===epoch&&ws===socket;
- function heartbeat(){clearTimeout(watch);watch=setTimeout(()=>{if(isCurrent())fail("Twitch 訊號逾時，重連中（可能漏接）")},timer+2000)}
- heartbeat();
- socket.onmessage=async(ev)=>{if(!isCurrent())return;try{const m=JSON.parse(typeof ev.data==="string"?ev.data:await ev.data.text()),t=m.metadata?.message_type;heartbeat();
-  if(t==="session_welcome"){
-   const s=m.payload?.session;if(!s?.id||!Number.isFinite(s.keepalive_timeout_seconds)||s.keepalive_timeout_seconds<1)throw Error("bad welcome");
-   timer=s.keepalive_timeout_seconds*1000;heartbeat();
-   if(transfer){subs=oldSubs;ready=true;previous?.close()}else{
-    for(const kind of kinds){const o=await helix("/eventsub/subscriptions",{method:"POST",body:JSON.stringify(subscription(kind,config.broadcasterId,config.rewardId,s.id))});if(!isCurrent())return;const a=o.data?.[0];if(!a?.id||a.type!==kind||a.condition?.reward_id!==config.rewardId||a.condition?.broadcaster_user_id!==config.broadcasterId||a.status!=="enabled")throw Error("subscription rejected");subs.set(kind,a.id)}
-    ready=true;
-   }
-   connection="西陵珩 · Twitch 官方監聽中"+(hadGap?"（曾斷線，缺口需核對）":"");return
-  }
-  if(t==="session_reconnect"){const next=reconnectURL(m.payload?.session?.reconnect_url);if(!next)throw Error("invalid reconnect");connect(next,true);return}
-  if(t==="revocation"){fail("Twitch 已撤銷訂閱，請重新授權",false);return}
-  if((ready||subs.size>0)&&t==="notification"){const data=eventData(m,config,subs);if(!data)return;const r=ingest(ledger,data,config,q);if(!["ignored","duplicate","conflict"].includes(r.result))save()}
- }catch{if(isCurrent())fail("Twitch 事件或訂閱異常，重連中（可能漏接）")}};
- socket.onerror=()=>{if(isCurrent())fail("Twitch 連線異常，重試中（可能漏接）")};
- socket.onclose=()=>{if(isCurrent())fail("Twitch 已斷線，重連中（可能漏接）")};
-}
+const sockets=createSocketManager({
+ config:()=>config,canRetry:()=>Boolean(token&&config),
+ subscribe:async body=>{const o=await helix("/eventsub/subscriptions",{method:"POST",body:JSON.stringify(body)});return o.data?.[0]},
+ onStatus:text=>connection=text,onGap:()=>{},
+ onEvent:data=>{const r=ingest(ledger,data,config,q);if(!["ignored","duplicate","conflict"].includes(r.result))save()}
+});
+function halt(){sockets.stop()}
+function connect(){sockets.start()}
 async function poll(){if(busy)return;busy=true;try{const r=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await r.json();if(r.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){const n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){q=n;hint=d.foundPage||hint;if(settleAwaiting(ledger,q))save()}}}catch{}finally{busy=false}}
 poll();quoteTimer=setInterval(poll,60000);
 setInterval(async()=>{if(!token)return;try{await ensureToken()}catch{halt();token=null;rewards=[];connection="Twitch 認證失效，請重新授權"}},30*60*1000);
@@ -66,9 +50,9 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&u.pathname==="/")return reply(res,statusPage());
   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname)){return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'))}
   if(req.method==="GET"&&u.pathname==="/api/state")return reply(res,JSON.stringify(snapshot(ledger,q,{mode:"live",connection})) ,200,"application/json; charset=utf-8");
-  if(req.method==="POST"&&u.pathname==="/authorize"){const f=await form(req),id=f.get("client");if(!/^[A-Za-z0-9]{16,100}$/.test(id||""))throw Error("Client ID 格式錯誤");halt();token=null;rewards=[];config=null;file=null;ledger=newLedger();clientId=id;auth={state:random(),verifier:random(),expires:Date.now()+300000};const p=new URLSearchParams({client_id:id,response_type:"code",redirect_uri:redirect,scope,state:auth.state,code_challenge:createHash("sha256").update(auth.verifier).digest("base64url"),code_challenge_method:"S256",force_verify:"true"});return jump(res,"https://id.twitch.tv/oauth2/authorize?"+p)}
+  if(req.method==="POST"&&u.pathname==="/authorize"){const f=await form(req),id=f.get("client");if(!/^[A-Za-z0-9]{16,100}$/.test(id||""))throw Error("Client ID 格式錯誤");halt();token=null;rewards=[];config=null;file=null;ledger=newLedger();clientId=id;auth={state:random(),verifier:random(),expires:Date.now()+300000};const p=new URLSearchParams({client_id:id,response_type:"code",redirect_uri:redirect,scope,state:auth.state,code_challenge:createHash("sha256").update(auth.verifier).digest("base64url"),code_challenge_method:"S256",force_verify:"true"});const target="https://id.twitch.tv/oauth2/authorize?"+p;return reply(res,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>前往 Twitch 授權</title><style>body{background:#101722;color:#e8edf5;font:17px/1.6 system-ui;max-width:700px;margin:40px auto;padding:20px}a{display:inline-block;background:#efc56c;color:#171616;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none}</style><h1>登入連結已準備好</h1><p>請確認登入自己的西陵珩 Twitch 帳號，授權讀取忠誠點數兌換。這會開啟 Twitch 官方網站，並於授權完成後回到本機。</p><a rel="noreferrer" href="${esc(target)}">前往 Twitch 官方授權</a><p>如逾時，<a href="/">返回設定</a> 重新開始。</p>`)}
   if(req.method==="GET"&&u.pathname==="/oauth/callback"){if(!auth||auth.expires<Date.now()||u.searchParams.get("state")!==auth.state)return reply(res,statusPage("授權已逾時或不符，請重新開始。"),400);const a=auth;auth=null;const code=u.searchParams.get("code");if(!code)return reply(res,statusPage("未授權，請重試。"),400);token=await postToken({client_id:clientId,grant_type:"authorization_code",code,redirect_uri:redirect,code_verifier:a.verifier});const v=await ensureToken();let d=await helix("/channel_points/custom_rewards?broadcaster_id="+v.user_id+"&only_manageable_rewards=false");rewards=(d.data||[]).filter(r=>/^[0-9a-f-]{36}$/i.test(r.id)&&r.broadcaster_id===v.user_id);connection="西陵珩帳號已驗證；選擇專用獎勵";return jump(res,"/")}
-  if(req.method==="POST"&&u.pathname==="/select"){const f=await form(req),reward=rewards.find(r=>r.id===f.get("reward")&&r.is_enabled);if(!reward)throw Error("請選擇已啟用的專用獎勵");const v=await ensureToken();halt();load(v.user_id,reward.id);config={broadcasterId:v.user_id,rewardId:reward.id,showNames:false};hadGap=false;connect();return jump(res,"/")}
+  if(req.method==="POST"&&u.pathname==="/select"){const f=await form(req),reward=rewards.find(r=>r.id===f.get("reward")&&r.is_enabled);if(!reward)throw Error("請選擇已啟用的專用獎勵");const v=await ensureToken();halt();load(v.user_id,reward.id);config={broadcasterId:v.user_id,rewardId:reward.id,showNames:false};connect();return jump(res,"/")}
   return reply(res,"Not found",404,"text/plain");
  }catch(e){if(req.url?.startsWith("/oauth/callback")){halt();token=null;rewards=[];connection="授權未完成，請重新登入"}return reply(res,statusPage(e instanceof Error?e.message:"操作未完成"),400)}
 });
