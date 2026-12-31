@@ -9,7 +9,7 @@ export function initialize(seed){
  const members=seed.members.map(m=>({id:m.id,value:100,status:'baseline',freshRegions:0,regions:Object.fromEntries(SER.filter(s=>valid(m.ranks[s])).map(s=>[s,{rank:m.ranks[s],anchorRank:m.ranks[s],anchor:100,value:100,season:seed.season,at:m.sourceAt[s],status:'baseline'}])),...(m.type==='linked'?{linkedAt:m.linkedBase.at,linkedPrice:m.linkedBase.price}:{})}));
  const linked=seed.members.find(m=>m.type==='linked');
  assert(linked&&valid(linked.linkedBase.price),'missing underlying reference');
- const state={version:1,seedAt:seed.baseAt,lastAt:seed.baseAt,day:day(seed.baseAt),members,regionSeasons:{AP:158,NA:158,EU:158},prevClose:Object.fromEntries(Object.keys(seed.markets).map(s=>[s,10000])),leveraged:{baseUnderlying:linked.linkedBase.price,baseIndex:10000,lastIndex:10000,basePrice:100,price:100,day:day(seed.baseAt),at:linked.linkedBase.at,lastUnderlying:linked.linkedBase.price,status:'baseline',priorClose:100},lastError:null};
+ const state={version:1,seedAt:seed.baseAt,lastAt:seed.baseAt,day:day(seed.baseAt),members,regionSeasons:{AP:158,NA:158,EU:158},prevClose:Object.fromEntries(Object.keys(seed.markets).filter(k=>k!=='GLOBAL').map(s=>[s,10000])),leveraged:{baseUnderlying:linked.linkedBase.price,baseIndex:10000,lastIndex:10000,basePrice:100,price:100,day:day(seed.baseAt),at:linked.linkedBase.at,lastUnderlying:linked.linkedBase.price,status:'baseline',priorClose:100},lastError:null};
  return state;
 }
 function pickRank(spec,reg,snap,server){
@@ -67,11 +67,12 @@ function stepMember(spec,prev,snaps,linked,at){
  return {...prev,value:p,regions:regs,freshRegions:fresh,status:fresh?(fresh<values.length?'partial':'active'):pending?'pending-season':ambig?'identity-review':'stale'};
 }
 export function readIndices(seed,state){
- const marketName=seed.markets;
+ const marketName=Object.fromEntries(Object.entries(seed.markets).filter(([k])=>k!=='GLOBAL'));
  const gs=Object.fromEntries(Object.keys(marketName).map(k=>[k,{symbol:k,name:marketName[k],cap:0,freshCap:0,count:0,fresh:0,partial:0,up:0,down:0,flat:0,baseline:state.lastAt===seed.baseAt}]));
+ let totalCap=0;
  for(let i=0;i<seed.members.length;i++){
-  const s=seed.members[i],m=state.members[i];
-  for(const g of [gs.GLOBAL,gs[s.market]]){
+  const s=seed.members[i],m=state.members[i];totalCap+=cap(m);
+  for(const g of [gs[s.market]]){
    g.cap+=cap(m);g.count++;
    if(m.status==='active'||m.status==='partial'){g.freshCap+=cap(m);g.fresh++}
    if(m.status==='partial')g.partial++;
@@ -81,7 +82,7 @@ export function readIndices(seed,state){
  const out={};
  for(const [k,g] of Object.entries(gs)){
   const level=g.cap/g.count*100,prev=state.prevClose[k];
-  out[k]={symbol:k,name:g.name,level,change:level-prev,pct:100*(level/prev-1),count:g.count,activeCount:g.fresh,partialCount:g.partial,up:g.up,down:g.down,flat:g.flat,coverage:g.freshCap/g.cap,weightOfGlobal:g.cap/gs.GLOBAL.cap,status:g.baseline?'baseline':g.fresh===0?'paused':g.fresh<g.count||g.partial?'partial':'active'};
+  out[k]={symbol:k,name:g.name,level,change:level-prev,pct:100*(level/prev-1),count:g.count,activeCount:g.fresh,partialCount:g.partial,up:g.up,down:g.down,flat:g.flat,coverage:g.freshCap/g.cap,weightOfGlobal:g.cap/totalCap,status:g.baseline?'baseline':g.fresh===0?'paused':g.fresh<g.count||g.partial?'partial':'active'};
  }
  return out;
 }

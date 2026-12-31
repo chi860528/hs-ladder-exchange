@@ -42,6 +42,7 @@ async function history(env){
  points=[...combined.values()].sort((a,b)=>a.at-b.at);
  const initialDays=new Map;for(const p of INITIAL_HISTORY)initialDays.set(dkey(p.at),mergeDay(initialDays.get(dkey(p.at)),p));
  for(const d of days)initialDays.set(d.day,d.values);
+ for(const p of points)if(p.points)delete p.points.GLOBAL;for(const v of initialDays.values())delete v.GLOBAL;
  return {points,days:[...initialDays.entries()].map(([day,values])=>({day,values})).sort((a,b)=>a.day.localeCompare(b.day)).slice(-30)};
 }
 export default {
