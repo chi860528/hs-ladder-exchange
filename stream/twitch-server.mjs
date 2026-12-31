@@ -1,3 +1,4 @@
+import {searchRegional} from "./rank-search.mjs";
 import {holderCode,holderFeed} from "./holder-access.mjs";
 import {intradaySeries,breadthPoints} from "./intraday.mjs";
 import {makePublicFeed} from "./public-feed.mjs";
@@ -88,14 +89,16 @@ function settlePending(){
  const keys=Object.keys(ledger.events).filter(k=>ledger.events[k].state==="awaiting_quote").sort((a,b)=>(ledger.events[a].fulfilledAt||0)-(ledger.events[b].fulfilledAt||0));
  for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),"v22");if(projected){save(next);ledger=next;commitQuote(projected)}}
 }
+const hintRevision=Object.fromEntries(REGIONS.map(r=>[r,0]));let repoll=false;
 async function poll(){if(busy)return;busy=true;
  try{
-  const observed=await Promise.all(REGIONS.map(async region=>{const t=regions.trackers[region];try{const r=await worker.fetch(new Request(origin+"/api/stock/nagitololz?region="+region+"&hint="+t.hint+(t.scanning?"&scan=1":""))),data=await r.json();return [region,{ok:r.ok,status:r.status,data}]}catch{return [region,null]}}));
+  const observed=await Promise.all(REGIONS.map(async region=>{const t=structuredClone(regions.trackers[region]),rev=hintRevision[region];try{return [region,await searchRegional(worker,origin,region,t),rev]}catch{return [region,null,rev]}}));
+  if(observed.some(([region,,rev])=>rev!==hintRevision[region]))return;
   const verified={};for(const [region,r] of observed){const n=processRegional(regions,region,r);if(n)verified[region]=n}
   const last=inverseState.points.at(-1),n=composeRegional(regions,verified,{legacyFundamental:last?.fundamental,legacySeason:last?.season});
   saveRegions();
   if(n){publishMarket(n);settlePending()}else if(q)q={...q,isFallback:true}
- }catch{if(q)q={...q,isFallback:true}}finally{busy=false}
+ }catch{if(q)q={...q,isFallback:true}}finally{busy=false;if(repoll){repoll=false;setTimeout(poll,0)}}
 }
 poll();quoteTimer=setInterval(poll,60000);
 async function publishPublic(){
@@ -160,7 +163,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&u.pathname==="/api/state")return reply(res,JSON.stringify(snapshot(ledger,q,{mode:"live",connection,instrument:u.searchParams.get("instrument")==="inverse"?"inverse":"long"})) ,200,"application/json; charset=utf-8");
   if(req.method==="POST"&&u.pathname==="/public-pair"){const f=await form(req),k=f.get("publishKey")||"";if(!/^[A-Za-z0-9_-]{43}$/.test(k))throw Error("配對碼格式不正確");writeFileSync(publicKeyFile+".tmp",k,{mode:0o600});renameSync(publicKeyFile+".tmp",publicKeyFile);publicKey=k;publicStatus="已設定配對碼，等待驗證同步";publishPublic();return jump(res,"/")}
   if(req.method==="POST"&&u.pathname==="/public-pause"){await form(req);publicKey="";writeFileSync(publicKeyFile,"",{mode:0o600});publicStatus="已停止公開同步";return jump(res,"/")}
-  if(req.method==="POST"&&u.pathname==="/region-hint"){const f=await form(req),region=f.get("region"),rank=Number(f.get("rank"));if(!REGIONS.includes(region)||!Number.isSafeInteger(rank)||rank<1||rank>125000)throw Error("無效排名提示");regions.trackers[region].hint=Math.ceil(rank/25);regions.trackers[region].scanning=false;saveRegions();return jump(res,"/")}
+  if(req.method==="POST"&&u.pathname==="/region-hint"){const f=await form(req),region=f.get("region"),rank=Number(f.get("rank"));if(!REGIONS.includes(region)||!Number.isSafeInteger(rank)||rank<1||rank>125000)throw Error("無效排名提示");regions.trackers[region].hint=Math.ceil(rank/25);regions.trackers[region].scanning=false;hintRevision[region]++;saveRegions();if(busy)repoll=true;else setTimeout(poll,0);return jump(res,"/")}
   if(req.method==="POST"&&u.pathname==="/authorize"){const f=await form(req),id=f.get("client");if(!/^[A-Za-z0-9]{16,100}$/.test(id||""))throw Error("Client ID 格式錯誤");halt();token=null;adminSession=null;rewards=[];config=null;clientId=id;auth={state:random(),verifier:random(),expires:Date.now()+300000};const p=new URLSearchParams({client_id:id,response_type:"code",redirect_uri:redirect,scope,state:auth.state,code_challenge:createHash("sha256").update(auth.verifier).digest("base64url"),code_challenge_method:"S256",force_verify:"true"});const target="https://id.twitch.tv/oauth2/authorize?"+p;return reply(res,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>前往 Twitch 授權</title><style>body{background:#101722;color:#e8edf5;font:17px/1.6 system-ui;max-width:700px;margin:40px auto;padding:20px}a{display:inline-block;background:#efc56c;color:#171616;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none}</style><h1>登入連結已準備好</h1><p>請確認登入自己的西陵珩 Twitch 帳號，授權讀取忠誠點數兌換。這會開啟 Twitch 官方網站，並於授權完成後回到本機。</p><a rel="noreferrer" href="${esc(target)}">前往 Twitch 官方授權</a><p>如逾時，<a href="/">返回設定</a> 重新開始。</p>`)}
   if(req.method==="GET"&&u.pathname==="/oauth/callback"){if(!auth||auth.expires<Date.now()||u.searchParams.get("state")!==auth.state)return reply(res,statusPage("授權已逾時或不符，請重新開始。"),400);const a=auth;auth=null;const code=u.searchParams.get("code");if(!code)return reply(res,statusPage("未授權，請重試。"),400);token=await postToken({client_id:clientId,grant_type:"authorization_code",code,redirect_uri:redirect,code_verifier:a.verifier});const v=await ensureToken();let d=await helix("/channel_points/custom_rewards?broadcaster_id="+v.user_id+"&only_manageable_rewards=false");rewards=(d.data||[]).filter(r=>/^[0-9a-f-]{36}$/i.test(r.id)&&r.broadcaster_id===v.user_id);connection="西陵珩帳號已驗證；選擇專用獎勵";adminSession=random();return jump(res,"/",{"set-cookie":"nagi_admin="+adminSession+"; Path=/admin; HttpOnly; SameSite=Strict"})}
   if(req.method==="POST"&&u.pathname==="/select"){const f=await form(req),units=selectedRewardUnits(rewards,f.getAll("reward")),products=selectedRewardProducts(rewards,f.getAll("reward"));const v=await ensureToken();halt();load(v.user_id,units,products);config={broadcasterId:v.user_id,rewardUnits:units,rewardProducts:products,showNames:false,sentiment:true};viewerClientId=clientId;try{writeFileSync(viewerClientFile+".tmp",viewerClientId,{mode:0o600});renameSync(viewerClientFile+".tmp",viewerClientFile)}catch{}connect();return jump(res,"/")}
