@@ -1,13 +1,40 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>V31 本機驗收</title>
-<style>:root{font-family:system-ui,sans-serif;background:#10151d;color:#eef3fa;color-scheme:dark}body{max-width:980px;margin:24px auto;padding:14px}.banner{background:#824e05;padding:15px;border-radius:10px;font-weight:800}.card{background:#192332;border:1px solid #3e5269;padding:19px;border-radius:12px;margin:14px 0}h1,h2{margin:8px 0}button,input,select,a.btn{font:inherit;border-radius:8px;border:1px solid #5b7591;padding:11px;background:#21374d;color:white;min-height:42px;box-sizing:border-box}button,a.btn{cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}button:hover,a.btn:hover{background:#365d7d}label{display:block;margin:10px 0}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.muted{color:#b4c4d7}#status{white-space:pre-wrap;padding:12px;border:1px solid #4d617a;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:10px;border-bottom:1px solid #45566b}.scroll{overflow:auto}input[type=checkbox]{min-height:auto}@media(max-width:600px){.row>*{max-width:100%}table{white-space:nowrap}}</style>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.6 system-ui,sans-serif;background:#10151d;color:#eef3fa;color-scheme:dark}
+body{max-width:1060px;margin:0 auto;padding:clamp(16px,3vw,32px)}
+.banner{background:#42331e;border:1px solid #8c6b35;color:#f8dfb0;padding:18px 22px;border-radius:12px;font-weight:700;margin-bottom:26px}
+h1,h2{line-height:1.35;text-wrap:balance}h1{font-size:clamp(24px,3vw,30px);margin:0 0 12px}h2{font-size:21px;margin:0}p{margin:0;text-wrap:pretty}
+.card{display:grid;gap:20px;background:#192332;border:1px solid #3e5269;padding:clamp(18px,3vw,28px);border-radius:14px;margin:28px 0}
+button,input,select,a.btn{font:inherit;border-radius:9px;border:1px solid #5b7591;padding:11px 15px;background:#21374d;color:white;min-height:44px;min-width:0;max-width:100%}
+button,a.btn{cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;justify-self:start;text-align:center;text-wrap:balance}
+button:hover,a.btn:hover{background:#365d7d}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e8bf6b;outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:end}
+.fields.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.field{display:grid;gap:8px;min-width:0;color:#d3deeb;font-weight:600}
+.field input,.field select{width:100%;font-weight:400}
+.field.product{width:min(100%,320px)}
+.options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.option{display:flex;align-items:center;gap:9px;min-width:0;min-height:50px;padding:12px;border-radius:9px;background:#202e40;border:1px solid #3e5269;cursor:pointer;line-height:1.4;text-wrap:balance}
+.option:has(input:checked){border-color:#e8bf6b;background:#383226}
+.option input{margin:0;min-height:0;flex:0 0 auto;width:17px;height:17px;accent-color:#e8bf6b}
+.muted{color:#b4c4d7}.result{border-top:1px solid #38495e;padding-top:14px}
+#status{white-space:pre-wrap;padding:16px;border:1px solid #4d617a;border-radius:9px}
+#apply,#grant{background:#e8bf6b;color:#17202c;border-color:#e8bf6b}
+#apply:hover,#grant:hover{background:#f3d08d}
+#reset{border-color:#ac7373;color:#ffd0d0;background:#432d34}
+@media(max-width:760px){.options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){body{padding:16px}.card{gap:18px;margin:24px 0;padding:18px}.fields,.fields.three{grid-template-columns:1fr;gap:16px}.row{align-items:stretch;gap:12px}.row button,.row a.btn{width:100%}.options{gap:12px}.option{padding:11px 9px}#apply,#grant,#reset{width:100%}}
+</style>
 <body><div class="banner">離線驗收沙盒 · 模擬帳戶、行情及券商設定只存在本機記憶體。沒有正式登入、真正忠誠點數或真實股票操作。</div><h1>V31 券商驗收控制台</h1><p>請維持此 CMD 開啟。選擇功能開關，只會修改這個測試環境。所有測試資料在關閉程式時消失。</p>
 <div class="card"><h2>1. 開戶與測試</h2><div class="row"><a class="btn" href="/holders" target="_blank" rel="noopener">開啟真正 V31 股東頁（虛構帳號）</a><button id="refresh">刷新測試狀態</button></div><p class="muted">新頁自動登入虛構股東，請點「模擬交易工作台」，再點「開立免費模擬帳戶」。第一次開戶可用 100,000 交易所符文石。</p></div>
 <div class="card"><h2>2. 券商權限開關</h2><p class="muted">預設全部關閉。每次按「套用」才會更改所選商品；回到股東頁刷新工作台才能看到。</p>
-<div class="row"><label>商品<select id="symbol"><option value="NAGI">皓賢正股</option><option value="NAGIR">皓賢反1</option><option value="NAGI2">皓賢正2（NAGIL）</option></select></label></div>
-<div class="row"><label><input type="checkbox" id="financing"> 融資</label><label><input type="checkbox" id="margin_short"> 融券</label><label><input type="checkbox" id="borrow"> 借券</label><label><input type="checkbox" id="daytrade"> 現股先賣後買</label></div>
-<button id="apply">套用測試開關</button><div id="policy" class="muted"></div></div>
-<div class="card"><h2>3. 發放交易所符文石</h2><div class="row"><label>發放數量<input id="amount" type="number" min="1" max="100000" step="1" value="1000"></label><label>原因<input id="reason" value="本機驗收補助" maxlength="160"></label><button id="grant">發放給虛構測試股東</button></div><div id="balance" class="muted">尚未開戶。</div></div>
-<div class="card"><h2>4. 測試行情與跨日</h2><p class="muted">設定人工行情測試停損、回補、追繳，不是實際行情。</p><div class="row"><label>正股<input id="NAGI" type="number" min="1" value="100"></label><label>反1<input id="NAGIR" type="number" min="1" value="100"></label><label>正2<input id="NAGI2" type="number" min="1" step=".01" value="54.08"></label></div><div class="row"><button id="mark">套用有效測試行情</button><button id="stale">模擬正股、反1行情暫停</button><button id="nextDay">向前一天（測試逾期）</button></div><p id="clock" class="muted"></p></div>
+<div><label class="field product">商品<select id="symbol"><option value="NAGI">皓賢正股</option><option value="NAGIR">皓賢反1</option><option value="NAGI2">皓賢正2（NAGIL）</option></select></label></div>
+<div class="options"><label class="option"><input type="checkbox" id="financing">融資</label><label class="option"><input type="checkbox" id="margin_short">融券</label><label class="option"><input type="checkbox" id="borrow">借券</label><label class="option"><input type="checkbox" id="daytrade">現股先賣後買</label></div>
+<button id="apply">套用測試開關</button><div id="policy" class="muted result"></div></div>
+<div class="card"><h2>3. 發放交易所符文石</h2><div class="fields"><label class="field">發放數量<input id="amount" type="number" min="1" max="100000" step="1" value="1000"></label><label class="field">原因<input id="reason" value="本機驗收補助" maxlength="160"></label></div><button id="grant">發放給虛構測試股東</button><div id="balance" class="muted result">尚未開戶。</div></div>
+<div class="card"><h2>4. 測試行情與跨日</h2><p class="muted">設定人工行情測試停損、回補、追繳，不是實際行情。</p><div class="fields three"><label class="field">正股<input id="NAGI" type="number" min="1" value="100"></label><label class="field">反1<input id="NAGIR" type="number" min="1" value="100"></label><label class="field">正2<input id="NAGI2" type="number" min="1" step=".01" value="54.08"></label></div><div class="row"><button id="mark">套用有效測試行情</button><button id="stale">模擬正股、反1行情暫停</button><button id="nextDay">向前一天（測試逾期）</button></div><p id="clock" class="muted"></p></div>
 <div class="card"><h2>5. 重置</h2><p>清除沙盒全部持倉、權限、符文石及記錄，回復全部關閉。重置後請重新開啟股東頁。</p><button id="reset">清空本機測試資料</button></div>
 <p id="status" role="status">準備中…</p>
 <script>
