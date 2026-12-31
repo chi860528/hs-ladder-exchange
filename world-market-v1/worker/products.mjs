@@ -38,23 +38,36 @@ function stepStock(p,incoming,at){
  else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,incoming,at);p.price=p.fair.value;}
  p.status=Object.values(regs).some(r=>r.status!=='active')?'partial':'active';append(p,at);return p;
 }
-function eligible(seed,raw,at){
+function eligible(seed,raw,at,season){
  const result=[],seen=new Set;for(const m of seed.members.filter(x=>x.country==='TW'&&x.type==='rank'&&!x.identityPolicy)){
-  if(seen.has(m.lookup))continue;seen.add(m.lookup);const obs=observations(raw,m.lookup,at);if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
+  if(seen.has(m.lookup))continue;seen.add(m.lookup);const obs=Object.fromEntries(Object.entries(observations(raw,m.lookup,at)).filter(([,r])=>r.season===season));if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
  }
  return result.sort((a,b)=>a.best-b.best||a.id.localeCompare(b.id));
 }
 function stepETF(p,seed,raw,at){
- const candidates=eligible(seed,raw,at),byId=new Map(candidates.map(x=>[x.id,x])),currentMonth=month(at);
- // Monthly fixed ten from approved Taiwan-only cohort; don't declare worldwide universal coverage.
- // A new month waits for 10 verifiable distinct Taiwan names; old price held in the meantime.
- if(p.selectionMonth!==currentMonth){
-   if(candidates.length<PRODUCTS.TW10.size){p.status=p.listing?'stale':'pending-season';p.coverage=candidates.length;p.candidateCount=candidates.length;return p}
+ const currentMonth=month(at);
+ const latestSeason=Math.max(0,...servers.filter(s=>good(raw[s],at)).map(s=>raw[s].season));
+ // Old stored versions had no selectionSeason. Preserve the selected season
+ // from constituent observations (or their original fairness anchor/listing).
+ if(p.listing&&!p.selectionSeason)p.selectionSeason=Math.max(p.listing.season??0,...(p.constituents??[]).flatMap(c=>Object.values(c.fair?.anchors??c.regions??{}).map(r=>r.season??0)));
+ const reselect=p.selectionMonth!==currentMonth;
+ const targetSeason=reselect?latestSeason:p.selectionSeason;
+ const candidates=eligible(seed,raw,at,targetSeason),byId=new Map(candidates.map(x=>[x.id,x]));
+ // Monthly fixed ten from approved Taiwan-only cohort. Never combine ranks
+ // from different seasons or rebalance on a fresh snapshot of an OLD season.
+ if(reselect){
+   const newSeason=targetSeason>0&&(!p.selectionSeason||targetSeason>p.selectionSeason);
+   if(!newSeason||candidates.length<PRODUCTS.TW10.size){
+     p.status=p.listing?'stale':'pending-season';p.coverage=0;
+     p.candidateCount=newSeason?candidates.length:0;p.candidateSeason=newSeason?targetSeason:null;p.selectionWaiting=true;
+     for(const c of p.constituents??[])c.status='unobserved';
+     return p;
+   }
    const chosen=candidates.slice(0,PRODUCTS.TW10.size),price=p.price??100;
    if(p.listing&&day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
    p.constituents=chosen.map(x=>({id:x.id,name:x.name,best:x.best,regions:x.obs,fair:startFair({price:100,at,observations:x.obs}),price:100,status:'active'}));
-   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.price=price;p.prevClose??=price;
-   p.listing??={at,season:Math.min(...chosen.flatMap(x=>Object.values(x.obs).map(r=>r.season))),initialPrice:100,seriesId:p.symbol+':'+at,price:100};
+   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.selectionSeason=targetSeason;p.price=price;p.prevClose??=price;
+   p.listing??={at,season:targetSeason,initialPrice:100,seriesId:p.symbol+':'+at,price:100};
  }else{
    let active=0;for(const c of p.constituents){const fresh=byId.get(c.id);if(!fresh){c.status='unobserved';continue}
     c.fair=stepFair(c.fair,fresh.obs,at);c.price=c.fair.value;c.regions=fresh.obs;c.best=fresh.best;c.status='active';active++;
@@ -63,7 +76,7 @@ function stepETF(p,seed,raw,at){
    if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
    p.price=p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor;
  }
- p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
+ p.selectionWaiting=false;p.candidateSeason=targetSeason;p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
 }
 export function advanceProducts(seed,state,raw,at,extra={},targetScan=null){
  if(at<=state.at)return state;

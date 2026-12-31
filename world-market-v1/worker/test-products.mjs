@@ -116,3 +116,23 @@ test('paused index does not show zero change as an actual session return and emp
  assert.match(s,/不繪製虛構走勢/);
  assert.match(s,/for\(const n of \[5,10,20\]\)\$\('ma'\+n\)\.textContent='—';return/);
 });
+test('TW10 waits for ten SAME new-season Taiwan names across rollover; old basket and series carry forward',()=>{
+ const rows=tw.map((m,i)=>({name:m.lookup,rank:i+10})),initial=advanceProducts(seed,initialState(),snaps(t,159,{AP:rows}),t);
+ const prev=advanceProducts(seed,initial,snaps(t+300000,159,{AP:rows.map(r=>({...r,rank:r.rank-2}))}),t+300000);
+ const original=prev.products.TW10;
+ // Emulate persisted older state without the newly explicit selectionSeason.
+ delete original.selectionSeason;
+ const next=Date.parse('2027-02-01T00:05:00+08:00');
+ const old=advanceProducts(seed,prev,snaps(next,159,{NA:rows}),next).products.TW10;
+ assert.equal(old.selectionSeason,159);assert.equal(old.status,'stale');assert.equal(old.candidateCount,0);assert.equal(old.coverage,0);assert.equal(old.selectionWaiting,true);
+ assert.equal(old.price,original.price);assert.deepEqual(old.history,original.history);assert.deepEqual(old.daily,original.daily);
+ assert.ok(old.constituents.every(c=>c.status==='unobserved'));
+ const raw=snaps(next+1,159,{NA:rows});raw.AP={at:next+1,season:160,rows:rows.slice(0,9)};
+ const waiting=advanceProducts(seed,prev,raw,next+1);
+ assert.equal(waiting.products.TW10.candidateCount,9);assert.equal(waiting.products.TW10.candidateSeason,160);assert.equal(waiting.products.TW10.selectionMonth,'2027-01');
+ const fresh=snaps(next+2,159,{NA:rows});fresh.AP={at:next+2,season:160,rows:rows.slice(0,9)};fresh.EU={at:next+2,season:160,rows:[rows[0],rows[9]]};
+ const selected=advanceProducts(seed,waiting,fresh,next+2).products.TW10;
+ assert.equal(selected.selectionSeason,160);assert.equal(selected.selectionMonth,'2027-02');assert.equal(selected.selectionWaiting,false);assert.equal(selected.coverage,10);
+ assert.equal(selected.price,original.price);assert.equal(selected.prevClose,original.price);assert.deepEqual(selected.listing,original.listing);
+ assert.ok(selected.constituents.every(c=>Object.values(c.regions).every(r=>r.season===160)));
+});
