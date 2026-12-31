@@ -101,3 +101,14 @@ test("derivative cheering is display-only, sanitizes and never changes index/lev
  assert.equal(a.leveraged.price,b.leveraged.price);assert.deepEqual(readIndices(seed,a),readIndices(seed,b));assert.equal(publicSummary(seed,a).linked.support.up,12);assert(!JSON.stringify(publicSummary(seed,a).linked.support).includes('NOT_PUBLIC'));
  const invalid=structuredClone(support);invalid.symbols.NAGIL.adjustment=.01;const c=advance(seed,prev,exact(at),{...link(underlying*1.02,at),support:invalid},at+1);assert.equal(publicSummary(seed,c).linked.support,null)
 });
+test('staggered regional reset exposes separate collection timestamps without inventing rank changes',()=>{
+ const t=Date.UTC(2026,11,31,19,30),old=advance(seed,init(),live.raw,live.linked,live.at);
+ const raw={AP:{...snap('AP',[['New season unrelated player',1]],t,159),totalPages:1},NA:{...snap('NA',[],t-2000,158),totalPages:0},EU:{error:'timeout'}};
+ const a=advance(seed,old,raw,null,t+1,{fairness:true,formalOpen:true}),pub=publicSummary(seed,a);
+ assert.deepEqual(pub.regionSeasons,{AP:159,NA:158,EU:158});
+ assert.deepEqual(pub.regionObservations.AP,{season:159,at:t,rows:1,totalPages:1,status:'observed'});
+ assert.equal(pub.regionObservations.NA.at,t-2000);assert.equal(pub.regionObservations.EU.status,'unavailable');assert.equal(pub.regionObservations.EU.at,live.raw.EU.at);
+ assert.deepEqual(Object.values(pub.indices).map(x=>x.level),[2800,7100,800,1500,13500,4500]);assert.ok(Object.values(pub.indices).every(x=>x.activeCount===0));
+ const b=advance(seed,a,{AP:{error:'timeout'}},null,t+1000,{fairness:true,formalOpen:true}),p2=publicSummary(seed,b);
+ assert.equal(p2.regionObservations.AP.status,'unavailable');assert.equal(p2.regionObservations.AP.at,t);assert.equal(p2.regionSeasons.AP,159);
+});
