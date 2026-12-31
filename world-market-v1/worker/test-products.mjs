@@ -56,3 +56,36 @@ test('six individual stock trade links populate correct symbol and side without 
  }
  const s=await get('NAGIL');assert.ok(s.includes(destination+'?view=trade&amp;symbol=NAGIL&amp;side=buy'));assert.ok(s.includes(destination+'?view=trade&amp;symbol=NAGIL&amp;side=sell'));assert.match(s,/if\(productMode\)\{document\.getElementById\('tradeEntry'\)\.hidden=false;/);
 });
+test('daily K uses Taipei calendar buckets despite variable first observation times; missing day breaks MA',async()=>{
+ const html=await(await handler.fetch(new Request('https://test.example/stock/JS5'),{},null)).text();
+ const a=html.indexOf('function productDailyBars'),b=html.indexOf('function draw',a);
+ const helper=new Function(html.slice(a,b)+';return {productDailyBars,productMA};')();
+ const rows=Array.from({length:5},(_,i)=>({day:'2027-01-0'+(i+1),at:Date.parse('2027-01-0'+(i+1)+'T0'+(i+1)+':02:33+08:00'),o:100+i,h:105+i,l:95+i,c:100+i}));
+ const bars=helper.productDailyBars(rows);
+ assert.equal(bars[0].at,Date.parse('2027-01-01T00:00:00+08:00'));
+ assert.equal(bars.at(-1).at-bars[0].at,4*86400000);
+ assert.equal(rows[0].at,Date.parse('2027-01-01T01:02:33+08:00'));
+ assert.equal(helper.productMA(bars,1440,5).at(-1),102);
+ const broken=helper.productDailyBars([...rows.slice(0,4),{...rows[4],day:'2027-01-06'}]);
+ assert.equal(helper.productMA(broken,1440,5).at(-1),null);
+ assert.match(html,/rawOHLC\?bars\[0\]\.o:pts\[0\]\.v/);
+ assert.match(html,/Math\.min\(\.\.\.vals,\.\.\.maVals,base\)/);
+});
+test('all quote templates default current intraday and selectable daily history, 15-day scope, no visible monthly-K button',async()=>{
+ for(const k of ['NAGI','NAGIR','NAGIL','JS5','SHAXY','TW10']){
+  const s=await(await handler.fetch(new Request('https://test.example/stock/'+k),{},null)).text();
+  assert.match(s,k==='NAGI'||k==='NAGIR'?/id="quoteTab" class="active"/:/<button[^>]*(?:data-view="quote" class="active"|class="tab active" data-view="quote")/);
+  assert.match(s,/<button[^>]*(?:data-min="1440" class="active"|class="tab active" data-min="1440")/);
+  assert.doesNotMatch(s,/<button[^>]*>[^<]*(?:月K|月線)[^<]*<\/button>/);
+  if(k==='NAGI'||k==='NAGIR'){assert.match(s,/data-history-days="15" class="active"/);assert.match(s,/rangeDays=15;/);}
+  if(k==='NAGIL')assert.match(s,/class="tab active" data-days="15"/);
+ }
+});
+test('paused market and pre-IPO leveraged quote labels do not misrepresent collector time as valid price',async()=>{
+ const s=await(await handler.fetch(new Request('https://test.example/stock/NAGIL'),{},null)).text();
+ assert.match(s,/const allPaused=Object\.values\(data\.indices\)\.every\(x=>x\.status==='paused'\)/);
+ assert.match(s,/行情暫停｜最近檢查/);
+ assert.match(s,/正2行情暫停｜末次有效觀測/);
+ assert.match(s,/clock\(isLever&&lq\.status!=='active'&&Number\.isFinite\(lq\.at\)\?lq\.at:data\.asOf\)/);
+ assert.match(s,/上市前參考行情/);
+});
