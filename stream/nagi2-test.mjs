@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {newNagi2Ledger,bindNagi2Rewards,nagi2Mark,recordNagi2,settleNagi2,nagi2Accounts,nagi2Stats} from './nagi2-ledger.mjs';
+import {newLedger} from './ledger.mjs';
+const n=Date.UTC(2027,0,1,1),rid='00000000-0000-0000-0000-000000000001',allowed={[rid]:1000};
+const mark=nagi2Mark({collector:'recent',asOf:n,linked:{phase:'listed',listing:{seriesId:'NAGI2-IPO-2027',initialPrice:54.08,shareExposure:2,indexExposure:0,at:n,season:159},price:54.08,status:'active',at:n,pct:0}},n);
+assert(mark);assert.equal(nagi2Mark({collector:'recent',asOf:n,linked:{phase:'pre-ipo'}},n),null);
+let l=bindNagi2Rewards(newNagi2Ledger('1'),allowed),old=newLedger(),oldSnapshot=JSON.stringify(old);
+const data={redemptionId:'one',broadcaster:{id:'1'},user:{id:'2'},reward:{id:rid},status:'FULFILLED',redeemedEventAt:n-60000,fulfilledEventAt:n-50000};
+let a=recordNagi2(l,{data,allowed,mark:null,now:n});assert.equal(a.result,'awaiting_quote');l=a.ledger;
+assert.equal(recordNagi2(l,{data,allowed,mark,now:n}).result,'duplicate');
+l=settleNagi2(l,mark,n).ledger;assert.equal(settleNagi2(l,mark,n).count,0);
+assert.equal(recordNagi2(l,{data,allowed,mark,now:n}).result,'duplicate');
+let b=recordNagi2(l,{data:{...data,redemptionId:'two',user:{id:'3'}},allowed,mark,now:n});l=b.ledger;
+const rise={...mark,price:60,observedAt:n+1000,asOf:n+1000};let rows=nagi2Accounts(l,rise,n+1000);assert.equal(rows.length,2);assert.equal(rows[0].position.avg,54.08);assert.ok(Math.abs(rows[0].position.change-5920)<1e-8);
+assert.equal(nagi2Accounts(l,rise,n+900000)[0].position.marketValue,null);assert.equal(nagi2Stats(l,rise,n+1000).volume,2000);assert.equal(JSON.stringify(old),oldSnapshot);
+const invalid={...data,redemptionId:'wrong',reward:{id:'00000000-0000-0000-0000-000000000099'}};assert.equal(recordNagi2(l,{data:invalid,allowed,mark,now:n}).result,'ignored');
+console.log('PASS NAGI2 IPO mark gate, separate rewards, stale queue, idempotent grant, two accounts, cost, P/L, volume, unchanged old ledger.');
+// Verify the existing encrypted account channel can return the third product to its owner.
+import {createHash,createDecipheriv} from 'node:crypto';
+import {holderCode,lookupHash,holderFeed} from './holder-access.mjs';
+const secret=Buffer.alloc(32,3),code=holderCode(secret,'2'),feed=holderFeed(secret,old,null,{now:n+1000,productLedger:l,productMark:rise});
+assert.equal(feed.records.length,2);assert.ok(!JSON.stringify(feed).includes('正2股東'));
+const row=feed.records.find(x=>x.hash===lookupHash(code)),buf=Buffer.from(row.data,'base64url'),d=createDecipheriv('aes-256-gcm',createHash('sha256').update('encryption:'+code).digest(),Buffer.from(row.iv,'base64url'));d.setAuthTag(buf.subarray(-16));const decoded=JSON.parse(Buffer.concat([d.update(buf.subarray(0,-16)),d.final()]));
+assert.equal(decoded.leveraged.units,1000);assert.equal(decoded.combined.units,1000);assert.equal(decoded.positions[0].instrument,'leveraged');assert.equal(decoded.leveraged.marketValue,60000);assert.equal(decoded.leveragedFresh,true);assert.equal(decoded.transactions[0].redeemedAt,n-60000);assert.equal(decoded.transactions[0].recognizedAt,n);assert.equal(decoded.transactions[0].sourceAt,n);assert.equal(JSON.stringify(old),oldSnapshot);
+console.log('PASS scoped encrypted holder lookup joins new product by existing account ID without leaking public identity.');

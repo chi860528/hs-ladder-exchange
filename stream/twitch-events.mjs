@@ -10,6 +10,6 @@ export function eventData(m,config,subscriptions){
  const s=m?.payload?.subscription,e=m?.payload?.event;
  if(m?.metadata?.message_type!=="notification"||!s||!e||!kinds.includes(s.type)||m.metadata.subscription_type!==s.type||s.version!=="1"||s.status!=="enabled"||subscriptions.get(subscriptionKey(config,s.type,s.condition?.reward_id))!==s.id||s.condition?.broadcaster_user_id!==config.broadcasterId||!unitsFor(config,s.condition?.reward_id)||e.broadcaster_user_id!==config.broadcasterId||e.broadcaster_user_login!=="linheng0310"||e.reward?.id!==s.condition?.reward_id||!["unfulfilled","fulfilled","canceled"].includes(e.status)||!/^\d+$/.test(e.user_id||"")||typeof e.id!=="string"||!Number.isFinite(Date.parse(e.redeemed_at)))return null;
  const sent=Date.parse(m.metadata.message_timestamp),completed=e.status==="fulfilled"?(s.type.endsWith(".add")?Date.parse(e.redeemed_at):sent):NaN;
- return {redemptionId:e.id,user:{id:e.user_id},reward:{id:e.reward.id},broadcaster:{id:e.broadcaster_user_id},status:e.status.toUpperCase(),...(Number.isFinite(completed)?{fulfilledEventAt:completed}:{})};
+ return {redemptionId:e.id,user:{id:e.user_id},reward:{id:e.reward.id},broadcaster:{id:e.broadcaster_user_id},status:e.status.toUpperCase(),redeemedEventAt:Date.parse(e.redeemed_at),...(Number.isFinite(completed)?{fulfilledEventAt:completed}:{})};
 }
 export function reconnectURL(raw){try{const u=new URL(raw);return u.protocol==="wss:"&&u.hostname==="eventsub.wss.twitch.tv"&&!u.username&&!u.password&&(!u.port||u.port==="443")?u.href:null}catch{return null}}
