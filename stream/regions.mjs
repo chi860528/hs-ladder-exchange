@@ -40,3 +40,45 @@ export function composeRegional(state,verified,{now=Date.now(),legacyFundamental
  state.basket=b;const primary=b.members.includes("AP")?"AP":b.members[0];
  return {region:"GLOBAL",player:"Nagitololz",season:b.season,rank:verified[primary].rank,primaryRegion:primary,fundamentalPrice:fundamental,includedRegions:[...b.members],regionBaseAt:b.at,regionBaseReason:b.reason,observedAt:Math.min(...b.members.map(r=>verified[r].observedAt)),isFallback:false};
 }
+
+// V28 沙盒：沿用 V26 股票及股東帳本，只替換區域排名的基本面因子。
+// AP/US/EU 來源與現有驗證不變；公平核心使用 AP/NA/EU 內部鍵。
+import {startFair,stepFair} from './fairness-state.mjs';
+const toFair=r=>r==='US'?'NA':r,fromFair=r=>r==='NA'?'US':r;
+const fairObs=x=>x&&Number.isSafeInteger(x.rank)&&x.rank>0&&Number.isSafeInteger(x.season)&&Number.isFinite(x.observedAt)?{rank:x.rank,season:x.season,at:x.observedAt}:null;
+export function composeRegionalFair(state,verified,{now=Date.now(),legacyFundamental=null,legacySeason=null,legacyScale=1,seasonHint=null}={}){
+ const valid=REGIONS.filter(r=>verified[r]&&now-verified[r].observedAt<=120000&&now-verified[r].observedAt>=-2000);
+ if(!valid.length)return null;
+ const observedSeason=Number.isSafeInteger(seasonHint)?seasonHint:verified.AP?.season??Math.max(...valid.map(r=>verified[r].season));
+ const previousSeason=state.basket?.season??legacySeason??observedSeason;
+ if(observedSeason<previousSeason)return null;
+ const fresh=valid.filter(r=>verified[r].season===observedSeason);
+ if(!fresh.length)return null;
+ let fair=state.fairPricing;
+ if(!fair){
+  const seeded={};
+  for(const r of REGIONS){
+   const track=fairObs(state.trackers[r]?.last);
+   const oldBase=state.basket?.baseRanks?.[r];
+   if(track)seeded[toFair(r)]=track;
+   else if(Number.isSafeInteger(oldBase)&&oldBase>0)seeded[toFair(r)]={rank:oldBase,season:state.basket.season,at:state.basket.at};
+  }
+  for(const r of fresh)seeded[toFair(r)]??=fairObs(verified[r]);
+  const oldMembers=state.basket?.members??[];
+  const eligible=oldMembers.length?oldMembers.map(toFair):fresh.map(toFair);
+  const rawPrice=Number.isFinite(legacyFundamental)&&legacyFundamental>0&&Number.isFinite(legacyScale)&&legacyScale>0?legacyFundamental/legacyScale:state.basket?.baseValue??price(verified[fresh[0]].rank);
+  fair=startFair({price:rawPrice,at:now,observations:seeded,eligible});
+ }
+ const input=Object.fromEntries(fresh.map(r=>[toFair(r),fairObs(verified[r])]));
+ fair=stepFair(fair,input,now);
+ // If no registered server reported a fresh valid rank, don't publish a tradable quote.
+ const active=fresh.filter(r=>fair.eligible.includes(toFair(r)));
+ if(!active.length){state.fairPricing=fair;return null}
+ const members=fair.eligible.map(fromFair),primary=active.includes('AP')?'AP':active[0];
+ const baseRanks=Object.fromEntries(members.map(r=>[r,fair.anchors[toFair(r)]?.rank??fair.observations[toFair(r)].rank]));
+ state.basket={season:observedSeason,members,baseValue:fair.base,baseRanks,at:fair.activatedAt,reason:'公平計價：固定月權重／單日品質差'};
+ state.fairPricing=fair;
+ return {region:'GLOBAL',player:'Nagitololz',season:observedSeason,rank:verified[primary].rank,primaryRegion:primary,
+  fundamentalPrice:fair.value,includedRegions:members,regionBaseAt:fair.activatedAt,regionBaseReason:state.basket.reason,
+  observedAt:Math.min(...active.map(r=>verified[r].observedAt)),isFallback:false};
+}

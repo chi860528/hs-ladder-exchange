@@ -17,3 +17,24 @@ test('new server reanchor preserves the already-observed member move; missing ob
 test('monthly rollover carries value; no cross-season ranking jump or invented ranks',()=>{let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,5),raw={AP:snap('AP',[],t,159),NA:snap('NA',[],t,159),EU:snap('EU',[],t,159)};let pending=advance(seed,old,raw,null,t+1);for(const k of Object.keys(seed.markets))approx(readIndices(seed,old)[k].level,readIndices(seed,pending)[k].level);const spec=seed.members.find(m=>m.type==='rank'&&m.ranks.AP!==null&&!m.identityPolicy),idx=seed.members.indexOf(spec);raw.AP=snap('AP',[[spec.lookup,1]],t+1000,159);let resumed=advance(seed,pending,raw,null,t+1001);approx(resumed.members[idx].value,pending.members[idx].value);assert.equal(resumed.members[idx].regions.AP.season,159)});
 test('Rex anchors AP#2; rejects other same name and new-season ambiguity',()=>{const idx=seed.members.findIndex(m=>m.name==='Rex(kr)'),t=seed.baseAt+1000,raw=exact(t);raw.AP.rows=raw.AP.rows.filter(r=>r.name!=='Rex');raw.AP.rows.push({name:'Rex',rank:3},{name:'Rex',rank:152});raw.NA.rows.push({name:'Rex',rank:25});let s=advance(seed,init(),raw,link(underlying,t),t+1);assert.equal(s.members[idx].regions.AP.rank,3);assert.equal(s.members[idx].regions.NA,undefined);raw.AP=snap('AP',[['Rex',151]],t+1000);let absent=advance(seed,s,raw,null,t+1001);approx(absent.members[idx].value,s.members[idx].value);assert.equal(absent.members[idx].regions.AP.rank,3);raw.AP=snap('AP',[['Rex',1]],t+2000,159);let newSeason=advance(seed,absent,raw,null,t+2001);approx(newSeason.members[idx].value,s.members[idx].value);assert.equal(newSeason.members[idx].regions.AP.season,158)});
 test('皓賢正2 daily reset and 170/30 exposure, no inverse or ledger dependency',()=>{let t=seed.baseAt+1000;let raw=exact(t),a=advance(seed,init(),raw,link(underlying*1.02,t),t+1);let i=readIndices(seed,a);approx(a.leveraged.price,100*(1+1.7*.02+.3*(i.THMI.level/10000-1)));let d=Date.UTC(2026,11,31,16,1),b=advance(seed,a,{},link(underlying*1.02,d),d+1);approx(b.leveraged.price,a.leveraged.price);assert.equal(b.leveraged.basePrice,a.leveraged.price);assert.equal(b.leveraged.baseUnderlying,underlying*1.02);assert.equal(b.leveraged.baseIndex,i.THMI.level);});
+test('fairness migration preserves six actual last prices, original stock and leveraged reference',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,5);
+ const blank=Object.fromEntries(['AP','NA','EU'].map(k=>[k,snap(k,[],t,159)]));
+ const next=advance(seed,old,blank,null,t+1,{fairness:true});
+ assert.equal(next.pricingModel,'fair-v1');for(const k of Object.keys(seed.markets))approx(readIndices(seed,next)[k].level,readIndices(seed,old)[k].level);
+ approx(next.leveraged.price,old.leveraged.price);assert.equal(next.members.length,302);for(let i=0;i<302;i++)approx(next.members[i].value,old.members[i].value);
+ const idx=seed.members.findIndex(m=>m.type==='rank'&&m.ranks.AP!==null&&!m.identityPolicy),spec=seed.members[idx];
+ const t2=t+1000,raw={...blank,AP:snap('AP',[[spec.lookup,50]],t2,159)};
+ let first=advance(seed,JSON.parse(JSON.stringify(next)),raw,null,t2+1);
+ approx(first.members[idx].value,next.members[idx].value);assert.deepEqual(first.members[idx].activeServers,next.members[idx].activeServers);
+ const t3=t2+1000;raw.AP=snap('AP',[[spec.lookup,49]],t3,159);
+ let third=advance(seed,first,raw,null,t3+1);assert.ok(third.members[idx].value>first.members[idx].value);
+});
+test('linked common stock changes only THMI; derivatives excluded and retain own reset',()=>{
+ const t=seed.baseAt+1000,raw=exact(t),old=advance(seed,init(),raw,link(underlying,t),t+1,{fairness:true});
+ const t2=t+2000,next=advance(seed,old,exact(t2),link(underlying*1.0485,t2),t2+1);
+ const a=readIndices(seed,old),b=readIndices(seed,next);
+ for(const k of Object.keys(a))if(k!=='THMI')approx(a[k].level,b[k].level);
+ approx(b.THMI.level-a.THMI.level,10000*.0485/28);
+ approx(next.leveraged.price,100*(1+1.7*.0485+.3*(b.THMI.level/10000-1)));
+});

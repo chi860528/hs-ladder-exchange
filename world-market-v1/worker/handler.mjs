@@ -26,7 +26,7 @@ async function poll(env){
  const prev=await loadState(env),live=await collectAll();
  if(live.at<=prev.lastAt)return false;
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
- const next=advance(SEED,prev,live.raw,live.linked,live.at);
+ const next=advance(SEED,prev,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00')});
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error).map(([s,x])=>[s,x.error])); 
  return persist(env,prev,next);
 }

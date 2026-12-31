@@ -1,3 +1,4 @@
+import {startFair,stepFair,continuityDivisor} from './fairness-state.mjs';
 export const SER=['AP','NA','EU'];
 const valid=n=>Number.isFinite(n)&&n>0;
 const day=t=>new Date(t+8*3600000).toISOString().slice(0,10);
@@ -81,12 +82,12 @@ export function readIndices(seed,state){
  }
  const out={};
  for(const [k,g] of Object.entries(gs)){
-  const level=g.cap/g.count*100,prev=state.prevClose[k];
+  const level=state.divisors?.[k]?g.cap/state.divisors[k]:g.cap/g.count*100,prev=state.prevClose[k];
   out[k]={symbol:k,name:g.name,level,change:level-prev,pct:100*(level/prev-1),count:g.count,activeCount:g.fresh,partialCount:g.partial,up:g.up,down:g.down,flat:g.flat,coverage:g.freshCap/g.cap,weightOfGlobal:g.cap/totalCap,status:g.baseline?'baseline':g.fresh===0?'paused':g.fresh<g.count||g.partial?'partial':'active'};
  }
  return out;
 }
-export function advance(seed,state,raw,linked,at=Date.now()){
+export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false}={}){
  assert(Number.isSafeInteger(at)&&at>state.lastAt,'clock not monotonic');
  const snaps={};for(const server of SER){const x=raw[server];if(!x||x.error){snaps[server]={error:true};continue}
   if(!Number.isInteger(x.season)||!Number.isSafeInteger(x.at)||x.at>at+120000||x.season<state.regionSeasons[server]){snaps[server]={error:true};continue}
@@ -94,22 +95,39 @@ export function advance(seed,state,raw,linked,at=Date.now()){
   snaps[server]={...x,byName};
  }
  const nextDay=day(at),oldIndices=readIndices(seed,state),prevClose=nextDay!==state.day?Object.fromEntries(Object.entries(oldIndices).map(([k,v])=>[k,v.level])):state.prevClose;
- const members=seed.members.map((s,i)=>{const old=state.members[i];const m=stepMember(s,old,snaps,linked,at);return {...m,delta:m.value-old.value}});
+ const fairEnabled=fairness||state.pricingModel==='fair-v1';
+ const divisors=fairEnabled?(state.divisors??Object.fromEntries(Object.entries(oldIndices).map(([k,v])=>{
+   const capitalization=state.members.reduce((sum,m,i)=>sum+(seed.members[i].market===k?cap(m):0),0);
+   return [k,continuityDivisor(capitalization,v.level)];
+ }))):state.divisors;
+ const members=seed.members.map((s,i)=>{
+  const old=state.members[i];let m=stepMember(s,old,snaps,linked,at);
+  if(fairEnabled&&s.type!=='linked'){
+   const obs=regs=>Object.fromEntries(Object.entries(regs).filter(([,r])=>Number.isSafeInteger(r.rank)&&r.rank>0&&Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.season)).map(([k,r])=>[k,{rank:r.rank,season:r.season,at:r.at}]));
+   const prior=old.fair??startFair({price:old.value,at:state.lastAt,observations:obs(old.regions)});
+   const fresh=obs(Object.fromEntries(Object.entries(m.regions).filter(([,r])=>r.status==='active')));
+   const fair=stepFair(prior,fresh,at);
+   const active=fair.eligible.filter(k=>fresh[k]).length;
+   const status=active?(active===fair.eligible.length?'active':'partial'):m.status==='active'||m.status==='partial'?'stale':m.status;
+   m={...m,value:fair.value,regions:m.regions,activeServers:fair.eligible,freshRegions:active,status,fair};
+  }
+  return {...m,delta:m.value-old.value};
+ });
  const regionSeasons={...state.regionSeasons};for(const s of SER)if(!snaps[s]?.error)regionSeasons[s]=snaps[s].season;
  let lever={...state.leveraged};
  // Daily-reset 2x virtual benchmark, independent of 皓賢正股 and all indices. No shareholder operations.
  if(nextDay!==lever.day){lever={...lever,day:nextDay,baseUnderlying:lever.lastUnderlying,baseIndex:lever.lastIndex,basePrice:lever.price,priorClose:lever.price}}
  const lm=members[seed.members.findIndex(m=>m.type==='linked')];
- const thmi=readIndices(seed,{...state,lastAt:at,members,prevClose}).THMI;
+ const thmi=readIndices(seed,{...state,lastAt:at,members,prevClose,divisors}).THMI;
  if(lm.status==='active'&&valid(lm.linkedPrice)&&lm.linkedAt>=lever.at&&thmi.activeCount>0&&valid(thmi.level)){
   const rStock=lm.linkedPrice/lever.baseUnderlying-1,rIndex=thmi.level/lever.baseIndex-1;
   let price=lever.basePrice*Math.max(0,1+1.7*rStock+0.3*rIndex);
   lever={...lever,price,at:lm.linkedAt,lastUnderlying:lm.linkedPrice,lastIndex:thmi.level,status:price>0?(thmi.status==='active'?'active':'partial'):'halted'};
  }else lever.status=lever.price>0?'stale':'halted';
- return {...state,lastAt:at,day:nextDay,members,regionSeasons,prevClose,leveraged:lever,lastError:null};
+ return {...state,lastAt:at,day:nextDay,members,regionSeasons,prevClose,leveraged:lever,lastError:null,...(fairEnabled?{pricingModel:'fair-v1',divisors}: {})};
 }
 export function publicSummary(seed,state){
  const ind=readIndices(seed,state),l=state.leveraged;
- return {baseAt:seed.baseAt,basePoint:10000,asOf:state.lastAt,sourceTimes:seed.sourceTimes,regionSeasons:state.regionSeasons,indices:ind,linked:{name:'皓賢正2',symbol:'NAGI2',price:l.price,pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,at:l.at,status:l.status,underlying:l.lastUnderlying,underlyingDayBase:l.baseUnderlying,underlyingPct:100*(l.lastUnderlying/l.baseUnderlying-1),index:l.lastIndex,indexDayBase:l.baseIndex,indexPct:100*(l.lastIndex/l.baseIndex-1),stockWeight:0.85,indexWeight:0.15,stockExposure:1.7,indexExposure:0.3,note:'85%皓賢正股＋15%台港澳指數，單日兩倍（170%＋30%名目曝險）；每日重新設定，僅觀測、不含股東交易。'},members:seed.members.map((s,i)=>{const m=state.members[i];return {id:s.id,name:s.name,lookup:s.lookup,market:s.market,country:s.country,regionMarker:s.regionMarker,status:m.status,normalized:m.value,pct:(m.value/100-1)*100,delta:m.delta??0,ranks:Object.fromEntries(SER.map(k=>[k,{rank:m.regions[k]?.rank??null,status:m.regions[k]?.status??'unobserved',season:m.regions[k]?.season??null,at:m.regions[k]?.at??null}]))}})};
+ return {pricingModel:state.pricingModel??'legacy',baseAt:seed.baseAt,basePoint:10000,asOf:state.lastAt,sourceTimes:seed.sourceTimes,regionSeasons:state.regionSeasons,indices:ind,linked:{name:'皓賢正2',symbol:'NAGI2',price:l.price,pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,at:l.at,status:l.status,underlying:l.lastUnderlying,underlyingDayBase:l.baseUnderlying,underlyingPct:100*(l.lastUnderlying/l.baseUnderlying-1),index:l.lastIndex,indexDayBase:l.baseIndex,indexPct:100*(l.lastIndex/l.baseIndex-1),stockWeight:0.85,indexWeight:0.15,stockExposure:1.7,indexExposure:0.3,note:'85%皓賢正股＋15%台港澳指數，單日兩倍（170%＋30%名目曝險）；每日重新設定，僅觀測、不含股東交易。'},members:seed.members.map((s,i)=>{const m=state.members[i];return {id:s.id,name:s.name,lookup:s.lookup,market:s.market,country:s.country,regionMarker:s.regionMarker,status:m.status,activeServers:m.activeServers??null,normalized:m.value,pct:(m.value/100-1)*100,delta:m.delta??0,ranks:Object.fromEntries(SER.map(k=>[k,{rank:m.regions[k]?.rank??null,status:m.regions[k]?.status??'unobserved',season:m.regions[k]?.season??null,at:m.regions[k]?.at??null}]))}})};
 }
 export function historyPoint(seed,state){const x=readIndices(seed,state);return {at:state.lastAt,points:Object.fromEntries(Object.entries(x).filter(([,v])=>v.status!=='paused').map(([k,v])=>[k,{v:v.level,coverage:v.coverage,status:v.status}])),leveraged:state.leveraged.status==='stale'||state.leveraged.status==='halted'?null:{v:state.leveraged.price,status:state.leveraged.status}}}
