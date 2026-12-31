@@ -23,6 +23,52 @@ function sessionTicks(start,end){
  const ticks=[start];for(let t=start+step;t<end;t+=step)ticks.push(t);
  if(end-ticks.at(-1)>=step*.65)ticks.push(end);return ticks;
 }
+// Compress only long, genuinely unobserved gaps. A visible break and the
+// inverse mapping preserve real timestamps, hover semantics and the scale of
+// recorded intervals; no price/volume sample is invented or connected.
+function sessionAxis(arr,idx,vi,start,end){
+ const obs=[...new Set(arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0).map(r=>r[0]))];
+ const gaps=[];let removed=0;
+ for(let i=1;i<obs.length;i++){
+  const from=obs[i-1],to=obs[i],duration=to-from;
+  if(duration<=2*sessionHour)continue;
+  const keep=Math.min(sessionHour/3,duration),a=from-start-removed,b=a+keep;
+  gaps.push({from,to,duration,keep,a,b,removedBefore:removed});
+  removed+=duration-keep;
+ }
+ const span=end-start-removed;
+ const offset=t=>{
+  let n=t-start;
+  for(const g of gaps){if(t<=g.from)break;if(t<g.to)return g.a+(t-g.from)/g.duration*g.keep;n-=g.duration-g.keep}
+  return n;
+ };
+ const X=t=>58+offset(t)/span*790;
+ const unproject=x=>{
+  const n=(x-58)/790*span;
+  let add=0;
+  for(const g of gaps){if(n<g.a)break;if(n<=g.b)return g.from+(n-g.a)/g.keep*g.duration;add+=g.duration-g.keep}
+  return start+n+add;
+ };
+ // Tick labels remain actual local times. Do not place labels in breaks.
+ const ticks=(()=>{
+  if(!gaps.length)return sessionTicks(start,end);
+  const step=[sessionStep*3,sessionStep*6,sessionHour,2*sessionHour,3*sessionHour,4*sessionHour,6*sessionHour,12*sessionHour,sessionDay].find(s=>s>=span/6)??sessionDay;
+  const intervals=[];let a=start;
+  for(const g of gaps){intervals.push([a,g.from]);a=g.to}
+  intervals.push([a,end]);
+  const candidates=[];
+  for(const [lo,hi] of intervals){
+   candidates.push(lo);
+   for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step)candidates.push(t);
+   candidates.push(hi);
+  }
+  const sorted=[...new Set(candidates)].sort((a,b)=>a-b),out=[];
+  for(const t of sorted)if(!out.length||X(t)-X(out.at(-1))>=98)out.push(t);
+  if(!out.length)out.push(start);
+  return out;
+ })();
+ return {span,gaps,X,unproject,ticks,gapAt:x=>gaps.find(g=>x>X(g.from)&&x<X(g.to))};
+}
 const sessionUp="#ff637d",sessionDown="#37cfb0",sessionNeutral="#aebdce",sessionMeanColor="#a2a9b3";
 function sessionSegments(rows,idx){
  const out=[];let seg=[];
@@ -53,12 +99,17 @@ function renderSessionChart(feed,side){
  // Reference the last verified daily close before the first actually observed price day, not a fabricated close on an empty requested day.
  const daily=(feed.daily||[]).filter(b=>b.side===side&&Number.isFinite(b.c)&&Number.isFinite(b.t)&&b.t<sessionDayStart(observedFirst)&&(b.season==null||feed.season==null||b.season===feed.season)&&(side!=="inverse"||!b.seriesId||!feed.inverseSeriesId||b.seriesId===feed.inverseSeriesId)).sort((a,b)=>a.t-b.t),prior=daily.at(-1),base=prior?.c??rows[0][idx],vals=[base,...rows.map(r=>r[idx])],lo=Math.min(...vals),hi=Math.max(...vals),mid=(lo+hi)/2;
  // A small but economically meaningful minimum vertical scale prevents tiny feed fluctuations looking like dramatic swings.
- const pad=Math.max(.10,Math.abs(mid)*.0015,(hi-lo)*.13,(Math.abs(mid)*.005-(hi-lo))/2),max=Math.max(1,...arr.map(r=>Number.isFinite(r[vi])?r[vi]:0)),X=t=>58+(t-start)/(end-start)*790,Y=v=>232-(v-lo+pad)/(hi-lo+2*pad)*194,V=n=>329-n/max*64;
+ const pad=Math.max(.10,Math.abs(mid)*.0015,(hi-lo)*.13,(Math.abs(mid)*.005-(hi-lo))/2),max=Math.max(1,...arr.map(r=>Number.isFinite(r[vi])?r[vi]:0)),axis=sessionAxis(arr,idx,vi,start,end),{X}=axis,Y=v=>232-(v-lo+pad)/(hi-lo+2*pad)*194,V=n=>329-n/max*64;
  const baseLabel=prior?"前觀測日末價 "+sessionDate(prior.t).slice(0,5)+" "+sessionFmt(base):"首筆觀測基準 "+sessionDate(observedFirst)+" "+sessionFmt(base);
- if(desc)desc.textContent=selectedLabel+" ｜ 價格實際觀測 "+sessionDate(observedFirst)+" – "+sessionDate(observedLast)+" ｜ "+observedDays+"/"+sessionDays+" 日有價格"+(missingDays?"，缺 "+missingDays+" 日":"")+" ｜ "+baseLabel+" ｜ 5分鐘快照"+(gapCount?"；中間缺觀測時段留白":"；缺資料留白");
+ if(desc)desc.textContent=selectedLabel+" ｜ 價格實際觀測 "+sessionDate(observedFirst)+" – "+sessionDate(observedLast)+" ｜ "+observedDays+"/"+sessionDays+" 日有價格"+(missingDays?"，缺 "+missingDays+" 日":"")+" ｜ "+baseLabel+" ｜ 5分鐘快照"+(gapCount?"；中間缺觀測時段留白":"；缺資料留白")+(axis.gaps.length?"，超過2小時缺口以 // 壓縮（"+axis.gaps.length+" 處，非等距時間軸）":"");
  box.append(sessionSVG("line",{x1:58,x2:75,y1:15,y2:15,stroke:sessionUp,"stroke-width":2}),sessionSVG("line",{x1:75,x2:92,y1:15,y2:15,stroke:sessionDown,"stroke-width":2}),sessionSVG("text",{x:98,y:19,fill:"#d3dce8","font-size":12},"觀測價"),sessionSVG("line",{x1:174,x2:197,y1:15,y2:15,stroke:sessionMeanColor,"stroke-width":1.6}),sessionSVG("text",{x:203,y:19,fill:sessionMeanColor,"font-size":12},"觀測均價（等權，非 VWAP）"),sessionSVG("line",{x1:409,x2:432,y1:15,y2:15,stroke:"#adbac9","stroke-dasharray":"4 3"}),sessionSVG("text",{x:438,y:19,fill:"#a8b9ce","font-size":12},"基準 "+sessionFmt(base)));
  for(let i=0;i<5;i++){const v=lo-pad+(hi-lo+2*pad)*i/4,y=Y(v);box.append(sessionSVG("line",{x1:58,x2:848,y1:y,y2:y,stroke:"#2d3a4b"}),sessionSVG("text",{x:48,y:y+4,fill:sessionPriceColor(v,base),"text-anchor":"end","font-size":12},sessionFmt(v)))}
- const showDate=sessionDayStart(start)!==sessionDayStart(end);for(const t of sessionTicks(start,end)){const x=X(t);box.append(sessionSVG("line",{x1:x,x2:x,y1:32,y2:329,stroke:"#253344"}),sessionSVG("text",{x,y:250,fill:"#a8b9ce","font-size":12,"text-anchor":"middle"},showDate?sessionDate(t):sessionDate(t).slice(-5)))}
+ const showDate=sessionDayStart(start)!==sessionDayStart(end);for(const t of axis.ticks){const x=X(t);box.append(sessionSVG("line",{x1:x,x2:x,y1:32,y2:329,stroke:"#253344"}),sessionSVG("text",{x,y:250,fill:"#a8b9ce","font-size":12,"text-anchor":"middle"},showDate?sessionDate(t):sessionDate(t).slice(-5)))}
+ // Mark the omitted wall-clock duration across both price and volume panels.
+ for(const g of axis.gaps){
+  const l=X(g.from),r=X(g.to),x=(l+r)/2,diff=g.duration/sessionHour,label=diff>=24?(diff/24).toFixed(1)+"日":diff.toFixed(1)+"時";
+  box.append(sessionSVG("line",{x1:x,x2:x,y1:32,y2:329,stroke:"#637589","stroke-dasharray":"2 5","stroke-opacity":.65,"data-role":"session-gap"}),sessionSVG("path",{d:"M"+(x-7)+",239 l5,-10 m3,10 l5,-10 M"+(x-7)+",334 l5,-10 m3,10 l5,-10",stroke:"#c2cedb","stroke-width":1.6,fill:"none","data-role":"session-break"}),sessionSVG("text",{x,y:37,fill:"#a8b9ce","font-size":10,"text-anchor":"middle","paint-order":"stroke",stroke:"#17222f","stroke-width":3,"data-role":"session-gap-label"},"缺 "+label))
+ }
  const segments=sessionSegments(rows,idx),runs=segments.flatMap(s=>sessionColoredRuns(s,base)),coord=p=>X(p[0])+","+Y(p[1]);
  for(const run of runs){if(run.side===0)continue;const ps=run.points,c=run.side>0?sessionUp:sessionDown;box.append(sessionSVG("polygon",{points:[X(ps[0][0])+","+Y(base),...ps.map(coord),X(ps.at(-1)[0])+","+Y(base)].join(" "),fill:c,"fill-opacity":.16,stroke:"none","data-role":"price-area"}))}
  box.append(sessionSVG("line",{x1:58,x2:848,y1:Y(base),y2:Y(base),stroke:"#adbac9","stroke-dasharray":"5 4","data-role":"baseline"}));
@@ -75,10 +126,10 @@ function renderSessionChart(feed,side){
  }
  if(hiRow[idx]===loRow[idx])mark(hiRow,"高低", -9);else{mark(hiRow,"高", -9);mark(loRow,"低",14)}
  box.append(sessionSVG("line",{x1:58,x2:848,y1:329,y2:329,stroke:"#52657a"}),sessionSVG("text",{x:58,y:270,fill:"#efc56c","font-size":12},"觀測成交量（股）"));
- const width=Math.max(1,Math.min(6,790*sessionStep/(end-start)*.75));for(const r of arr)if(Number.isFinite(r[vi])&&r[vi]>0)box.append(sessionSVG("rect",{x:X(r[0])-width/2,y:V(r[vi]),width,height:329-V(r[vi]),fill:"#f0b94f"}));
+ const width=Math.max(1,Math.min(6,790*sessionStep/axis.span*.75));for(const r of arr)if(Number.isFinite(r[vi])&&r[vi]>0)box.append(sessionSVG("rect",{x:X(r[0])-width/2,y:V(r[vi]),width,height:329-V(r[vi]),fill:"#f0b94f"}));
  const haveVolume=arr.some(r=>Number.isFinite(r[vi]));box.append(sessionSVG("text",{x:48,y:333,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},"0"),sessionSVG("text",{x:48,y:268,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},haveVolume?max:"—"),sessionSVG("text",{x:848,y:350,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},haveVolume?"認股＋同檔換倉，非對戰場次":"等待新版同步成交量"));
  const last=rows.at(-1),meanByTime=new Map(mean),volumeSum=arr.reduce((s,r)=>s+(Number.isFinite(r[vi])?r[vi]:0),0),partialVolume=haveVolume&&arr.some(r=>!Number.isFinite(r[vi])),summary="末筆 "+sessionDate(last[0])+" ｜ "+sessionFmt(last[idx])+" 點 ｜ 高 "+sessionFmt(hiRow[idx])+" · 低 "+sessionFmt(loRow[idx])+" ｜ 觀測均價 "+sessionFmt(mean.at(-1)[1])+" ｜ 已記錄觀測量 "+(haveVolume?volumeSum.toLocaleString("zh-TW")+" 股"+(partialVolume?"（部分）":""):"—");
  box.append(sessionSVG("circle",{cx:X(last[0]),cy:Y(last[idx]),r:3.5,fill:sessionPriceColor(last[idx],base),stroke:"#e2edf6","stroke-width":.75,"data-role":"last-price"}));if(hover)hover.textContent=summary;
- sessionHover={rows,arr,idx,vi,start,end,requestedStart,first,actualEnd,observedFirst,observedLast,missingDays,gapCount,X,feed,mean};box.onpointermove=e=>{const r=box.getBoundingClientRect(),px=(e.clientX-r.left)*900/r.width;if(px<58||px>848)return;const t=start+(px-58)/790*(end-start),p=arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0).reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a);if(hover)hover.textContent=Math.abs(p[0]-t)>2*sessionStep?sessionDate(t)+" ｜ 缺觀測":sessionDate(p[0])+" ｜ "+sessionFmt(p[idx])+" 點 ｜ 觀測均價 "+sessionFmt(meanByTime.get(p[0]))+" ｜ 觀測量 "+(Number.isFinite(p[vi])?p[vi]+" 股":"—")};box.onpointerleave=()=>{if(hover)hover.textContent=summary}
+ sessionHover={rows,arr,idx,vi,start,end,requestedStart,first,actualEnd,observedFirst,observedLast,missingDays,gapCount,X,axis,feed,mean};box.onpointermove=e=>{const r=box.getBoundingClientRect(),px=(e.clientX-r.left)*900/r.width;if(px<58||px>848)return;const gap=axis.gapAt(px);if(gap){if(hover)hover.textContent=sessionDate(gap.from)+" – "+sessionDate(gap.to)+" ｜ 缺觀測／壓縮時間缺口";return}const t=axis.unproject(px),obs=arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0),p=obs.reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a),before=obs.findLast(r=>r[0]<=t),after=obs.find(r=>r[0]>=t),missing=before&&after&&after[0]-before[0]>2*sessionStep&&Math.abs(p[0]-t)>sessionStep/2;if(hover)hover.textContent=missing||Math.abs(p[0]-t)>2*sessionStep?sessionDate(t)+" ｜ 缺觀測":sessionDate(p[0])+" ｜ "+sessionFmt(p[idx])+" 點 ｜ 觀測均價 "+sessionFmt(meanByTime.get(p[0]))+" ｜ 觀測量 "+(Number.isFinite(p[vi])?p[vi]+" 股":"—")};box.onpointerleave=()=>{if(hover)hover.textContent=summary}
 }
 function initSessionChart(){document.querySelectorAll("[data-session-days]").forEach(b=>b.onclick=()=>{sessionDays=+b.dataset.sessionDays;document.querySelectorAll("[data-session-days]").forEach(x=>x.classList.toggle("active",x===b));renderSessionChart(sessionFeed,sessionSide)})}
