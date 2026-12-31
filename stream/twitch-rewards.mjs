@@ -1,6 +1,6 @@
 // Only the named rewards and explicit shares are accepted from the user's request.
 const tiers=new Map();
-for(const [suffix,units] of [["10股",10],["100股",100],["1張",1000]])for(const [prefix,instrument] of [["認購皓賢股","long"],["認購皓賢反1","inverse"],["認購皓賢反1股","inverse"],["認購皓賢正2","leveraged"],["認購皓賢正2股","leveraged"]])tiers.set(prefix+"("+suffix+")",{units,instrument});
+for(const [suffix,units] of [["10股",10],["50股",50],["100股",100],["1000股",1000],["1張",1000]])for(const [prefix,instrument] of [["認購皓賢股","long"],["認購皓賢反1","inverse"],["認購皓賢反1股","inverse"],["認購皓賢正2","leveraged"],["認購皓賢正2股","leveraged"]])tiers.set(prefix+"("+suffix+")",{units,instrument});
 export const rewardTier=title=>tiers.get(String(title||"").normalize("NFKC").replace(/\s/g,""))||null;
 export const sharesForTitle=title=>rewardTier(title)?.units||0;
 export const productForTitle=title=>rewardTier(title)?.instrument||null;

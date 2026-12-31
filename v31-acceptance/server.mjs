@@ -31,13 +31,13 @@ function sync(){
  db.prepare('INSERT OR REPLACE INTO holder_feed VALUES(1,?,?)').run(n,JSON.stringify(feed));
 }
 function reset(){
- db?.close();db=new DatabaseSync(':memory:');for(const f of ['0000_market.sql','0001_holders.sql','0002_paper.sql','0003_recognition.sql','0004_paper_credit.sql','0005_paper_margin.sql','0006_daytrade.sql'])db.exec(readFileSync(new URL('./drizzle/'+f,import.meta.url),'utf8'));
+ db?.close();db=new DatabaseSync(':memory:');for(const f of ['0000_market.sql','0001_holders.sql','0002_paper.sql','0003_recognition.sql','0004_paper_credit.sql','0005_paper_margin.sql','0006_daytrade.sql','0007_credit_approval.sql'])db.exec(readFileSync(new URL('./drizzle/'+f,import.meta.url),'utf8'));
  key=randomBytes(32).toString('base64url');hash=createHash('sha256').update(key).digest('hex');env={PUBLISH_KEY_SHA256:hash,DB:{prepare:stmt,batch}};clockOffset=0;mark={NAGI:100,NAGIR:100,NAGI2:54.08};fresh=true;sync();
 }
 reset();
 const call=(path,method='GET',data,auth)=>worker.fetch(new Request(origin+path,{method,headers:{'content-type':'application/json',origin,...(auth?{authorization:'Bearer '+auth}:{})},...(method==='POST'?{body:JSON.stringify(data??{})}:{})}),env);
 const login=()=>call('/api/holder-login','POST',{code:'synthetic-code',verifier:'d'.repeat(43)});
-const brokerPaths={'/demo/broker/credits':'/api/paper/credits/broker','/demo/broker/grant':'/api/paper/credits/broker/grant','/demo/broker/margin':'/api/paper/margin/policy','/demo/broker/daytrade':'/api/paper/daytrade/broker','/demo/broker/daytrade-policy':'/api/paper/daytrade/broker/policy'};
+const brokerPaths={'/demo/broker/credits':'/api/paper/credits/broker','/demo/broker/grant':'/api/paper/credits/broker/grant','/demo/broker/margin':'/api/paper/margin/policy','/demo/broker/approval':'/api/paper/margin/approval/broker','/demo/broker/daytrade':'/api/paper/daytrade/broker','/demo/broker/daytrade-policy':'/api/paper/daytrade/broker/policy'};
 const json=(x,status=200)=>Response.json(x,{status,headers:{'cache-control':'no-store'}});
 async function processRequest(path,method,body,auth,source){
  if(method==='POST'&&source!==origin) return json({error:'本地同源操作才允許'},403);
@@ -60,7 +60,7 @@ async function processRequest(path,method,body,auth,source){
  if(path==='/demo/disabled')return new Response('正式連結已阻擋（本機驗收）',{status:403});
  // Viewer routes only, publisher and recognition broker endpoints are deliberately unavailable.
  if(path==='/api/holder-config'&&method==='GET')return json({clientId:client,syncedAt:Date.now(),redirectUri:origin+'/holders'});
- if(/^\/api\/paper\/(?:account|start|preview|order|credits\/history|margin\/(?:account|preview|order|risk-check)|daytrade\/(?:account|preview|order))$/.test(path)||/^\/api\/recognition\/(account|request|cancel)$/.test(path))return call(path,method,body,auth);
+ if(/^\/api\/paper\/(?:account|start|preview|order|credits\/history|margin\/(?:account|preview|order|risk-check|approval)|daytrade\/(?:account|preview|order))$/.test(path)||/^\/api\/recognition\/(account|request|cancel)$/.test(path))return call(path,method,body,auth);
  return json({error:'本機沙盒不允許此路徑'},404);
 }
 const execute=async(path,method='GET',data,auth)=>{sync();const r=await processRequest(path,method,data,auth,method==='POST'?origin:undefined);return {status:r.status,data:await r.json()}};
@@ -72,6 +72,10 @@ if(process.argv.includes('--self-test')){
  await ok('/demo/broker/daytrade-policy','POST',{symbol:'NAGI',enabled:true,revision:0});
  await ok('/demo/broker/margin','POST',{symbol:'NAGI',revision:0,financing:true,margin_short:true,borrow:true});
  const account=(await ok('/demo/broker/credits')).accounts[0];
+ assert.equal((await execute('/api/paper/margin/preview','POST',{symbol:'NAGI',action:'finance_buy',quantity:1},token)).status,409);
+ await ok('/api/paper/margin/approval','POST',{revision:0,confirmed:true},token);
+ assert.equal((await ok('/demo/broker/approval')).items.length,1);
+ await ok('/demo/broker/approval','POST',{account:account.account_id,revision:1,status:'approved',financing_cents:10000000,short_cents:10000000,borrow_cents:10000000,reason:'沙盒驗收'});
  const grant=await ok('/demo/broker/grant','POST',{account:account.account_id,revision:account.revision,grantId:crypto.randomUUID(),amountPoints:500,reason:'本機驗收'});assert.equal(grant.account.balance_cents,10050000);
  const p=await ok('/api/paper/daytrade/preview','POST',{symbol:'NAGI',side:'sell_first',quantity:2},token);
  const d=await ok('/api/paper/daytrade/order','POST',{...p,orderId:crypto.randomUUID()},token);assert.equal(d.account.positions[0].quantity,2);

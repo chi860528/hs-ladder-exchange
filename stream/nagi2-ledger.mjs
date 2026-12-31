@@ -5,7 +5,7 @@ const SERIES='NAGI2-IPO-2027',IPO=54.08,MAX_AGE=8*60000,positive=n=>Number.isFin
 const uidOk=x=>typeof x==='string'&&/^\d+$/.test(x);
 const rewardOk=x=>typeof x==='string'&&/^[0-9a-f-]{36}$/i.test(x);
 const eventOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,90}$/.test(x);
-const tier=n=>[10,100,1000].includes(n);
+const tier=n=>[10,50,100,1000].includes(n);
 export const newNagi2Ledger=broadcasterId=>({version:1,product:'NAGI2',broadcasterId,rewardUnits:{},events:{}});
 export function validateNagi2Ledger(l){
  if(l?.version!==1||l.product!=='NAGI2'||!uidOk(l.broadcasterId)||!l.events||Array.isArray(l.events)||!l.rewardUnits||Array.isArray(l.rewardUnits))throw Error('正2名冊格式不符');
