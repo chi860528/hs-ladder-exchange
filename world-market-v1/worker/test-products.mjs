@@ -96,3 +96,9 @@ test('existing left-top exchange branding navigates to canonical lobby on every 
   assert.equal((html.match(/class="exchange-brand"/g)||[]).length,1);
  }
 });
+test('market navigation has one primary directory destination, direct directory access from old stock templates, and no redundant lobby link',()=>{
+ const main=readFileSync('worker/page.html','utf8'),stock=readFileSync('worker/stock.html','utf8'),product=readFileSync('worker/product.html','utf8');
+ assert(!main.includes('個股行情 ↗</a></header>'));assert(!main.includes('返回六大指數</a>'));
+ assert(stock.includes('class="market-directory-link" href="/stocks"'));assert(product.includes('<nav class="nav"><a href="/stocks">個股行情</a>'));
+ for(const page of [main,stock,product])assert(page.includes('text-decoration:none!important')&&page.includes('.exchange-brand:hover .exchange-emblem'));
+});
