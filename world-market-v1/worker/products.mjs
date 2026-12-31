@@ -1,0 +1,90 @@
+import {startFair,stepFair} from './fairness-state.mjs';
+export const PRODUCTS={JS5:{name:'賊克股',lookup:'js5',type:'stock',memberId:'H291'},SHAXY:{name:'薛喜股',lookup:'Shaxy',type:'stock'},TW10:{name:'台灣Top10 ETF',type:'etf',size:10}};
+const servers=['AP','NA','EU'],day=t=>new Date(t+28800000).toISOString().slice(0,10),month=t=>day(t).slice(0,7);
+const copy=x=>structuredClone(x),good=(x,at)=>x&&x.season>=159&&x.at<=at+10000&&at-x.at<=720000;
+const CREATE='CREATE TABLE IF NOT EXISTS gx_products(id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL)';
+const prior=(seed,raw,k)=>{
+ let rows={};const cfg=PRODUCTS[k];if(!cfg.lookup)return rows;
+ for(const s of servers){const r=raw[s];const found=r?.rows?.filter(v=>v.name===cfg.lookup)||[];if(found.length===1)rows[s]={rank:found[0].rank,season:r.season,at:r.at,source:'official snapshot'};}
+ return rows;
+};
+export function initializeProducts(seed,raw,shaxyEvidence=null){
+ const products=Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,{symbol:k,price:null,prevClose:null,status:'pending-season',regions:{},references:prior(seed,raw,k),history:[],daily:[],listing:null}]));
+ products.SHAXY.references.AP=shaxyEvidence??{rank:436,season:158,at:Date.parse('2026-12-31T16:59:40.394Z'),source:'官方 AP 第18頁'};
+ return {at:0,products};
+}
+function observations(raw,lookup,at,extra={}){
+ const out={};for(const s of servers){
+   const snap=raw[s];if(!good(snap,at))continue;
+   const extras=extra[s];const all=[...(snap.rows||[]),...(extras&&extras.season===snap.season?extras.rows||[]:[])];
+   const candidates=[...new Set(all.filter(x=>x.name===lookup).map(x=>x.rank))];
+   if(candidates.length===1&&Number.isSafeInteger(candidates[0])&&candidates[0]>0)out[s]={rank:candidates[0],season:snap.season,at:Math.max(snap.at,extras?.at||0)};
+ }
+ return out;
+}
+function append(p,at){
+ if(!Number.isFinite(p.price)||p.status==='stale'||p.status==='pending-season')return;
+ p.history=[...p.history,{at,v:p.price}].slice(-1728);
+ const d=day(at),bars=p.daily,prev=bars.at(-1);
+ if(prev?.day===d){prev.h=Math.max(prev.h,p.price);prev.l=Math.min(prev.l,p.price);prev.c=p.price}else bars.push({day:d,at,o:p.price,h:p.price,l:p.price,c:p.price});
+ p.daily=bars.slice(-60);
+}
+function stepStock(p,incoming,at){
+ const regs=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
+ for(const [s,o] of Object.entries(incoming))if(!regs[s]||o.at>regs[s].at||o.at===regs[s].at&&o.rank===regs[s].rank)regs[s]={...o,status:'active'};
+ p.regions=regs;
+ if(!Object.keys(incoming).length){p.status=p.listing?'stale':'pending-season';return p}
+ if(!p.listing){p.listing={at,season:Math.min(...Object.values(incoming).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};p.price=100;p.prevClose=100;p.fair=startFair({price:100,at,observations:incoming});}
+ else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,incoming,at);p.price=p.fair.value;}
+ p.status=Object.values(regs).some(r=>r.status!=='active')?'partial':'active';append(p,at);return p;
+}
+function eligible(seed,raw,at){
+ const result=[],seen=new Set;for(const m of seed.members.filter(x=>x.country==='TW'&&x.type==='rank'&&!x.identityPolicy)){
+  if(seen.has(m.lookup))continue;seen.add(m.lookup);const obs=observations(raw,m.lookup,at);if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
+ }
+ return result.sort((a,b)=>a.best-b.best||a.id.localeCompare(b.id));
+}
+function stepETF(p,seed,raw,at){
+ const candidates=eligible(seed,raw,at),byId=new Map(candidates.map(x=>[x.id,x])),currentMonth=month(at);
+ // Monthly fixed ten from approved Taiwan-only cohort; don't declare worldwide universal coverage.
+ // A new month waits for 10 verifiable distinct Taiwan names; old price held in the meantime.
+ if(p.selectionMonth!==currentMonth){
+   if(candidates.length<PRODUCTS.TW10.size){p.status=p.listing?'stale':'pending-season';p.coverage=candidates.length;p.candidateCount=candidates.length;return p}
+   const chosen=candidates.slice(0,PRODUCTS.TW10.size),price=p.price??100;
+   if(p.listing&&day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
+   p.constituents=chosen.map(x=>({id:x.id,name:x.name,best:x.best,regions:x.obs,fair:startFair({price:100,at,observations:x.obs}),price:100,status:'active'}));
+   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.price=price;p.prevClose??=price;
+   p.listing??={at,season:Math.min(...chosen.flatMap(x=>Object.values(x.obs).map(r=>r.season))),initialPrice:100,seriesId:p.symbol+':'+at,price:100};
+ }else{
+   let active=0;for(const c of p.constituents){const fresh=byId.get(c.id);if(!fresh){c.status='unobserved';continue}
+    c.fair=stepFair(c.fair,fresh.obs,at);c.price=c.fair.value;c.regions=fresh.obs;c.best=fresh.best;c.status='active';active++;
+   }
+   if(!active){p.status='stale';p.coverage=0;return p}
+   if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
+   p.price=p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor;
+ }
+ p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
+}
+export function advanceProducts(seed,state,raw,at,extra={}){
+ if(at<=state.at)return state;
+ const next=copy(state);next.at=at;
+ for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(raw,PRODUCTS[k].lookup,at,extra[k]),at);
+ next.products.TW10=stepETF(next.products.TW10,seed,raw,at);return next;
+}
+export async function readProducts(env,seed,initialRaw){
+ try{const row=await env.DB.prepare('SELECT payload FROM gx_products WHERE id=1').first();if(row)return JSON.parse(row.payload)}catch{}
+ return initializeProducts(seed,initialRaw);
+}
+export async function pollProducts(env,seed,raw,at,extra,initial){
+ const old=await readProducts(env,seed,initial);if(at<=old.at)return;
+ const next=advanceProducts(seed,old,raw,at,extra);
+ await env.DB.prepare(CREATE).run();
+ await env.DB.prepare('INSERT INTO gx_products(id,at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload WHERE gx_products.at=? AND excluded.at>gx_products.at').bind(at,JSON.stringify(next),old.at).run();
+}
+export function publicProduct(state,k,now=Date.now()){
+ const p=state.products[k];if(!p)return null;
+ const {fair,divisor,history,daily,constituents,...out}=p;
+ const stale=now-state.at>720000||p.status==='stale';
+ return {...PRODUCTS[k],...out,phase:p.listing?'listed':'pre-ipo',status:!p.listing?'pending':stale?'stale':p.status,asOf:state.at||null,at:p.history.at(-1)?.at??null,change:p.price!=null&&p.prevClose!=null?p.price-p.prevClose:null,pct:p.price!=null&&p.prevClose?p.price/p.prevClose*100-100:null,
+   constituents:constituents?.map(({fair,...v})=>v)??[],history,daily};
+}

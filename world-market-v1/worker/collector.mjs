@@ -43,3 +43,22 @@ export async function collectAll(fetcher=fetch,env){
  for(const s of Object.keys(REGIONS))raw[s]=await collectRegion(s,fetcher);
  const linked=await collectLinked(fetcher,env);return {raw,linked,at:Date.now()};
 }
+
+// Bound extra lookups to one known prior page plus adjacent pages, never infer absence.
+export async function collectProductTargets(raw,products,fetcher=fetch){
+ const extras={};let budget=12;
+ for(const k of ['JS5','SHAXY']){
+  extras[k]={};const p=products.products[k],name=k==='JS5'?'js5':'Shaxy';
+  for(const s of Object.keys(REGIONS)){
+   const snap=raw[s],last=p.regions?.[s]??p.references?.[s];
+   if(!snap||snap.error||!last||last.rank<=250||snap.rows.some(r=>r.name===name))continue;
+   const page=Math.ceil(last.rank/25),rows=[];let at=0;
+   for(const n of [page,page-1,page+1].filter(n=>n>10&&n<=snap.totalPages)){
+    if(budget<=0)break;budget--;
+    try{const r=await getPage(s,n,snap.season,fetcher);rows.push(...r.rows.filter(x=>x.name===name));at=Date.now();}catch{}
+   }
+   if(rows.length)extras[k][s]={season:snap.season,at,rows};
+  }
+ }
+ return extras;
+}

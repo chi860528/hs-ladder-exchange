@@ -1,10 +1,11 @@
 import {advance,publicSummary,historyPoint} from './engine.mjs';
 import {loadMarketContext,revisionGuard} from './roster-storage.mjs';
 import {handleStudio} from './studio-admin.mjs';
-import {collectAll} from './collector.mjs';
+import {PRODUCTS,readProducts,pollProducts,publicProduct} from './products.mjs';
+import {collectAll,collectProductTargets} from './collector.mjs';
 import {publishStock} from './stock-publish.mjs';
 import {linkedMarketRoute} from './linked-public.mjs';
-import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE} from './generated.mjs';
+import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIAL_RAW} from './generated.mjs';
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
 const err=e=>String(e?.message||e).slice(0,100);
@@ -37,7 +38,9 @@ async function poll(env){
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
  const next=advance(context.seed,prev,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error).map(([s,x])=>[s,x.error])); 
- return persist(env,context,next);
+ const persisted=await persist(env,context,next);
+ try{const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW),extra=await collectProductTargets(live.raw,p);await pollProducts(env,context.seed,live.raw,Date.now(),extra,PRODUCT_INITIAL_RAW)}catch(e){console.error('products poll',err(e))}
+ return persisted;
 }
 async function history(env,range=1){
  const now=Date.now(),start=dkey(now),since=now-45*86400000;let points=[],days=[];
@@ -61,6 +64,12 @@ export default {
   if(path==='/studio'||path.startsWith('/api/studio/'))return handleStudio(req,env,ctx);
   if(path==='/api/stock-publish')return publishStock(req,env);
   if(req.method!=='GET')return json({error:'read only'},405);
+  const productMatch=/^\/stock\/(JS5|SHAXY|TW10)$/.exec(path);
+  if(productMatch)return new Response(PRODUCT_PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
+  if(path==='/api/products'||/^\/api\/products\/(JS5|SHAXY|TW10)$/.test(path)){
+   try{const c=await loadMarketContext(env),state=await readProducts(env,c.seed,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k)]))});}
+   catch{const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k)]))});}
+  }
   if(path==='/api/market')return linkedMarketRoute(url,ctx,{env});
   if(path==='/stock/NAGI'||path==='/stock/NAGIR')return new Response(STOCK_PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"}});
   if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return new Response(PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});

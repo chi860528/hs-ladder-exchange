@@ -25,3 +25,8 @@ CREATE TABLE IF NOT EXISTS gx_public_stock_feed (
  id INTEGER PRIMARY KEY CHECK(id=1), synced_at INTEGER NOT NULL,
  quote_at INTEGER NOT NULL, observed_at INTEGER NOT NULL, payload TEXT NOT NULL
 );
+
+-- Independent new products; does not alter existing index or shareholder state.
+CREATE TABLE IF NOT EXISTS gx_products (
+ id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL
+);
