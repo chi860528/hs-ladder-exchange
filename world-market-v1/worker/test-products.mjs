@@ -89,3 +89,10 @@ test('paused market and pre-IPO leveraged quote labels do not misrepresent colle
  assert.match(s,/clock\(isLever&&lq\.status!=='active'&&Number\.isFinite\(lq\.at\)\?lq\.at:data\.asOf\)/);
  assert.match(s,/上市前參考行情/);
 });
+test('existing left-top exchange branding navigates to canonical lobby on every public market template',()=>{
+ for(const file of ['page.html','product.html','stock.html']){
+  const html=readFileSync('worker/'+file,'utf8');
+  assert.match(html,/<a class="exchange-brand" href="\/" aria-label="爐石全球交易所首頁"[^>]*><span>♜ HEARTHSTONE GLOBAL EXCHANGE<\/span><span>爐石全球交易所<\/span><\/a>/);
+  assert.equal((html.match(/class="exchange-brand"/g)||[]).length,1);
+ }
+});
