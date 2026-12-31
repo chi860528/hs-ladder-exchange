@@ -44,3 +44,15 @@ test('directory balances six listings as two desktop rows and three mobile rows'
  assert.match(s,/\.directory-bottom\{gap:5px;flex-wrap:wrap;/);
  new Function(s.match(/<script>([\s\S]+)<\/script>/)[1]);
 });
+test('six individual stock trade links populate correct symbol and side without auto-submission',async()=>{
+ const get=async k=>await(await handler.fetch(new Request('https://test.example/stock/'+k),{},null)).text();
+ const destination='https://nagi-market-live.bloomycocoa1024.chatgpt.site/holders';
+ for(const k of ['NAGI','NAGIR','JS5','SHAXY','TW10']){
+  const s=await get(k),helper=s.match(/function setTradeLinks\(symbol\)\{[^}]+\}/)[0],nodes={tradeBuy:{},tradeSell:{},tradeEntry:{hidden:true}};
+  const run=new Function('$','symbol',helper+';setTradeLinks(symbol);');run(id=>nodes[id],k);
+  for(const [side,node] of [['buy',nodes.tradeBuy],['sell',nodes.tradeSell]]){const u=new URL(node.href);assert.equal(u.origin+u.pathname,destination);assert.deepEqual(Object.fromEntries(u.searchParams),{view:'trade',symbol:k,side});}
+  assert.equal(nodes.tradeEntry.hidden,false);assert.match(s,/確認後才送出/);assert.match(s,/\.trade-entry\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  if(['NAGI','NAGIR'].includes(k))assert.match(s,/setTradeLinks\(s==="inverse"\?"NAGIR":"NAGI"\)/);
+ }
+ const s=await get('NAGIL');assert.ok(s.includes(destination+'?view=trade&amp;symbol=NAGIL&amp;side=buy'));assert.ok(s.includes(destination+'?view=trade&amp;symbol=NAGIL&amp;side=sell'));assert.match(s,/if\(productMode\)\{document\.getElementById\('tradeEntry'\)\.hidden=false;/);
+});
