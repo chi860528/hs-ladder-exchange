@@ -89,3 +89,9 @@ test('Yuanta-style listed NAGI2 is 200% underlying only, index movement cannot c
  let k=t+1000,b=advance(seed,a,{},link(old.leveraged.lastUnderlying*.98,k,159),k+1,{fairness:true,formalOpen:true});approx(b.leveraged.price,54.08*.96);
  let q=k+1000,c=advance(seed,b,{},link(old.leveraged.lastUnderlying,q,159),q+1,{fairness:true,formalOpen:true});approx(c.leveraged.price,54.08);
 });
+test('NAGI2 recognition volume is anonymous and never affects prices',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,2);
+ let base=advance(seed,old,{},link(old.leveraged.lastUnderlying,t,159),t+1,{fairness:true,formalOpen:true});
+ const s=t+1000,source={...link(base.leveraged.lastUnderlying,s,159),nagi2:{holders:2,units:1000,volume:1000,events:2,at:s,privateUid:'ignore'}};
+ let next=advance(seed,base,{},source,s+1,{fairness:true,formalOpen:true});approx(next.leveraged.price,base.leveraged.price);assert.deepEqual(publicSummary(seed,next).linked.recognition,{holders:2,units:1000,volume:1000,events:2,at:s});
+});
