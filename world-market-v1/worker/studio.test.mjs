@@ -106,3 +106,32 @@ test('legacy deployed state without roster metadata can remove safely with histo
  assert.equal(raw.prepare('SELECT count(*) n FROM gx_history').get().n,1);
  const c=await loadMarketContext(env);assert.equal(c.state.lastAt,old.lastAt);assert.equal(c.state.members.length,301);assert.equal(c.revision,1);
 });
+test('studio distinguishes pre-open count-based planned bases from actual opening bases after listing',async()=>{
+ const {env,raw}=fixture();let s=await get(env);
+ assert.equal(s.phase,'pre-open');assert.deepEqual(s.markets.map(m=>m.openingBasePoint),[2800,7100,800,1500,13500,4500]);
+ assert.ok(s.markets.every(m=>m.openingBasePoint===m.count*100));
+ const at=Date.UTC(2026,11,31,16,5);const pending=advance(SEED,INITIAL,{},null,at,{fairness:true,formalOpen:true});
+ raw.prepare('INSERT INTO gx_state(id,at,payload) VALUES(1,?,?)').run(pending.lastAt,JSON.stringify(pending));
+ s=await get(env);assert.equal(s.phase,'listed');assert.deepEqual(s.markets.map(m=>m.openingBasePoint),[2800,7100,800,1500,13500,4500]);
+ const p=await preview(env,add('S-afterOpen','New after-open synthetic identity'));const r=await approve(env,p);assert.equal(r.status,200,await r.clone().text());
+ s=await r.json();const thmi=s.markets.find(x=>x.symbol==='THMI');assert.equal(thmi.count,29);assert.equal(thmi.openingBasePoint,2800);approx(thmi.level,2800);
+});
+test('studio card renderer uses count + base as primary with explicitly labelled secondary quotes and collapsed market cap',()=>{
+ const html=readFileSync(new URL('./studio.html',import.meta.url),'utf8');
+ const src=html.match(/function marketCard\(m,listed\)\{[\s\S]+?\n\}/)[0];
+ const el=(tag,text='',cls='')=>({tag,text,cls,children:[],append(...children){this.children.push(...children)}});
+ const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+ const render=new Function('el','fmt',src+';return marketCard')(el,fmt);
+ const pre=render({name:'THMI',count:28,openingBasePoint:2800,level:10015,marketCap:2801},false);
+ assert.deepEqual(pre.children[1].children.map(x=>x.text),['核定成分','28 組']);
+ assert.deepEqual(pre.children[2].children.map(x=>x.text),['規劃開市基點','2,800']);
+ assert.deepEqual(pre.children[3].children.map(x=>x.text),['試營運點數（僅對照）','10,015.00']);
+ assert.equal(pre.children[4].tag,'details');assert.match(pre.children[4].children[1].text,/模擬市值/);
+ const listed=render({name:'THMI',count:29,openingBasePoint:2800,level:2815,marketCap:2901},true);
+ assert.deepEqual(listed.children[1].children.map(x=>x.text),['核定成分','29 組']);
+ assert.deepEqual(listed.children[2].children.map(x=>x.text),['正式開市基點','2,800']);
+ assert.deepEqual(listed.children[3].children.map(x=>x.text),['正式指數','2,815.00']);
+ assert.match(html,/<div class="roster-toolbar">[\s\S]*?<button id="newMember"[\s\S]*?<\/div>\s*<div class="roster-controls">/);
+ assert.match(html,/\.roster-toolbar\{[^}]*margin-bottom:20px/);assert.match(html,/@media\(max-width:520px\)[\s\S]*?\.roster-controls\{grid-template-columns:1fr;gap:10px/);
+ new Function(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
+});

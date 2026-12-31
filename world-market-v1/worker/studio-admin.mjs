@@ -104,9 +104,9 @@ export function evaluateOperation(input,base,at){
  for(const m of impact)if(Math.abs(m.before.level-m.after.level)>1e-7*Math.max(1,m.before.level))throw Error('roster adjustment would alter index level');
  return {seed,roster,state,operation,impact,memberBefore:old?safeMember(old):null,memberAfter:result?safeMember(result):null};
 }
-const snapshotView=base=>({revision:base.revision,stateAt:base.stateAt,asOf:base.state.lastAt,
+const snapshotView=base=>({revision:base.revision,stateAt:base.stateAt,asOf:base.state.lastAt,phase:base.state.indexListing?'listed':'pre-open',
  members:base.roster.members.map(safeMember),retired:Object.values(base.roster.retired).map(x=>({...safeMember(x.member),removedAt:x.removedAt})),
- markets:Object.values(readIndices(base.seed,base.state)).map(x=>({symbol:x.symbol,name:x.name,count:x.count,marketCap:x.marketCap,level:x.level})),
+ markets:Object.values(readIndices(base.seed,base.state)).map(x=>({symbol:x.symbol,name:x.name,count:x.count,marketCap:x.marketCap,level:x.level,openingBasePoint:base.state.indexListing?(base.state.indexListing.bases?.[x.symbol]??null):x.count*100})),
  countryMarkets:Object.fromEntries(marketByCountry)});
 function previewView(next,base){return {revision:base.revision,stateAt:base.stateAt,asOf:base.state.lastAt,operation:next.operation,impact:next.impact,memberBefore:next.memberBefore,memberAfter:next.memberAfter}}
 async function bodyJson(req){
