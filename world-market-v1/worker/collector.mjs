@@ -18,14 +18,14 @@ async function getPage(server,page,season,fetcher){
  if(rows.some(x=>x.rank<1+(page-1)*25||x.rank>page*25)||new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('unreliable rank page');
  return {season:d.seasonId,rows,totalPages:pg.totalPages};
 }
-export async function collectRegion(server,fetcher=fetch){
+export async function collectRegion(server,fetcher=fetch,{minSeason=null}={}){
  try{
- const first=await getPage(server,1,undefined,fetcher),end=Math.min(MAX_PAGE,first.totalPages),pages=[first];
+ const first=await getPage(server,1,undefined,fetcher),oldSeason=Number.isInteger(minSeason)&&first.season<minSeason,end=oldSeason?1:Math.max(1,Math.min(MAX_PAGE,first.totalPages)),pages=[first];
  for(let i=2;i<=end;i+=4){const group=await Promise.all(Array.from({length:Math.min(4,end-i+1)},(_,n)=>getPage(server,i+n,first.season,fetcher)));pages.push(...group);}
  let rows=pages.flatMap(x=>x.rows);
  if(new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('cross-page rank conflicts');
  // A mutable board can overlap by name as actual same-name accounts. Engine handles duplicates conservatively.
- return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages};
+ return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages,oldSeasonProbe:oldSeason};
  }catch(e){return {error:String(e.message).slice(0,100)}}
 }
 export async function collectLinked(fetcher=fetch,env){
@@ -38,27 +38,37 @@ export async function collectLinked(fetcher=fetch,env){
   return {price:f.long.price,at:f.quoteAt,season:f.season,fresh:true,nagi2:f.nagi2??null,support:f.support??null,ranks:Object.fromEntries((f.regions||[]).filter(r=>r.status==='found').map(r=>[r.region==='US'?'NA':r.region,r.rank]))};
  }catch{return null}
 }
-export async function collectAll(fetcher=fetch,env){
+export async function collectAll(fetcher=fetch,env,options={}){
  const raw={}; // sequential regions, each page group at most four external requests, 31 external subrequests total.
- for(const s of Object.keys(REGIONS))raw[s]=await collectRegion(s,fetcher);
+ for(const s of Object.keys(REGIONS))raw[s]=await collectRegion(s,fetcher,options);
  const linked=await collectLinked(fetcher,env);return {raw,linked,at:Date.now()};
 }
 
-// Bound extra lookups to one known prior page plus adjacent pages, never infer absence.
+// Search the two named listed candidates below the normal top 250. A
+// four-page per region budget includes nearby known rank pages and a durable
+// rotating scan; every fetched page serves both names. No full-board absence
+// claim, no querying old seasons, no fabricated ranks.
 export async function collectProductTargets(raw,products,fetcher=fetch){
- const extras={};let budget=12;
- for(const k of ['JS5','SHAXY']){
-  extras[k]={};const p=products.products[k],name=k==='JS5'?'js5':'Shaxy';
-  for(const s of Object.keys(REGIONS)){
-   const snap=raw[s],last=p.regions?.[s]??p.references?.[s];
-   if(!snap||snap.error||!last||last.rank<=250||snap.rows.some(r=>r.name===name))continue;
-   const page=Math.ceil(last.rank/25),rows=[];let at=0;
-   for(const n of [page,page-1,page+1].filter(n=>n>10&&n<=snap.totalPages)){
-    if(budget<=0)break;budget--;
-    try{const r=await getPage(s,n,snap.season,fetcher);rows.push(...r.rows.filter(x=>x.name===name));at=Date.now();}catch{}
-   }
-   if(rows.length)extras[k][s]={season:snap.season,at,rows};
+ const names={JS5:'js5',SHAXY:'Shaxy'},extras={JS5:{},SHAXY:{}},scan={...products.targetScan};
+ for(const s of Object.keys(REGIONS)){
+  const snap=raw[s];if(!snap||snap.error||snap.season<159||snap.totalPages<=MAX_PAGE)continue;
+  const pending=Object.keys(names).filter(k=>!snap.rows.some(r=>r.name===names[k]));
+  if(!pending.length)continue;
+  const previous=scan[s],max=snap.totalPages,first=MAX_PAGE+1;
+  let cursor=previous?.season===snap.season&&Number.isInteger(previous.nextPage)&&previous.nextPage>=first&&previous.nextPage<=max?previous.nextPage:first;
+  const cycle=(previous?.season===snap.season?previous.cycle??0:0)+1,chosen=new Set();
+  // Reserve one near-last-rank slot per missing player. Alternate adjacent
+  // pages on subsequent polls; one shared early-range sweep covers new entrants.
+  for(const k of pending){
+   const p=products.products[k],last=p.regions?.[s]??p.references?.[s];if(!last||last.rank<=250)continue;
+   const atPage=Math.ceil(last.rank/25),offset=[0,-1,0,1][(cycle-1)%4];
+   for(const n of [atPage+offset,atPage])if(n>=first&&n<=max&&!chosen.has(n)){chosen.add(n);break}
   }
+  const sweep=[];for(let n=0;n<Math.min(2,max-first+1);n++){const p=cursor;cursor=p>=max?first:p+1;sweep.push(p);chosen.add(p)}
+  const rows={JS5:[],SHAXY:[]};let at=0,failed=0;
+  for(const p of chosen){try{const r=await getPage(s,p,snap.season,fetcher);for(const k of Object.keys(names))rows[k].push(...r.rows.filter(x=>x.name===names[k]));at=Date.now()}catch{failed++}}
+  for(const k of Object.keys(names))if(rows[k].length)extras[k][s]={season:snap.season,at,rows:rows[k]};
+  scan[s]={season:snap.season,nextPage:cursor,cycle,checkedPages:[...chosen],failedPages:failed};
  }
- return extras;
+ return {extras,scan};
 }

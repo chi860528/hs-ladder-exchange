@@ -166,7 +166,7 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
    continue;
   }
   regionSeasons[s]=snap.season;
-  regionObservations[s]={season:snap.season,at:snap.at,rows:snap.rows.length,totalPages:snap.totalPages??null,status:'observed'};
+  regionObservations[s]={season:snap.season,at:snap.at,rows:snap.rows.length,totalPages:snap.totalPages??null,status:'observed',...(snap.oldSeasonProbe?{oldSeasonProbe:true}:{})};
  }
  let lever={...state.leveraged};
  // Derivative support is display only, never priced or treated as trading volume.

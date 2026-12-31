@@ -65,9 +65,9 @@ function stepETF(p,seed,raw,at){
  }
  p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
 }
-export function advanceProducts(seed,state,raw,at,extra={}){
+export function advanceProducts(seed,state,raw,at,extra={},targetScan=null){
  if(at<=state.at)return state;
- const next=copy(state);next.at=at;
+ const next=copy(state);next.at=at;if(targetScan)next.targetScan=targetScan;
  for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(raw,PRODUCTS[k].lookup,at,extra[k]),at);
  next.products.TW10=stepETF(next.products.TW10,seed,raw,at);return next;
 }
@@ -75,9 +75,9 @@ export async function readProducts(env,seed,initialRaw){
  try{const row=await env.DB.prepare('SELECT payload FROM gx_products WHERE id=1').first();if(row)return JSON.parse(row.payload)}catch{}
  return initializeProducts(seed,initialRaw);
 }
-export async function pollProducts(env,seed,raw,at,extra,initial){
+export async function pollProducts(env,seed,raw,at,extra,initial,targetScan=null){
  const old=await readProducts(env,seed,initial);if(at<=old.at)return;
- const next=advanceProducts(seed,old,raw,at,extra);
+ const next=advanceProducts(seed,old,raw,at,extra,targetScan);
  await env.DB.prepare(CREATE).run();
  await env.DB.prepare('INSERT INTO gx_products(id,at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload WHERE gx_products.at=? AND excluded.at>gx_products.at').bind(at,JSON.stringify(next),old.at).run();
 }

@@ -1,0 +1,19 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {collectRegion,collectProductTargets} from './collector.mjs';
+import {advanceProducts,initializeProducts} from './products.mjs';
+import {readFileSync} from 'node:fs';
+const seed=JSON.parse(readFileSync('data/seed.json')),initial=JSON.parse(readFileSync('data/first-snapshot.json')).raw;
+const t=Date.parse('2027-01-01T05:30:00+08:00');
+const raw=(s=159)=>({AP:{season:s,at:t,rows:[{name:'Other',rank:1}],totalPages:30},NA:{season:158,at:t,rows:[],totalPages:500},EU:{season:159,at:t,rows:[],totalPages:1}});
+const calls=[],mock=async(url)=>{const u=new URL(url),p=+u.searchParams.get('page'),r=u.searchParams.get('region'),season=r==='AP'?159:158;calls.push([r,p,u.searchParams.get('seasonId')]);let rank=(p-1)*25+1,name=p===13?'js5':p===18?'Shaxy':'Other';return Response.json({region:r,seasonId:season,leaderboard:{rows:[{rank,accountid:name}],pagination:{totalPages:r==='AP'?30:500}}})};
+test('old season header probe avoids unused 9 deeper pages, new season still top 250',async()=>{
+ calls.length=0;let old=await collectRegion('NA',mock,{minSeason:159});assert.equal(old.season,158);assert.equal(old.rows.length,1);assert.equal(old.oldSeasonProbe,true);assert.deepEqual(calls,[['US',1,null]]);
+ calls.length=0;let active=await collectRegion('AP',mock,{minSeason:159});assert.equal(active.rows.length,10);assert.equal(active.oldSeasonProbe,false);assert.equal(calls.length,10);assert.ok(calls.slice(1).every(x=>x[2]==='159'));
+});
+test('bounded target search finds both previously top-250 stock and previous distant stock, advances cursor',async()=>{
+ calls.length=0;let old=initializeProducts(seed,initial),a=await collectProductTargets(raw(),old,mock);assert.deepEqual(calls.map(x=>x[1]),[18,11,12]);assert.equal(a.extras.SHAXY.AP.rows[0].rank,426);assert.equal(a.extras.JS5.AP,undefined);assert.equal(a.scan.AP.nextPage,13);assert.equal(a.scan.NA,undefined);
+ let b=await collectProductTargets(raw(),{...old,targetScan:a.scan},mock);assert.ok(b.scan.AP.checkedPages.includes(13));assert.equal(b.extras.JS5.AP.rows[0].rank,301);assert.equal(b.scan.AP.nextPage,15);assert.ok(calls.every(x=>x[0]==='AP'&&x[2]==='159'));
+ // New-season cursor resets instead of carrying hundreds of old-season pages.
+ let r=raw(160);const changed=await collectProductTargets(r,{...old,targetScan:{AP:{season:159,nextPage:29,cycle:4}}},async u=>{let v=await mock(u);let d=await v.json();d.seasonId=160;return Response.json(d)});assert.equal(changed.scan.AP.nextPage,13);assert.equal(changed.scan.AP.season,160);
+ const saved=advanceProducts(seed,old,raw(),t,{},a.scan);assert.deepEqual(saved.targetScan,a.scan);
+});

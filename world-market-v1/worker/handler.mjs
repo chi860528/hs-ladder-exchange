@@ -45,13 +45,13 @@ export async function persist(env,context,next){
  return result[0]?.meta?.changes>0;
 }
 async function poll(env){
- const context=await loadMarketContext(env),prev=context.state,live=await collectAll(fetch,env);
+ const context=await loadMarketContext(env),prev=context.state,live=await collectAll(fetch,env,{minSeason:Date.now()>=Date.parse('2027-01-01T00:00:00+08:00')?context.seed.season+1:null});
  if(live.at<=prev.lastAt)return false;
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
  const next=advance(context.seed,prev,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error).map(([s,x])=>[s,x.error])); 
  const persisted=await persist(env,context,next);
- try{const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW),extra=await collectProductTargets(live.raw,p);await pollProducts(env,context.seed,live.raw,Date.now(),extra,PRODUCT_INITIAL_RAW)}catch(e){console.error('products poll',err(e))}
+ try{const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW),targets=await collectProductTargets(live.raw,p);await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan)}catch(e){console.error('products poll',err(e))}
  return persisted;
 }
 async function history(env,range=1){
