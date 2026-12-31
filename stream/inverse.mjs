@@ -5,13 +5,14 @@ const anchorTime=Date.parse("2026-12-29T23:50:17+08:00");
 // Explicit prior observed rank, from the same verified hearthgg baseline already in the NAGI page.
 // The inverse launches at 100 reference points. No historical reverse prices are fabricated.
 export const newInverse=()=>({version:1,series:null,points:[]});
-export function advanceInverse(state,q,now=Date.now()){
+export function advanceInverse(state,q,now=Date.now(),bridge=null){
  if(!freshQuote(q,now))return null;
  const t=q.quoteAt??q.observedAt,day=taipeiDay(t),p=q.market?.price??price(q.rank);let s=state.series;
  if(s&&t<=s.lastAt)return t===s.lastAt&&q.season===s.season&&q.rank===s.lastRank&&p===(s.lastLong??price(s.lastRank))?{...s.lastQuote,observedAt:q.observedAt}:null;
  const start=(reason,anchorRank=q.rank,anchorAt=t,anchorPrice=100)=>({season:q.season,seriesId:q.season+":"+anchorAt,lastAt:anchorAt,lastRank:anchorRank,lastPrice:anchorPrice,lastLong:anchorAt===t?p:price(anchorRank),day:taipeiDay(anchorAt),baseRank:anchorRank,baseAt:anchorAt,basePrice:anchorPrice,baseLong:anchorAt===t?p:price(anchorRank),reason});
  if(!s||s.season!==q.season){
-  if(!s&&(q.region==="AP"||q.primaryRegion==="AP")&&q.season===158&&day===taipeiDay(anchorTime)+1)s=start("2026/12/29 末筆歷史快照（第21名）",21,anchorTime,100);
+  if(bridge&&s&&s.season===bridge.season&&s.seriesId===bridge.seriesId&&bridge.inverse>0&&s.lastPrice===bridge.inverse)s=start("新賽季續倉：上期最後有效反1價格",q.rank,t,bridge.inverse);
+  else if(!s&&(q.region==="AP"||q.primaryRegion==="AP")&&q.season===158&&day===taipeiDay(anchorTime)+1)s=start("2026/12/29 末筆歷史快照（第21名）",21,anchorTime,100);
   else s=start("新基期：首次有效快照");
  }
  if(s.day!==day){

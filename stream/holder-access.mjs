@@ -11,7 +11,7 @@ function seal(payload,key){const iv=randomBytes(12),cipher=createCipheriv("aes-2
 export function encryptHolder(secret,account,q,now=Date.now(),publisherHash=null){
  const code=holderCode(secret,account.uid),key=digest("encryption:"+code);
  const portfolio=({units,valuedUnits,unvaluedUnits,cost,marketValue,unrealized,pct})=>({units,valuedUnits,unvaluedUnits,cost,marketValue,unrealized,pct});
- const payload={version:1,observedAt:q?.observedAt??null,fresh:freshQuote(q,now),total:portfolio(account.portfolio),long:portfolio(account.longPortfolio),inverse:portfolio(account.inversePortfolio),positions:account.positions.map(({instrument,season,shares,avg,cost,current,marketValue,change,pct})=>({instrument,season,shares,avg,cost,current,marketValue,change,pct}))};
+ const payload={version:1,observedAt:q?.observedAt??null,fresh:freshQuote(q,now),total:portfolio(account.portfolio),long:portfolio(account.longPortfolio),inverse:portfolio(account.inversePortfolio),...(account.performance?{performance:account.performance}:{}),positions:account.positions.map(({instrument,season,shares,avg,cost,current,marketValue,change,pct})=>({instrument,season,shares,avg,cost,current,marketValue,change,pct}))};
  const record={hash:lookupHash(code),...seal(payload,key)};
  // Separate encrypted OAuth lookup. Only the server can derive this key after
  // validation of the viewer's own Twitch token; no raw Twitch ID stored in D1.
@@ -20,5 +20,5 @@ export function encryptHolder(secret,account,q,now=Date.now(),publisherHash=null
 }
 export function holderFeed(secret,ledger,q,{publicKey="",clientId="",now=Date.now()}={}){
  const auth=/^[A-Za-z0-9]{16,100}$/.test(clientId)&&/^[A-Za-z0-9_-]{43}$/.test(publicKey),publisherHash=auth?digest(publicKey).toString("hex"):null;
- return {version:1,clientId:auth?clientId:null,records:adminRows(ledger,q).filter(a=>a.shares>0).map(a=>encryptHolder(secret,a,q,now,publisherHash))};
+ return {version:1,clientId:auth?clientId:null,records:adminRows(ledger,q,now).filter(a=>a.shares>0).map(a=>encryptHolder(secret,a,q,now,publisherHash))};
 }

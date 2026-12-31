@@ -17,12 +17,12 @@ export function processRegional(state,region,res,now=Date.now()){
  }else{t.status="unavailable";t.checkedPages=[]}
  return null;
 }
-export function composeRegional(state,verified,{now=Date.now(),legacyFundamental=null,legacySeason=null}={}){
+export function composeRegional(state,verified,{now=Date.now(),legacyFundamental=null,legacySeason=null,seasonHint=null}={}){
  const valid=REGIONS.filter(r=>verified[r]&&now-verified[r].observedAt<=120000&&now-verified[r].observedAt>=-2000);
  if(!valid.length)return null;
  let b=state.basket,season=b?.season??(verified.AP?.season??Math.max(...valid.map(r=>verified[r].season)));
  // A new season is a new independent basis. Prefer AP as the season selector when available.
- const observedSeason=verified.AP?.season??Math.max(...valid.map(r=>verified[r].season));
+ const observedSeason=Number.isSafeInteger(seasonHint)?seasonHint:verified.AP?.season??Math.max(...valid.map(r=>verified[r].season));
  if(!b||observedSeason>season){
   const members=valid.filter(r=>verified[r].season===observedSeason);
   if(!members.length)return null;season=observedSeason;

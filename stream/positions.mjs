@@ -23,7 +23,7 @@ export const SWITCH_COOLDOWN=10*60*1000;
 export const localDay=t=>Math.floor((t+28800000)/86400000);
 export const switchedToday=(ledger,uid,now=Date.now())=>(ledger.switches||[]).some(s=>s.uid===uid&&localDay(s.at)===localDay(now));
 export const switchable=(lot,now=Date.now(),cooldownMs=SWITCH_COOLDOWN)=>lot.source!=="switch"||now-lot.effectiveAt>=cooldownMs;
-export function planSwitch(ledger,{id,uid,from,quantity,reference,sourceQuote,at=Date.now(),cooldownMs=0,dailyLimit=false}){
+export function planSwitch(ledger,{id,uid,from,quantity,reference,sourceQuote,sourceContinuity=null,at=Date.now(),cooldownMs=0,dailyLimit=false}){
  const to=from==="long"?"inverse":"long";
  if(!/^s:[A-Za-z0-9_-]{16,90}$/.test(id||"")||!/^\d+$/.test(uid||"")||!sides.has(from)||!Number.isSafeInteger(quantity)||quantity<=0)throw Error("請選擇有效方向及正整數股數。");
  const prior=(ledger.switches||[]).find(s=>s.id===id);
@@ -33,6 +33,6 @@ export function planSwitch(ledger,{id,uid,from,quantity,reference,sourceQuote,at
  const matching=activeLots(ledger).filter(e=>e.uid===uid&&e.instrument===from),selected=matching.filter(e=>switchable(e,at,cooldownMs)).sort((a,b)=>a.effectiveAt-b.effectiveAt||a.lotId.localeCompare(b.lotId));
  if(selected.reduce((sum,l)=>sum+l.units,0)<quantity)throw Error("可換邊股數不足；待確認、另一方向及換邊後冷卻中的持股不能使用。");
  let left=quantity;const consumed=[];let sourceSum=0,comparable=!!sourceQuote;
- for(const l of selected){if(left===0)break;const n=Math.min(left,l.units);consumed.push({lotId:l.lotId,units:n,reference:l.reference});left-=n;sourceSum+=n*l.reference.price;if(!sourceQuote||l.reference.season!==sourceQuote.season||(from==="inverse"&&l.reference.seriesId!==sourceQuote.seriesId))comparable=false}
+ for(const l of selected){if(left===0)break;const n=Math.min(left,l.units);consumed.push({lotId:l.lotId,units:n,reference:l.reference});left-=n;sourceSum+=n*l.reference.price;if(!sourceQuote||!(l.reference.season===sourceQuote.season||sourceContinuity?.seasons?.includes(l.reference.season))||(from==="inverse"&&!(l.reference.seriesId===sourceQuote.seriesId||sourceContinuity?.inverseSeriesIds?.includes(l.reference.seriesId))))comparable=false}
  return {id,uid,from,to,units:quantity,reference,at,consumed,sourceQuote:sourceQuote??null,sourceAverage:comparable?sourceSum/quantity:null,sourcePct:comparable?(sourceQuote.price/(sourceSum/quantity)-1)*100:null};
 }

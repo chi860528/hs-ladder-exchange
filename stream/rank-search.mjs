@@ -42,7 +42,10 @@ export async function searchRegional(worker,origin,region,tracker){
  const scan=await group([sweep,sweep+1,sweep+2]);
  if(scan.conflict)return result({error:'跨頁資料暫時不一致'},503);
  if(scan.found)return found(scan.found);
- const valid=tracker.scanning?scan.rows:[...seen,...scan.rows];
+ let valid=tracker.scanning?scan.rows:[...seen,...scan.rows];
+ // Season reset may shrink the leaderboard below every previous page. Probe page 1
+ // once, and if valid re-anchor the progressive scan; don't invent a missing rank.
+ if(!valid.length&&!checked.has(1)){const first=await group([1]);if(first.conflict)return result({error:'跨頁資料暫時不一致'},503);if(first.found)return found(first.found);valid=first.rows}
  if(!valid.length)return result({region,error:'官方排行榜暫時無法取得'},503);
  const d=valid[0].d;
  return result({region,seasonId:d.seasonId,totalPages:d.totalPages,checkedPages:[...new Set(valid.map(x=>x.p))],error:'已查找附近與掃描頁面，尚未找到選手'},404);

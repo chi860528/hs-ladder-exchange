@@ -25,7 +25,8 @@ const side=(x)=>({price:pos(x?.price),change:num(x?.change),rankContribution:num
 export function cleanPublicFeed(x){
  if(!x||!Number.isSafeInteger(x.season)||x.season<1||!ts(x.observedAt)||!ts(x.quoteAt)||!pos(x.long?.price))throw Error("invalid market feed");
  const allowed=["AP","US","EU"];
- return {season:x.season,inverseSeriesId:seriesId(x.inverseSeriesId,"inverse",x.season,x.quoteAt),observedAt:x.observedAt,quoteAt:x.quoteAt,fresh:x.fresh===true,long:side(x.long),inverse:side(x.inverse),
+ const z=x.settlement,settlement=z&&Number.isSafeInteger(z.season)&&Number.isSafeInteger(z.nextSeason)&&z.nextSeason>z.season&&ts(z.closeAt)&&z.closeAt<=x.quoteAt&&((z.openedAt===null&&z.season===x.season)||(ts(z.openedAt)&&z.openedAt<=x.quoteAt&&z.nextSeason===x.season))?{season:z.season,nextSeason:z.nextSeason,closeAt:z.closeAt,openedAt:z.openedAt}:null;
+ return {...(settlement?{settlement}:{}),season:x.season,inverseSeriesId:seriesId(x.inverseSeriesId,"inverse",x.season,x.quoteAt),observedAt:x.observedAt,quoteAt:x.quoteAt,fresh:x.fresh===true,long:side(x.long),inverse:side(x.inverse),
  regions:allowed.map(region=>{const r=array(x.regions,3).find(r=>r?.region===region);return {region,rank:pos(r?.rank),observedAt:ts(r?.observedAt),weight:num(r?.weight),price:pos(r?.price),change:num(r?.change),status:["found","notFound","unavailable","waiting"].includes(r?.status)?r.status:"waiting"}}),
  points:array(x.points,720).filter(p=>ts(p?.t)&&p.t<=x.quoteAt&&pos(p.long)).map(p=>({t:p.t,long:p.long,inverse:pos(p.inverse)})),
  intraday:array(x.intraday,1440).filter(p=>Array.isArray(p)&&ts(p[0])&&p[0]<=x.quoteAt).map(p=>[p[0],pos(p[1]),pos(p[2]),int(p[3]),int(p[4])]),
@@ -39,5 +40,5 @@ export function makePublicFeed(q,state,regions,activity,attr,fresh,intraday=[]){
  const points=state.points.filter(p=>p.season===q.season).slice(-1000).map(p=>({t:p.t,long:p.long,inverse:p.seriesId===q.inverse?.seriesId?p.inverse:null}));
  // The daily archive survives season and inverse-basis resets. Keep it separate from current-session points.
  const daily=state.dailyBars||[];
- return cleanPublicFeed({season:q.season,inverseSeriesId:q.inverse?.seriesId,observedAt:q.observedAt,quoteAt:q.quoteAt,fresh,...sides,points,daily,intraday,total:activity?.total,regions:regions.map(r=>({region:r.region,status:r.status,rank:r.last?.rank,observedAt:r.last?.observedAt,weight:r.weight,price:r.last?.rank?P(r.last.rank):null,change:r.last?.rank&&r.baseRank?(P(r.last.rank)/P(r.baseRank)-1)*100:null}))})
+ return cleanPublicFeed({season:q.season,inverseSeriesId:q.inverse?.seriesId,observedAt:q.observedAt,quoteAt:q.quoteAt,fresh,settlement:q.continuity?.closes?.findLast(c=>c.openedAt===null?c.season===q.season:c.nextSeason===q.season),...sides,points,daily,intraday,total:activity?.total,regions:regions.map(r=>({region:r.region,status:r.status,rank:r.last?.rank,observedAt:r.last?.observedAt,weight:r.weight,price:r.last?.rank?P(r.last.rank):null,change:r.last?.rank&&r.baseRank?(P(r.last.rank)/P(r.baseRank)-1)*100:null}))})
 }

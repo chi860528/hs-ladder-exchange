@@ -1,3 +1,4 @@
+import {markSeasonClose,continuityState,continuityView,restoreLastQuote} from "./continuity.mjs";
 import {searchRegional} from "./rank-search.mjs";
 import {holderCode,holderFeed} from "./holder-access.mjs";
 import {intradaySeries,breadthPoints} from "./intraday.mjs";
@@ -27,6 +28,7 @@ const dir=dataDir();
 mkdirSync(dir,{recursive:true});
 const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8"),trendHtml=readFileSync(resolve(home,"trend.html"),"utf8");
 const inverseFile=resolve(dir,"nagi-inverse-quotes-v1.json");let inverseState=newInverse();if(existsSync(inverseFile)){try{inverseState=JSON.parse(readFileSync(inverseFile,"utf8"));if(inverseState.version!==1||!Array.isArray(inverseState.points))throw Error()}catch{console.error("反1行情紀錄異常，停止以免覆寫。請保留備份。");process.exit(1)}}
+if(existsSync(inverseFile)&&inverseState.continuity===undefined){try{copyFileSync(inverseFile,inverseFile+".before-v26-"+Date.now()+".bak")}catch(e){console.error("無法建立月結升級前行情備份，停止以免覆寫");process.exit(1)}}
 const regionalFile=resolve(dir,"nagi-regional-quotes-v1.json");let regions=newRegions();if(existsSync(regionalFile)){try{regions=validateRegionState(JSON.parse(readFileSync(regionalFile,"utf8")))}catch{console.error("三區基準資料異常，停止避免覆寫。請保留備份。");process.exit(1)}}
 // 2026-12-31: verified official US #481 (page 20); use only as search hint, never as a quote.
 if(!regions.naHintV14){const t=regions.trackers.US;if(!t.last){t.hint=20;t.scanning=false}regions.naHintV14=true}
@@ -39,7 +41,7 @@ let publicKey="",publicStatus="尚未配對，不對外傳送",publicBusy=false;
 if(existsSync(publicKeyFile)){try{const k=readFileSync(publicKeyFile,"utf8").trim();if(/^[A-Za-z0-9_-]{43}$/.test(k)){publicKey=k;publicStatus="已配對，等待行情同步"}}catch{}}
 const saveRegions=()=>{writeFileSync(regionalFile+".tmp",JSON.stringify(regions),{mode:0o600});renameSync(regionalFile+".tmp",regionalFile)};
 const saveInverse=(state=inverseState)=>{writeFileSync(inverseFile+".tmp",JSON.stringify(state),{mode:0o600});renameSync(inverseFile+".tmp",inverseFile)};
-let connection="尚未授權 Twitch",q=null,hint=2,busy=false,ledger=newLedger(),file=null,config=null,token=null,clientId="",auth=null,adminSession=null,rewards=[],refreshing=null,quoteTimer;
+let connection="尚未授權 Twitch",q=restoreLastQuote(inverseState),hint=2,busy=false,ledger=newLedger(),file=null,config=null,token=null,clientId="",auth=null,adminSession=null,rewards=[],refreshing=null,quoteTimer;
 // Restore the existing ledger before requesting any quote; reauthorization never clears it.
 try{const files=readdirSync(dir).filter(x=>/^twitch-\d+-multi\.json$/.test(x));if(files.length>1)throw Error("多個頻道名冊，請先檢查備份");if(files.length===1){file=resolve(dir,files[0]);ledger=validateLedger(JSON.parse(readFileSync(file,"utf8")));if(files[0]!=="twitch-"+ledger.broadcasterId+"-multi.json")throw Error("名冊檔名與頻道不符");connection="已載入既有股東；尚未授權 Twitch"}}catch(e){console.error("本機名冊無法安全載入："+e.message);process.exit(1)}
 const random=()=>randomBytes(32).toString("base64url");
@@ -95,9 +97,18 @@ async function poll(){if(busy)return;busy=true;
   const observed=await Promise.all(REGIONS.map(async region=>{const t=structuredClone(regions.trackers[region]),rev=hintRevision[region];try{return [region,await searchRegional(worker,origin,region,t),rev]}catch{return [region,null,rev]}}));
   if(observed.some(([region,,rev])=>rev!==hintRevision[region]))return;
   const verified={};for(const [region,r] of observed){const n=processRegional(regions,region,r);if(n)verified[region]=n}
-  const last=inverseState.points.at(-1),n=composeRegional(regions,verified,{legacyFundamental:last?.fundamental,legacySeason:last?.season});
+  const last=inverseState.points.at(-1);
+  // Even a valid leaderboard with no matching player can establish the new season.
+  // AP is the season selector when it is an existing constituent; never infer a
+  // new season from a transport error or make an old season fresh again after closing it.
+  const official=Object.fromEntries(observed.filter(([region,r])=>(r?.ok||r?.status===404)&&r.data?.region===region&&Number.isSafeInteger(r.data.seasonId)).map(([region,r])=>[region,r.data.seasonId]));
+  const pending=continuityState(inverseState).closes.find(c=>c.season===last?.season&&c.openedAt===null);
+  const candidate=official.AP??(!regions.basket?.members?.includes("AP")?Math.max(0,...Object.values(official)):null);
+  const seasonHint=Math.max(pending?.nextSeason??0,candidate??0)||null;
+  if(last&&seasonHint>last.season&&markSeasonClose(inverseState,seasonHint)){saveInverse();if(q)q={...q,isFallback:true,continuity:continuityView(inverseState,q.season,q.inverse?.seriesId)}}
+  const n=composeRegional(regions,verified,{legacyFundamental:last?.fundamental,legacySeason:last?.season,seasonHint});
   saveRegions();
-  if(n){publishMarket(n);settlePending()}else if(q)q={...q,isFallback:true}
+  if(n){publishMarket(n);settlePending()}else if(q)q={...q,isFallback:true,continuity:continuityView(inverseState,q.season,q.inverse?.seriesId)}
  }catch{if(q)q={...q,isFallback:true}}finally{busy=false;if(repoll){repoll=false;setTimeout(poll,0)}}
 }
 poll();quoteTimer=setInterval(poll,60000);
@@ -152,7 +163,7 @@ const server=http.createServer(async(req,res)=>{
    const f=await form(req),v=await ensureToken();if(session!==adminSession||!config||v.user_id!==config.broadcasterId||v.user_id!==ledger.broadcasterId)throw Error("主播授權已失效，請重新登入。");
    const from=f.get("from"),to=from==="long"?"inverse":"long",quantityText=f.get("quantity")||"";
    if(f.get("confirmed")!=="yes"||!/^\d+$/.test(quantityText))throw Error("請確認觀眾本人要求並輸入正整數股數。");
-   const operationAt=Date.now(),sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),at:operationAt,cooldownMs:SWITCH_COOLDOWN,dailyLimit:true});
+   const operationAt=Date.now(),sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),sourceContinuity:q?.continuity,at:operationAt,cooldownMs:SWITCH_COOLDOWN,dailyLimit:true});
    if(sw){
     const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,operationAt,"v22");validateLedger(next);
     if(!ledger.switches?.length)copyFileSync(file,file+".before-v8-switches-"+Date.now()+".bak");
