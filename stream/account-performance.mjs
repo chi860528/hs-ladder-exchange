@@ -68,6 +68,7 @@ function operations(ledger){
   if(!sw)continue;
   add(sw.uid,{kind:"switch",id:sw.id,at:timestamp(sw.at)?sw.at:null,side:sw.to,units:sw.units,ref:sw.reference,source:sw.sourceQuote,from:sw.from,consumed:sw.consumed,index:index++});
  }
+ for(const cl of Array.isArray(ledger.closes)?ledger.closes:[]){if(!cl)continue;add(cl.uid,{kind:"close",id:cl.id,at:cl.at,units:cl.units,source:cl.sourceQuote,from:cl.from,consumed:cl.consumed,index:index++})}
  for(const a of by.values())a.sort((x,y)=>(x.at??Infinity)-(y.at??Infinity)||x.index-y.index);
  return by;
 }
@@ -93,7 +94,7 @@ function evaluate(ops,{season=null,start=null,end,marks,edges,lifetime=false,cur
  for(const op of ops){
   if(!timestamp(op.at)){if((lifetime||current)&&Number.isSafeInteger(op.units)&&op.units>0)include(sum,"unrealized",op.units,null,null);continue}
   if(op.at>end)break;
-  if(op.kind==="switch"){
+  if(op.kind==="switch"||op.kind==="close"){
    const count=Number.isSafeInteger(op.units)&&op.units>0?op.units:0;
    let consumed=0;
    const seen=new Set();

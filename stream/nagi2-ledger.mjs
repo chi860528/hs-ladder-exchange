@@ -1,3 +1,4 @@
+import {validateRecognitionReceipts} from "./recognition-receipts.mjs";
 // Isolated, non-redeemable simulated spectator holdings. No currency or point payout.
 import {portfolioTotals} from './valuation.mjs';
 const SERIES='NAGI2-IPO-2027',IPO=54.08,MAX_AGE=8*60000,positive=n=>Number.isFinite(n)&&n>0;
@@ -13,7 +14,7 @@ export function validateNagi2Ledger(l){
   if(!key.startsWith('r:')||!eventOk(key.slice(2))||!uidOk(e.uid)||!rewardOk(e.rewardId)||l.rewardUnits[e.rewardId]!==e.units||!['pending','awaiting_quote','granted','canceled'].includes(e.state)||!Number.isFinite(e.seenAt))throw Error('正2兌換紀錄不符');
   if(e.state==='granted'&&(!positive(e.reference?.price)||e.reference.seriesId!==SERIES||!Number.isFinite(e.referenceAt)||!Number.isFinite(e.reference.observedAt)))throw Error('正2買點資料不符');
  }
- return l;
+ nagi2ActiveLots(l);validateRecognitionReceipts(l,{product:true});return l;
 }
 export function bindNagi2Rewards(old,units){
  const l=structuredClone(validateNagi2Ledger(old));
@@ -48,14 +49,38 @@ export function settleNagi2(old,mark,now=Date.now()){
  for(const [id,e] of Object.entries(entries))if(e.state==='awaiting_quote'){entries[id]={...e,state:'granted',reference:ref(mark),referenceAt:now};count++}
  return {ledger:count?validateNagi2Ledger({...old,events:entries}):old,count};
 }
+// Append-only retirement of existing isolated leveraged recognition lots. No points returned.
+export function nagi2ActiveLots(l){
+ const lots=new Map(Object.entries(l?.events??{}).filter(([,e])=>e.state==="granted"&&e.reference?.seriesId===SERIES).map(([id,e])=>[id,{...e,lotId:id,units:e.units}]));
+ if(l?.closes!==undefined&&!Array.isArray(l.closes))throw Error("正2平倉名冊格式異常");
+ const ids=new Set();
+ for(const c of l?.closes??[]){
+  if(!/^c:[A-Za-z0-9_-]{16,90}$/.test(c?.id||"")||ids.has(c.id)||!uidOk(c.uid)||!Number.isSafeInteger(c.units)||c.units<=0||c.sourceQuote?.seriesId!==SERIES||!positive(c.sourceQuote.price)||!Number.isFinite(c.at)||!Array.isArray(c.consumed))throw Error("正2平倉紀錄不符");
+  ids.add(c.id);let total=0,cost=0;const seen=new Set();
+  for(const x of c.consumed){const lot=lots.get(x.lotId);if(!lot||lot.uid!==c.uid||seen.has(x.lotId)||!Number.isSafeInteger(x.units)||x.units<=0||lot.units<x.units)throw Error("正2平倉持股不足");seen.add(x.lotId);if(!x.reference||x.reference.price!==lot.reference.price||x.reference.seriesId!==SERIES||lot.referenceAt>c.at)throw Error("正2平倉買點不符");cost+=x.units*lot.reference.price;lot.units-=x.units;total+=x.units}
+  if(total!==c.units||!Number.isFinite(c.realizedPoints)||Math.abs(c.realizedPoints-(c.sourceQuote.price*total-cost))>1e-7*Math.max(1,cost))throw Error("正2平倉數量不符");
+ }
+ return [...lots.values()].filter(l=>l.units>0);
+}
+export function planNagi2Close(l,{id,uid,quantity,mark,now=Date.now()}){
+ validateNagi2Ledger(l);
+ if(!/^c:[A-Za-z0-9_-]{16,90}$/.test(id||"")||!uidOk(uid)||!Number.isSafeInteger(quantity)||quantity<=0||!freshNagi2(mark,now))throw Error("正2平倉資料或行情無效");
+ const old=(l.closes||[]).find(c=>c.id===id);if(old){if(old.uid!==uid||old.units!==quantity)throw Error("正2平倉識別碼衝突");return null}
+ const lots=nagi2ActiveLots(l).filter(x=>x.uid===uid).sort((a,b)=>a.referenceAt-b.referenceAt||a.lotId.localeCompare(b.lotId));
+ if(lots.reduce((n,e)=>n+e.units,0)<quantity)throw Error("正2持股不足");
+ let left=quantity,cost=0;const consumed=[];
+ for(const e of lots){if(!left)break;const n=Math.min(left,e.units);left-=n;cost+=n*e.reference.price;consumed.push({lotId:e.lotId,units:n,reference:e.reference});}
+ return {id,uid,from:"leveraged",units:quantity,sourceQuote:ref(mark),at:now,consumed,sourceAverage:cost/quantity,sourcePct:(mark.price/(cost/quantity)-1)*100,realizedPoints:mark.price*quantity-cost};
+}
 export function nagi2Accounts(ledger,mark,now=Date.now()){
  const accounts=new Map(),fresh=freshNagi2(mark,now);
  for(const e of Object.values(ledger?.events??{})){
   const a=accounts.get(e.uid)||{uid:e.uid,alias:e.alias,units:0,cost:0,pending:0,history:[]};
-  if(e.state==='granted'&&e.reference?.seriesId===SERIES){a.units+=e.units;a.cost+=e.units*e.reference.price}
-  else if(['pending','awaiting_quote'].includes(e.state))a.pending+=e.units;
+  if(['pending','awaiting_quote'].includes(e.state))a.pending+=e.units;
   a.history.push(e);accounts.set(e.uid,a);
  }
+ for(const e of nagi2ActiveLots(ledger)){const a=accounts.get(e.uid);a.units+=e.units;a.cost+=e.units*e.reference.price}
+ for(const c of ledger?.closes||[]){const a=accounts.get(c.uid);if(a){(a.closeHistory??=[]).push(c);a.realizedPoints=(a.realizedPoints??0)+c.realizedPoints}}
  return [...accounts.values()].map(a=>{const avg=a.units?a.cost/a.units:null,value=fresh&&a.units?mark.price*a.units:null,p={instrument:'leveraged',season:mark?.season??a.history.find(e=>e.reference)?.reference?.season??null,shares:a.units,units:a.units,cost:a.cost,avg,current:fresh?mark.price:null,marketValue:value,change:a.units&&value!==null?value-a.cost:null,pct:a.cost>0&&value!==null?(value/a.cost-1)*100:null};return {...a,position:p,portfolio:portfolioTotals(a.units?[p]:[])}});
 }
 export function nagi2Stats(ledger,mark,now=Date.now()){

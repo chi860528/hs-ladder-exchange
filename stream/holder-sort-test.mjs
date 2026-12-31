@@ -29,7 +29,7 @@ const attrs=s=>Object.fromEntries([...s.matchAll(/data-([\w-]+)="([^"]*)"/g)].ma
 const rows=[...html.matchAll(/<details ([^>]+)>/g)].map(m=>new E(attrs(m[1])));
 const sortBtns=[...html.matchAll(/<button[^>]*data-holder-sort="[^"]+"[^>]*>/g)].map(m=>new E(attrs(m[0])));
 const filterBtns=[...html.matchAll(/<button[^>]*data-holder-filter="[^"]+"[^>]*>/g)].map(m=>new E(attrs(m[0])));
-assert.equal(sortBtns.length,12);assert.equal(filterBtns.length,5);assert.equal(rows.length,7);
+assert.equal(sortBtns.length,14);assert.equal(filterBtns.length,5);assert.equal(rows.length,7);
 const input=new E(),counter=new E(),rowParent={appendChild(row){rows.splice(rows.indexOf(row),1);rows.push(row)}};
 const document={querySelector:s=>({"#search":input,"#rows":rowParent,"#holder-visible":counter})[s],querySelectorAll:s=>({"#rows details":rows,"[data-holder-sort]":sortBtns,"[data-holder-filter]":filterBtns,"form.switch":[]})[s]||[]};
 runInNewContext(source,{document});

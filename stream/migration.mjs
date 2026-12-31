@@ -1,3 +1,4 @@
+import {validateRecognitionReceipts} from "./recognition-receipts.mjs";
 import {validateSentiment} from "./sentiment.mjs";
 import {activeLots} from "./positions.mjs";
 import {isDeepStrictEqual} from "node:util";
@@ -12,7 +13,7 @@ export function validateLedger(l){
   requireOK(keyPattern.test(k)&&e&&numeric.test(e.uid||"")&&id.test(e.rewardId||"")&&Object.hasOwn(l.rewardUnits,e.rewardId)&&Number.isSafeInteger(e.units)&&e.units===l.rewardUnits[e.rewardId]&&entryInstrument(e)===(l.rewardProducts?.[e.rewardId]||"long")&&states.has(e.state)&&Number.isFinite(e.seenAt));
   if(e.state==="granted")requireOK(e.reference&&Number.isFinite(e.reference.price)&&e.reference.price>0&&Number.isSafeInteger(e.reference.season));
  }
- activeLots(l);validateSentiment(l);return l;
+ activeLots(l);validateSentiment(l);validateRecognitionReceipts(l);return l;
 }
 export function mergeLedgers(ledgers){
  let out=null;
@@ -23,6 +24,7 @@ export function mergeLedgers(ledgers){
   for(const [r,n] of Object.entries(l.rewardUnits)){const p=l.rewardProducts?.[r]||"long";requireOK(!Object.hasOwn(out.rewardUnits,r)||(out.rewardUnits[r]===n&&out.rewardProducts[r]===p));out.rewardUnits[r]=n;out.rewardProducts[r]=p}
   out.importedRewards=[...new Set([...out.importedRewards,...(l.importedRewards||[])])];
   for(const field of ["sentimentResets","sentimentConfirmations"]){if(l[field]){out[field]??=[];for(const x of l[field]){const old=out[field].find(r=>r.id===x.id);if(old)requireOK(isDeepStrictEqual(old,x));else out[field].push(structuredClone(x))}out[field].sort((a,b)=>a.at-b.at)}}
+  for(const field of ["closes","recognitionReceipts"]){if(l[field]){out[field]??=[];for(const x of l[field]){const old=out[field].find(r=>r.id===x.id);if(old)requireOK(isDeepStrictEqual(old,x));else out[field].push(structuredClone(x))}}}
   for(const sw of l.switches||[]){const old=out.switches.find(x=>x.id===sw.id);if(old)requireOK(isDeepStrictEqual(old,sw));else out.switches.push(structuredClone(sw))}
   for(const [k,rawEntry] of Object.entries(l.events)){
    const e={...structuredClone(rawEntry),instrument:entryInstrument(rawEntry)},a=out.events[k];
@@ -42,6 +44,6 @@ export function mergeLedgers(ledgers){
   if(!names.has(e.uid)){let alias=/^股東 \d+$/.test(e.alias||"")&&!used.has(e.alias)?e.alias:null;if(!alias){do{alias="股東 "+String(next++).padStart(3,"0")}while(used.has(alias))}used.add(alias);names.set(e.uid,alias)}
   e.alias=names.get(e.uid)
  }
- out.switches.sort((a,b)=>a.at-b.at);activeLots(out);validateSentiment(out);return out;
+ out.switches.sort((a,b)=>a.at-b.at);activeLots(out);validateSentiment(out);validateRecognitionReceipts(out);return out;
 }
 export function totals(l){const all=Object.values(l?.events||{}),granted=activeLots(l||{events:{}});return {holders:new Set(granted.map(e=>e.uid)).size,long:granted.filter(e=>entryInstrument(e)==="long").reduce((n,e)=>n+e.units,0),inverse:granted.filter(e=>entryInstrument(e)==="inverse").reduce((n,e)=>n+e.units,0),events:all.length}}

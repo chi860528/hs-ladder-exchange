@@ -18,8 +18,9 @@ export function directionalFlowV29(ledger,now=Date.now()){
   if(s.sentimentEpoch!==epoch.id||!Number.isFinite(s.at)||s.at>now||!Number.isSafeInteger(s.units)||s.units<=0||!['long','inverse'].includes(s.to)||!['long','inverse'].includes(s.from)||s.from===s.to||ids.has(s.id))continue;
   ids.add(s.id);if(s.to==='long'){moveLong+=s.units;add(s.uid,s.units)}else{moveInverse+=s.units;add(s.uid,-s.units)}switches++;
  }
+ let closeLong=0;for(const c of ledger.closes||[]){if(c.from==="long"&&c.sentimentEpoch===epoch.id&&Number.isFinite(c.at)&&c.at<=now&&Number.isSafeInteger(c.units)&&c.units>0&&!ids.has(c.id)){ids.add(c.id);closeLong+=c.units;add(c.uid,-c.units)}}
  let net=0,gross=0;for(const raw of accounts.values()){const w=raw/(ACCOUNT_SCALE+Math.abs(raw));net+=w;gross+=Math.abs(w)}
- return {epochId:epoch.id,buyLong,buyInverse,moveLong,moveInverse,claims,switches,accounts:accounts.size,buyNet:buyLong,switchNet:moveLong-moveInverse,net,gross,ratio:gross?net/gross:0,pressure:net/(MARKET_BUFFER+gross),policy:'common-stock-only'};
+ return {epochId:epoch.id,buyLong,buyInverse,moveLong,moveInverse,claims,switches,accounts:accounts.size,buyNet:buyLong,closeLong,switchNet:moveLong-moveInverse,net,gross,ratio:gross?net/gross:0,pressure:net/(MARKET_BUFFER+gross),policy:'common-stock-only'};
 }
 export function marketQuoteV29(ledger,q,now=Date.now(),cal=null){
  const base=marketQuoteV10(ledger,q,now),flow=directionalFlowV29(ledger,now),adjustment=calibratedPremium(flow,cal);
