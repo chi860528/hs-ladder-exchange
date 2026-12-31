@@ -13,7 +13,7 @@ export function startFair({price,at,observations,eligible}){
  const roster=SERVERS.filter(s=>eligible?eligible.includes(s)&&obs[s]:obs[s]);
  if(!roster.length)throw Error('missing starting rank');
  return {version:1,day:key(at),month:key(at).slice(0,7),at,value:price,base:price,eligible:roster,
-  observations:obs,anchors:Object.fromEntries(roster.map(s=>[s,obs[s]])),offsets:{},moves:{},activatedAt:at};
+  observations:obs,anchors:Object.fromEntries(roster.map(s=>[s,obs[s]])),appliedLogs:{},targets:{},referenceLogs:{},dailyAnchors:{},qualifyingByServer:{},moves:{},activatedAt:at};
 }
 export function stepFair(old,incoming,at,{rate=.001,cap=.03,premiumPoints=5}={}){
  if(old?.version!==1||!pos(old.value)||!Number.isSafeInteger(at)||at<old.at||!old.eligible?.length)throw Error('invalid fairness state');
@@ -21,13 +21,13 @@ export function stepFair(old,incoming,at,{rate=.001,cap=.03,premiumPoints=5}={})
  let next=structuredClone(old);
  const day=key(at),month=day.slice(0,7);
  if(day!==old.day){
-  next.day=day;next.base=old.value;next.moves={};next.offsets={};
+  next.day=day;next.base=old.value;next.moves={};next.dailyAnchors={...old.appliedLogs};
   // Newly observed regions join only at the following monthly rebalance, not immediately.
   if(month!==old.month){
    next.month=month;
    next.eligible=SERVERS.filter(s=>old.eligible.includes(s)||validObs(old.observations[s]));
+   for(const s of next.eligible)if(!next.anchors[s])next.anchors[s]={...old.observations[s]};
   }
-  next.anchors=Object.fromEntries(next.eligible.filter(s=>validObs(old.observations[s])).map(s=>[s,{...old.observations[s]}]));
  }
  for(const s of SERVERS){
   const b=incoming[s],prior=next.observations[s];
@@ -36,18 +36,30 @@ export function stepFair(old,incoming,at,{rate=.001,cap=.03,premiumPoints=5}={})
   if(same(prior,b))continue;
   next.observations[s]={...b};
   if(!next.eligible.includes(s))continue;
-  const anchor=next.anchors[s];
-  if(!anchor||anchor.season!==b.season){
-   // An unranked/season-reset gap does not produce a gain or loss. Anchor the first rank.
-   next.offsets[s]=next.moves[s]??0;
-   next.anchors[s]={...b};next.moves[s]=next.offsets[s];continue;
-  }
+  const anchor=next.anchors[s],applied=next.appliedLogs[s]??0;
   const year=+day.slice(0,4),monthNumber=+day.slice(5,7);
   const qualifying=b.season>158&&qualificationPeriod(year,monthNumber)!==null;
-  const m=rankMove(anchor.rank,b.rank,{rate,cap,qualifying,premiumPoints});
-  next.moves[s]=clamp((next.offsets[s]??0)+(m?.raw??0),cap);
+  if(!anchor||anchor.season!==b.season){
+   // A new season has no comparable rank. Cancel any old-season unreflected
+   // cap remainder and set an anchor at the already published value.
+   next.referenceLogs[s]=applied;next.targets[s]=applied;
+   next.anchors[s]={...b};next.qualifyingByServer[s]=qualifying;continue;
+  }
+  if(next.qualifyingByServer[s]!==undefined&&next.qualifyingByServer[s]!==qualifying){
+   // Rule changes do not retroactively revalue a prior rank.
+   next.referenceLogs[s]=next.targets[s]??applied;next.anchors[s]={...(prior??anchor)};
+  }
+  next.qualifyingByServer[s]=qualifying;
+  const m=rankMove(next.anchors[s].rank,b.rank,{rate,cap,qualifying,premiumPoints});
+  const target=(next.referenceLogs[s]??0)+(m?.raw??0);
+  next.targets[s]=target;const dayAnchor=next.dailyAnchors[s]??0;
+  // Symmetric log return and persistent target. A clipped move is not erased:
+  // it may be reflected only on another day's independently verified snapshot.
+  // Returning to the reference rank returns to its reference value without drift.
+  next.appliedLogs[s]=dayAnchor+clamp(target-dayAnchor,Math.log1p(cap));
  }
- next.value=next.base*(1+next.eligible.reduce((sum,s)=>sum+(next.moves[s]??0),0)/next.eligible.length);
+ next.moves=Object.fromEntries(next.eligible.map(s=>[s,(next.appliedLogs[s]??0)-(next.dailyAnchors[s]??0)]));
+ next.value=next.base*Math.exp(next.eligible.reduce((sum,s)=>sum+next.moves[s],0)/next.eligible.length);
  next.at=at;
  return next;
 }
