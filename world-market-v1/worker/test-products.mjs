@@ -109,3 +109,10 @@ test('regional capture disclosure and held linked rank markers remain truthful d
  assert.match(s,/r\.season===data\.regionSeasons\[s\]/);
  assert.match(s,/比較觀測（非正2曝險）/);
 });
+test('paused index does not show zero change as an actual session return and empty market clears moving averages',async()=>{
+ const s=await(await handler.fetch(new Request('https://test.example/'),{},null)).text();
+ assert.match(s,/x\.status==='paused'\?'—｜無有效新觀測'/);
+ assert.match(s,/g\.status==='paused'\?'—｜待有效觀測'/);
+ assert.match(s,/不繪製虛構走勢/);
+ assert.match(s,/for\(const n of \[5,10,20\]\)\$\('ma'\+n\)\.textContent='—';return/);
+});
