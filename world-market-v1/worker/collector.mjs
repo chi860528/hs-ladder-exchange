@@ -1,5 +1,5 @@
 const api='https://hearthstone.blizzard.com/en-us/api/community/leaderboardsData';
-const linkedUrl='https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/market';
+import {readLinkedMarket} from './linked-public.mjs';
 const REGIONS={AP:'AP',NA:'US',EU:'EU'};
 const MAX_PAGE=10; // up to 250, bounded; outside range doesn't mean not Legend.
 async function requestJson(url,fetcher){
@@ -30,7 +30,7 @@ export async function collectRegion(server,fetcher=fetch){
 }
 export async function collectLinked(fetcher=fetch){
  try{
-  const d=await requestJson(linkedUrl,fetcher),f=d.feed;
+  const d=await readLinkedMarket(fetcher,Date.now(),true),f=d.feed;
   if(!f||!Number.isFinite(f.long?.price)||f.long.price<=0||!Number.isSafeInteger(f.quoteAt)||!Number.isSafeInteger(d.syncedAt)||!Number.isInteger(f.season))return null;
   if(!f.fresh||Date.now()-d.syncedAt>12*60000||Date.now()-f.quoteAt>12*60000)return {...f,fresh:false};
   return {price:f.long.price,at:f.quoteAt,season:f.season,fresh:true,nagi2:f.nagi2??null,support:f.support??null,ranks:Object.fromEntries((f.regions||[]).filter(r=>r.status==='found').map(r=>[r.region==='US'?'NA':r.region,r.rank]))};

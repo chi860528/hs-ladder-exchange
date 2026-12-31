@@ -2,7 +2,8 @@ import {advance,publicSummary,historyPoint} from './engine.mjs';
 import {loadMarketContext,revisionGuard} from './roster-storage.mjs';
 import {handleStudio} from './studio-admin.mjs';
 import {collectAll} from './collector.mjs';
-import {SEED,INITIAL,INITIAL_HISTORY,PAGE} from './generated.mjs';
+import {linkedMarketRoute} from './linked-public.mjs';
+import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE} from './generated.mjs';
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
 const err=e=>String(e?.message||e).slice(0,100);
@@ -58,6 +59,8 @@ export default {
   const url=new URL(req.url),path=url.pathname;
   if(path==='/studio'||path.startsWith('/api/studio/'))return handleStudio(req,env,ctx);
   if(req.method!=='GET')return json({error:'read only'},405);
+  if(path==='/api/market')return linkedMarketRoute(url,ctx);
+  if(path==='/stock/NAGI'||path==='/stock/NAGIR')return new Response(STOCK_PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"}});
   if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return new Response(PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
   if(path==='/api/summary'){
    const cacheKey=new Request(url.origin+'/api/summary');const cache=globalThis.caches?.default;const hit=cache?await cache.match(cacheKey):null;if(hit)return hit;
