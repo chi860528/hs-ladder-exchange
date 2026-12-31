@@ -1,0 +1,4 @@
+worker/generated.mjs
+dist/
+node_modules/
+.wrangler/
