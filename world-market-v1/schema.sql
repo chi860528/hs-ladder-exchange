@@ -19,3 +19,9 @@ CREATE TABLE IF NOT EXISTS gx_roster_audit (
  revision INTEGER PRIMARY KEY, at INTEGER NOT NULL, commit_id TEXT NOT NULL UNIQUE,
  payload TEXT NOT NULL
 );
+
+-- Direct authenticated, aggregate-only owner public stock observations.
+CREATE TABLE IF NOT EXISTS gx_public_stock_feed (
+ id INTEGER PRIMARY KEY CHECK(id=1), synced_at INTEGER NOT NULL,
+ quote_at INTEGER NOT NULL, observed_at INTEGER NOT NULL, payload TEXT NOT NULL
+);
