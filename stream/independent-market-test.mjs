@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {independentConfig,sendIndependent} from "./independent-market.mjs";
+const origin="https://hs-ladder-exchange.fixture.workers.dev",key="X".repeat(43),d=independentConfig(origin,key),calls=[];
+for(const invalid of ["http://hs-ladder-exchange.fixture.workers.dev",origin+"/",origin+"/holders","https://evil.example","https://foo.workers.dev","https://other.fixture.workers.dev","https://hs-ladder-exchange.fixture.workers.dev@evil.example",origin+":444"])assert.throws(()=>independentConfig(invalid,key));
+assert.throws(()=>independentConfig(origin,"invalid"));
+const fake=async(url,opts)=>{calls.push([url,opts]);return{ok:true,status:200}};
+assert.deepEqual(await sendIndependent(d,{test:1},{records:[]},fake),{market:200,holders:200});
+assert.equal(calls.length,2);assert(calls.every(([url,o])=>url.startsWith(origin+"/")&&o.headers.authorization==="Bearer "+key&&o.redirect==="error"));
+assert.deepEqual(await sendIndependent(d,{}, {},async()=>({ok:false,status:401})),{market:401,holders:null});
+assert.deepEqual(await sendIndependent(d,{},{},async(url)=>{if(url.endsWith("-holders"))throw Error("test");return {ok:true,status:200}}),{market:200,holders:0});
+console.log("PASS independent publisher: strict origin, separate credential, encrypted feed, redirect rejection, isolated failure");

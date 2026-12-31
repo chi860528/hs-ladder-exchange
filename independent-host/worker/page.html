@@ -1,0 +1,283 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="皓賢股與反1公開直播行情"><title>皓賢股｜公開行情</title><style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#19212d;--line:#334255;--gold:#efc56c;--up:#ff6d85;--down:#40d5a9;--muted:#a8b9ce;font:16px/1.5 system-ui,"Noto Sans TC",sans-serif}*{box-sizing:border-box}body{background:var(--bg);color:#edf4fd;margin:0}main{max-width:1450px;margin:auto;padding:24px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:16px;border-bottom:1px solid var(--line)}h1{margin:0;font-size:clamp(24px,4vw,34px)}h2{margin:0;font-size:18px}.muted,small{color:var(--muted)}.badge{border:1px solid #755e31;border-radius:50px;padding:7px 12px;color:var(--gold);font-size:13px}.status{padding:12px 16px;margin:16px 0;border:1px solid var(--line);border-radius:9px;background:#141d28;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;color:var(--gold)}.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}.card,.panel{background:var(--panel);border:1px solid var(--line);padding:20px;border-radius:10px}.card.active{border-color:var(--gold)}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.price{font-size:clamp(36px,6vw,51px);font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.03em}.up{color:var(--up)}.down{color:var(--down)}button{font:inherit;background:#243446;color:#dcecff;padding:8px 12px;border:1px solid #4c637e;border-radius:6px;cursor:pointer}button.active{background:#4d4127;color:#ffe5a0;border-color:#d1ab60}.panel{margin-top:16px}.tabs{display:flex;gap:6px;flex-wrap:wrap}.chart{width:100%;height:auto;min-height:230px;background:#111923;border-radius:8px;margin:12px 0}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}.metric{background:#121b27;border-radius:7px;padding:12px}.metric strong{display:block;font-size:20px}.regions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.region{background:#121b27;padding:12px;border-radius:7px}.region strong{display:block;font-size:21px;color:#f1e1b9;margin:5px 0}footer{color:var(--muted);font-size:14px;margin-top:20px}@media(max-width:650px){main{padding:12px}.cards{grid-template-columns:1fr 1fr;gap:8px}.card,.panel{padding:12px}.regions{grid-template-columns:1fr}.row{align-items:flex-start}.card h2{font-size:15px}.tabs button{padding:6px 9px;font-size:13px}}
+/* Wide-screen brokerage terminal: chart left, data right, mobile stacks naturally. */
+[hidden]{display:none!important}.market-tabs{display:flex;gap:4px;padding:0 14px;border-bottom:1px solid #334255;background:#151c25}.market-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px 25px;background:transparent;color:#9eafc3;font-weight:700;font-size:16px}.market-tabs button.active{border-color:#58b6e9;color:#ebf6ff;background:#1c2b39}.market-tabs button:hover{background:#203043}.quote-view{padding:12px 14px 16px}.quote-view .session-panel{margin:0!important;padding:0!important;border:0!important;background:transparent!important}.quote-view #sessionChart{width:100%;height:auto;min-height:280px;max-height:510px;display:block;margin:10px 0;background:#10151c;border:1px solid #293546;border-radius:6px}.quote-view #sessionDesc,.quote-view #sessionHover{font-size:13px;margin:6px 0;line-height:1.45}.market-stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;background:#111923;border:1px solid #2a3b4e;border-radius:6px;padding:12px;margin-top:12px}.market-stat-grid small{display:block;color:#a6b6c9;font-size:12px;white-space:nowrap}.market-stat-grid strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;margin-top:4px}.market-flow{margin-top:12px;border:1px solid #314155;border-radius:6px;padding:11px 14px;background:#151d27}.market-flow h3{font-size:15px;margin:0}.market-flow-label{display:flex;justify-content:space-between;gap:10px;margin:7px 0;font-size:14px}.market-flow-strip{display:flex;height:14px;overflow:hidden;border-radius:4px;background:#394657}.market-flow-strip.empty-flow{background:#303c49}.market-buy{background:#ef6478}.market-sell{background:#24bca7}.market-flow-strip>div{text-align:center;color:#10151c;font-size:10px;line-height:14px;font-weight:700;overflow:hidden;white-space:nowrap}.market-flow-strip.empty-flow>div{display:none}.market-tabs .active:focus-visible,button:focus-visible{outline:2px solid #8cccf2;outline-offset:2px}.layout{grid-template-columns:minmax(0,1fr) minmax(280px,320px)}@media(max-width:900px){.layout{grid-template-columns:1fr}.market-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.quote-view #sessionChart{min-height:195px}.market-tabs button{padding:11px 20px}}@media(max-width:480px){.market-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quote-view{padding:9px}.market-flow-label{font-size:12px}.quote-view #sessionChart{min-height:165px}}
+.public-market-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,310px);gap:12px}.public-market-layout .regions{grid-template-columns:1fr;margin-top:12px}.public-market-layout>.panel{min-width:0}.public-market-layout .quote-view .session-panel{margin:0!important}.public-market-layout .metrics{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}@media(max-width:900px){.public-market-layout{grid-template-columns:1fr}}.quote-view .tabs button.active{background:#152b39;border-color:#4dacc7;color:#8edff0}.quote-view .tabs{gap:6px}
+.history-range,.history-ma{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}.history-ma{font-size:13px}.history-ma label{white-space:nowrap}.history-ma b{font-weight:500}.history-note{font-size:13px;color:#a8b8cd;margin:6px 0 12px;line-height:1.55}.history-range button{min-width:52px} #chart{background:#14191f;border-radius:4px;width:100%;height:auto;display:block} @media(max-width:720px){.history-ma{gap:8px;font-size:12px}.history-range{gap:5px}}
+/* Large, same-site mobile navigation. Does not intercept system Back. */
+.mobile-site-nav{display:none}
+@media(max-width:720px){
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .mobile-site-nav{position:fixed;z-index:30;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#111b26;border-top:1px solid #34465b;box-shadow:0 -5px 22px #05091288}
+ .mobile-site-nav a{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#b9cbe0;text-decoration:none;font-size:15px;font-weight:700;text-align:center;border:1px solid #34465b;background:#1b2735}
+ .mobile-site-nav a[aria-current="page"]{color:#fff;background:#345474;border-color:#6e9fc7}
+ .mobile-site-nav a:focus-visible{outline:2px solid #efc56c;outline-offset:2px}
+}
+</style><main><header><div><h1>皓賢股｜NAGI</h1><div class="muted">西陵珩直播觀察行情 · Nagitololz</div></div><div class="row"><a href="/holders" style="padding:10px 18px;background:#9146ff;border-radius:8px;color:white;font-weight:700;text-decoration:none">我的持股／Twitch 登入</a><span class="badge">公開唯讀 · 無真實金錢</span></div></header><div class="status"><strong id="status">等待主播首次同步</strong><small id="time">尚未收到行情</small></div><div class="cards"><div class="card active" id="longCard"><div class="row"><h2>皓賢 NAGI</h2><button id="longBtn">查看</button></div><div id="longPrice" class="price">—</div><div id="longChange">—</div></div><div class="card" id="inverseCard"><div class="row"><h2>皓賢反1 NAGI-R</h2><button id="inverseBtn">查看</button></div><div id="inversePrice" class="price">—</div><div id="inverseChange">—</div></div></div><div class="layout public-market-layout"><section class="panel"><nav class="market-tabs" role="tablist" aria-label="行情檢視"><button id="quoteTab" class="active" role="tab" aria-selected="true" aria-controls="quoteView">即時行情</button><button id="klineTab" role="tab" aria-selected="false" aria-controls="klineView">K線分析</button></nav><div id="quoteView" class="quote-view" role="tabpanel"><section class="panel session-panel" style="margin-top:16px;padding:14px"><div class="row" style="justify-content:space-between"><h2>即時分時走勢</h2><div class="tabs"><button data-session-days="1" class="active">當日</button><button data-session-days="2">二日</button><button data-session-days="3">三日</button><button data-session-days="4">四日</button><button data-session-days="5">五日</button></div></div><p id="sessionDesc" class="muted">等待行情；紅／青線為實際觀測價，灰線為觀測均價，虛線為基準價格。</p><svg id="sessionChart" viewBox="0 0 900 360" class="chart" style="min-height:180px" role="img" aria-label="分時價格與成交量"><text x="450" y="165" text-anchor="middle" fill="#9eb1c6">等待行情</text></svg><p id="sessionHover" class="muted">—</p><div class="market-stat-grid"><div><small>擷取時間</small><strong id="marketTime">—</strong></div><div><small>今日開盤</small><strong id="marketOpen">—</strong></div><div><small>今日最高</small><strong id="marketHigh">—</strong></div><div><small>今日最低</small><strong id="marketLow">—</strong></div><div><small>振幅／開盤</small><strong id="marketAmplitude">—</strong></div><div><small>觀測成交量</small><strong id="marketVolume">—</strong></div></div>
+<div class="market-flow"><div class="row" style="justify-content:space-between"><h3>今日認股／換倉流量</h3><small id="marketFlowNote">等待成交資料</small></div><div class="market-flow-label"><span class="up">認股及轉入　<strong id="marketBuy">—</strong></span><span class="down">換倉轉出　<strong id="marketSell">—</strong></span></div><div id="marketFlowStrip" class="market-flow-strip empty-flow"><div id="marketBuyBar" class="market-buy"></div><div id="marketSellBar" class="market-sell"></div></div></div></section></div><div id="klineView" role="tabpanel" hidden><div class="row"><h2 id="chartTitle">皓賢｜日線走勢</h2><div class="tabs"><button data-min="5">5分</button><button data-min="15">15分</button><button data-min="60">60分</button><button data-min="1440" class="active">日K</button><button data-min="10080">週K</button><button id="candleBtn" class="active">K線</button><button id="lineBtn">折線</button><span class="history-range"><button data-history-days="15">15日</button><button data-history-days="30" class="active">30日</button></span> <label class="muted"><input type="checkbox" id="legacyRef" checked> 歷史參考</label><span class="history-ma"><label style="color:#e9be65"><input type="checkbox" id="ma5" checked> MA5 <b id="maValue5">—</b></label><label style="color:#78aaf5"><input type="checkbox" id="ma10" checked> MA10 <b id="maValue10">—</b></label><label style="color:#d798ef"><input type="checkbox" id="ma20" checked> MA20 <b id="maValue20">—</b></label></span></div></div><svg id="chart" class="chart" viewBox="0 0 1100 435" role="img" aria-label="行情走勢"><text x="450" y="170" fill="#a8b9ce" text-anchor="middle">等待主播首次同步</text></svg><div id="ohlc" class="muted"></div><div id="chartNote" class="history-note"></div></div><div class="metrics"><div class="metric"><small>天梯日漲跌貢獻</small><strong id="rankContribution">—</strong></div><div class="metric"><small>人氣日漲跌貢獻</small><strong id="crowdContribution">—</strong></div><div class="metric"><small>今日觀測量（股）</small><strong id="volume">—</strong></div><div class="metric"><small>買方流入／賣方流出</small><strong id="flow">—</strong></div></div></section><section class="panel"><h2>三服排名｜各服相同係數</h2><div class="regions" id="regions"></div><p class="muted">亞太、美洲、歐洲分別追蹤，經核實的有效名次等權計入；未取得名次不填造、不計入。新增伺服器從當下重新設基，不造成虛假跳價。</p></section></div><footer>資料來自官方排行榜及主播本機的匿名合計觀察紀錄。非證券、非真實交易；成交量是已完成認股及換倉觀測，並非實際爐石對戰場次。主播離線時保留末筆，不冒充即時行情。</footer></main><nav class="mobile-site-nav" aria-label="站內導覽"><a id="mobileQuote" href="/" aria-current="page">即時行情</a><a id="mobileKline" href="/?view=kline">K線走勢</a><a href="/holders">我的持股</a></nav><script>
+const $=id=>document.getElementById(id),fmt=n=>Number.isFinite(n)?n.toLocaleString("zh-TW",{minimumFractionDigits:2,maximumFractionDigits:2}):"—",sg=n=>Number.isFinite(n)?(n>0?"+":"")+fmt(n)+"%":"—",cls=n=>n>0?"up":n<0?"down":"muted",tw=t=>Number.isFinite(t)?new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t)):"—",count=n=>Number.isFinite(n)?n.toLocaleString("zh-TW"):"—";
+let raw=null,side=new URLSearchParams(location.search).get("instrument")==="inverse"?"inverse":"long",minutes=1440,mode="candle",rangeDays=30;function el(tag,a,txt){let n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(a))n.setAttribute(k,v);if(txt!==undefined)n.textContent=txt;return n}function set(id,v,c){$(id).textContent=v;if(c)$(id).className=c}
+function render(){const d=raw?.feed;if(!d)return;const fresh=Date.now()-raw.syncedAt<90000&&d.fresh&&Date.now()-d.observedAt<=120000;set("status",fresh?(d.settlement?.openedAt?"行情同步中 · 月結續倉":"行情同步中"):(d.settlement?.openedAt===null?"月結完成／等待新賽季有效名次":"末筆行情／暫停更新"),fresh?"up":"");set("time","排行擷取 "+tw(d.observedAt)+" ｜ 雲端同步 "+tw(raw.syncedAt)+" ｜ S"+d.season);for(const id of ["long","inverse"]){const a=d[id];set(id+"Price",fmt(a.price),"price "+cls(a.change));set(id+"Change",marketChangeText(a.price,a.change),cls(a.change));$(id+"Card").classList.toggle("active",id===side)}const v=d[side];set("rankContribution",sg(v.rankContribution),cls(v.rankContribution));set("crowdContribution",sg(v.crowdContribution),cls(v.crowdContribution));set("volume",count(v.volume));set("flow",count(v.buy)+" / "+count(v.sell));set("chartTitle",(side==="long"?"皓賢":"皓賢反1")+"｜"+(minutes===1440?"日線":minutes===10080?"週線":minutes===MONTH_K?"月線":minutes+"分")+"走勢");$("regions").replaceChildren();for(const r of d.regions){const card=document.createElement("div");card.className="region";const h=document.createElement("small");h.textContent={AP:"亞太 AP",US:"美洲 NA",EU:"歐洲 EU"}[r.region];const p=document.createElement("strong");p.textContent=r.rank?"#"+r.rank:"尚無有效排名";const info=document.createElement("div");info.className="muted";info.textContent=r.rank?fmt(r.price)+" 點 · "+(r.weight>0?Math.round(r.weight*100)+"%權重":"未納入")+" · "+(r.status==="found"?tw(r.observedAt):"資料待核實"):"未納入計價｜"+(r.status==="unavailable"?"來源暫停":"持續查找");const ch=document.createElement("small");ch.textContent=r.change===null?"": "相對基期 "+sg(r.change);card.append(h,p,info,ch);$("regions").append(card)}draw(d);renderSessionChart(d,side);renderMarketStats(d,side)}
+// Calendar aggregates are from recorded daily observations, not retroactively filled prices.
+const chartDay=86400000,chartTW=28800000,MONTH_K=43200;
+function monthOrdinal(t){const d=new Date(t+chartTW);return d.getUTCFullYear()*12+d.getUTCMonth()}
+function monthStamp(n){return Date.UTC(Math.floor(n/12),n%12,1)-chartTW}
+function calendarBucket(t,m){if(m===MONTH_K)return monthStamp(monthOrdinal(t));if(m===10080){const d=Math.floor((t+chartTW)/chartDay);return (d-((d+3)%7+7)%7)*chartDay-chartTW}return Math.floor((t+chartTW)/(m*60000))*m*60000-chartTW}
+function chartSlot(t,m){return m===MONTH_K?monthOrdinal(t):t/(m*60000)}
+function chartTime(slot,m){return m===MONTH_K?monthStamp(slot):slot*m*60000}
+function selectDaily(daily,side,currentSeason){
+ const map=new Map;for(const p of (daily||[]).filter(p=>p.side===side&&Number.isFinite(p.t)&&[p.o,p.h,p.l,p.c].every(Number.isFinite)).sort((a,b)=>a.t-b.t||(a.season||0)-(b.season||0))){
+  const season=Number.isSafeInteger(p.season)?p.season:currentSeason,segment=String(season??"unknown")+"/"+(p.seriesId||side);
+  map.set(p.t,{...p,season,segment});
+ }return [...map.values()].sort((a,b)=>a.t-b.t)
+}
+function observedCalendarBars(daily,side,m,currentSeason){
+ const all=selectDaily(daily,side,currentSeason);if(m===1440)return all;
+ const map=new Map;for(const p of all){const t=calendarBucket(p.t,m),b=map.get(t);if(!b||b.segment!==p.segment)map.set(t,{...p,t,days:1,partial:!!b});else{b.h=Math.max(b.h,p.h);b.l=Math.min(b.l,p.l);b.c=p.c;b.days++}}
+ return [...map.values()].sort((a,b)=>a.t-b.t);
+}
+
+/* V20: common desktop candle renderer. History is display-only, segmented by calculation basis. */
+const historyMAColors={5:"#e9be65",10:"#78aaf5",20:"#d798ef"};
+function drawHistoryChart({box,all,reference=[],minutes,rangeDays=30,mode,side,svg,fmt,clock,maPeriods=[5,10,20],volumeMap=null}){
+ box.replaceChildren();
+ const valid=b=>Number.isFinite(b.t)&&[b.o,b.h,b.l,b.c].every(Number.isFinite);
+ all=all.filter(valid).sort((a,b)=>a.t-b.t);reference=reference.filter(valid).sort((a,b)=>a.t-b.t);
+ if(!all.length&&!reference.length){box.append(svg("text",{x:550,y:200,fill:"#9aa7b8","text-anchor":"middle","font-size":16},"等待有效行情"));return {note:"尚無有效觀測",ohlc:"等待資料",current:0,reference:0}}
+ const series=[{list:reference,opacity:.82},{list:all,opacity:1}],tail=all.at(-1)||reference.at(-1),last=tail.t,slotLast=chartSlot(last,minutes),
+ earliest=Math.min(...series.flatMap(x=>x.list.map(b=>chartSlot(b.t,minutes)))),slotFirst=minutes===1440?Math.max(earliest,slotLast-rangeDays+1):minutes===MONTH_K?Math.max(earliest,slotLast-11):Math.max(earliest,slotLast-79),
+ first=chartTime(slotFirst,minutes),visible=all.filter(b=>b.t>=first),refVisible=reference.filter(b=>b.t>=first),shown=[...refVisible,...visible],slots=Math.max(1,Math.round(slotLast-slotFirst)+1);
+ // The entire moving-average window must be contiguous and of the same calculation basis.
+ const mean=(list,i,n)=>{if(i<n-1)return null;const win=list.slice(i-n+1,i+1);for(let j=1;j<win.length;j++)if(win[j].segment!==win[j-1].segment||chartSlot(win[j].t,minutes)-chartSlot(win[j-1].t,minutes)!==1)return null;return win.reduce((s,x)=>s+x.c,0)/n};
+ const ma=series.map(({list,opacity})=>({opacity,lines:maPeriods.map(n=>({n,points:list.map((b,i)=>({t:b.t,v:mean(list,i,n),segment:b.segment})).filter(b=>b.t>=first)}))}));
+ const vals=shown.flatMap(b=>mode==="candle"?[b.h,b.l]:[b.c]);for(const s of ma)for(const l of s.lines)for(const p of l.points)if(Number.isFinite(p.v))vals.push(p.v);
+ const lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max((hi-lo)*.11,Math.abs(tail.c)*.002,.1),top=35,bottom=volumeMap?330:385,left=35,right=996,width=right-left,
+ X=t=>left+(chartSlot(t,minutes)-slotFirst+.5)*width/slots,Y=v=>bottom-(v-lo+pad)/(hi-lo+2*pad)*(bottom-top),w=Math.min(24,Math.max(3,width/Math.max(slots,12)*.62));
+ const label=refVisible.length?(side==="inverse"?"歷史反1模擬回算（AP，末日=100）":"舊亞服排名歷史參考"):"現行共同計價";
+ const line=(points,color,opacity=1,kind="price")=>{let seg=[];const paint=()=>{if(seg.length>1)box.append(svg("polyline",{"data-series":kind,points:seg.map(p=>X(p.t)+","+Y(p.v)).join(" "),fill:"none",stroke:color,"stroke-width":2.05,"stroke-linejoin":"round",opacity}));if(seg.length===1)box.append(svg("circle",{"data-series":kind,cx:X(seg[0].t),cy:Y(seg[0].v),r:2.7,fill:color,opacity}));seg=[]};for(const p of points){if(!Number.isFinite(p.v)){paint();continue}if(seg.length&&(chartSlot(p.t,minutes)-chartSlot(seg.at(-1).t,minutes)!==1||p.segment!==seg.at(-1).segment))paint();seg.push(p)}paint()};
+ box.append(svg("text",{x:left+5,y:19,fill:"#a8b8cd","font-size":13},refVisible.length?label+" · 淡色歷史 / 實色現行":"實際觀測 · "+visible.length+" 根"));
+ for(let i=0;i<6;i++){const v=lo-pad+(hi-lo+2*pad)*i/5,y=Y(v);box.append(svg("line",{x1:left,x2:right,y1:y,y2:y,stroke:"#303846"}),svg("text",{x:right+11,y:y+4,fill:"#a2b0c1","font-size":13},fmt(v)))}
+ const n=Math.min(7,slots);for(let i=0;i<n;i++){const t=chartTime(slotFirst+Math.round(i*(slots-1)/Math.max(1,n-1)),minutes),x=X(t);box.append(svg("line",{x1:x,x2:x,y1:top,y2:bottom,stroke:"#303846",opacity:.55}),svg("text",{x,y:420,fill:"#a2b0c1","font-size":13,"text-anchor":"middle"},minutes===MONTH_K?new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"2-digit",month:"2-digit"}).format(new Date(t)):clock(t).slice(0,minutes>=1440?5:11)))}
+ function candles(list,opacity,source){for(const b of list){const x=X(b.t),c=b.c>b.o?"#f26376":b.c<b.o?"#32c99b":"#aeb9c6",attr={"data-source":source};const wick=svg("line",{...attr,x1:x,x2:x,y1:Y(b.h),y2:Y(b.l),stroke:c,"stroke-width":1.3,opacity}),body=svg("rect",{...attr,x:x-w/2,y:Math.min(Y(b.o),Y(b.c)),width:w,height:Math.max(2,Math.abs(Y(b.o)-Y(b.c))),fill:c,opacity});body.append(svg("title",{},clock(b.t)+"｜O "+fmt(b.o)+" H "+fmt(b.h)+" L "+fmt(b.l)+" C "+fmt(b.c)+(source==="reference"?"｜歷史參考":"｜現行觀測")));box.append(wick,body)}}
+ if(mode==="candle"){candles(refVisible,.82,"reference");candles(visible,1,"actual")}else{line(refVisible.map(b=>({t:b.t,v:b.c,segment:b.segment})),"#aeb9c6",.82);if(visible.length)line(visible.map(b=>({t:b.t,v:b.c,segment:b.segment})),visible.at(-1).c>=visible[0].c?"#f26376":"#32c99b")}
+ for(const s of ma)for(const l of s.lines)line(l.points,historyMAColors[l.n],s.opacity,"ma"+l.n);
+ if(mode==="candle"){
+  const hiBar=shown.reduce((a,b)=>b.h>a.h?b:a),loBar=shown.reduce((a,b)=>b.l<a.l?b:a);
+  for(const [b,val,color,offset] of [[hiBar,hiBar.h,"#f26376",-8],[loBar,loBar.l,"#32c99b",15]]){const x=X(b.t),y=Y(val)+offset;box.append(svg("text",{x:Math.max(left+28,Math.min(right-30,x)),y,fill:color,"font-size":12,"text-anchor":"middle"},fmt(val)))}
+ }
+ const y=Y(tail.c);box.append(svg("line",{x1:left,x2:right,y1:y,y2:y,stroke:"#e9be65","stroke-dasharray":"4 4"}),svg("rect",{x:right+3,y:y-11,width:93,height:22,rx:3,fill:"#e9be65"}),svg("text",{x:right+49,y:y+4,fill:"#19150e","font-size":13,"font-weight":600,"text-anchor":"middle"},fmt(tail.c)));
+ if(volumeMap){const rows=[...volumeMap].filter(([t,v])=>t>=first&&t<=last&&Number.isFinite(v.volume)),max=Math.max(1,...rows.map(([,v])=>v.volume));box.append(svg("text",{x:left,y:350,fill:"#a8b8cd","font-size":12},rows.length?"認股／換倉觀測量（股）":"觀測量尚無歷史紀錄"));box.append(svg("line",{x1:left,x2:right,y1:396,y2:396,stroke:"#303846"}));for(const [t,v] of rows){if(v.volume<=0)continue;const h=v.volume/max*34,bu=Number.isFinite(v.buy)?Math.min(v.buy,v.volume)/v.volume*h:null,x=X(t)-w/2;if(bu===null)box.append(svg("rect",{x,y:396-h,width:w,height:h,fill:"#aeb9c6",opacity:.8}));else{box.append(svg("rect",{x,y:396-bu,width:w,height:bu,fill:"#f26376",opacity:.8}),svg("rect",{x,y:396-h,width:w,height:h-bu,fill:"#32c99b",opacity:.8}))}}}
+ const b=tail,refNote=refVisible.length?(side==="inverse"?"淡色K棒以舊亞服實際日報酬回算每日反向指數、歷史末日歸一100，非反1實際成交。":"淡色K棒為舊亞服實際排名參考。")+"歷史與現行均線各自計算，不跨基準連接。":"資料缺漏留白；均線需要連續且同基準的完整樣本。";
+ const note=(minutes===1440?"近"+rangeDays+"日｜":minutes===MONTH_K?"月K｜":"")+refNote;
+ const maValues=maPeriods.map(n=>{const v=mean(all,all.length-1,n),r=mean(reference,reference.length-1,n);return {n,v:Number.isFinite(v)?v:null,ref:Number.isFinite(r)?r:null}});
+ return {current:visible.length,reference:refVisible.length,ohlc:(all.length?"現行 ":"歷史參考 ")+"O "+fmt(b.o)+"　H "+fmt(b.h)+"　L "+fmt(b.l)+"　C "+fmt(b.c)+"　"+visible.length+" 根共同計價K"+(refVisible.length?" ｜ "+(side==="inverse"?"歷史回算 ":"舊亞服參考 ")+refVisible.length+" 根":""),note,maValues}
+}
+function updateHistoryLegend(result,fmt){for(const v of result.maValues||[]){const el=document.getElementById("maValue"+v.n);if(el)el.textContent=Number.isFinite(v.v)?fmt(v.v):Number.isFinite(v.ref)?"參考 "+fmt(v.ref):"資料不足"}}
+
+function publicHistoryVolume(d,side,minutes){const map=new Map,idx=side==="long"?3:4;
+ for(const r of d?.intraday||[]){if(!Number.isFinite(r[0])||!Number.isFinite(r[idx]))continue;const t=calendarBucket(r[0],minutes),b=map.get(t)||{volume:0};b.volume+=r[idx];map.set(t,b)}
+ // Today's authoritative aggregate replaces the partial intraday sum on the daily chart.
+ if(minutes===1440&&Number.isFinite(d?.quoteAt)&&Number.isFinite(d?.[side]?.volume)){map.set(calendarBucket(d.quoteAt,minutes),{volume:d[side].volume,buy:d[side].buy})}
+ return map}
+const PUBLIC_AP_HISTORY=[{"t":1796659200000,"o":98.55383616872882,"h":98.78765474230741,"l":91.28709291752769,"c":95.34625892455924},{"t":1796745600000,"o":95.15027380019383,"h":96.99076597200362,"l":92.77192279045802,"c":92.9445224626691},{"t":1796832000000,"o":91.12929268557941,"h":97.64540896763106,"l":91.12929268557941,"c":96.77736365399163},{"t":1796918400000,"o":94.95628650423478,"h":94.95628650423478,"l":90.21022440783302,"c":91.4462689237287},{"t":1797004800000,"o":90.5114313509095,"h":95.15027380019383,"l":88.23258718645414,"c":92.77192279045802},{"t":1797091200000,"o":91.60684244622172,"h":96.77736365399163,"l":89.62250436706725,"c":96.56628854006524},{"t":1797177600000,"o":96.35749534339607,"h":98.09436521275707,"l":94.1996024097827,"c":94.1996024097827},{"t":1797264000000,"o":89.91396351259593,"h":91.60684244622172,"l":85.1748936078004,"c":87.8360261971396},{"t":1797350400000,"o":88.50200280151616,"h":92.9445224626691,"l":76.04702045223338,"c":76.04702045223338},{"t":1797436800000,"o":75.98356856515926,"h":80.09371380449181,"l":73.11104457090248,"c":80.09371380449181},{"t":1797523200000,"o":81.02667241708824,"h":89.91396351259593,"l":79.21210798471144,"c":81.46921575662626},{"t":1797609600000,"o":87.19437603823458,"h":87.19437603823458,"l":72.85224035225515,"c":78.97992539574885},{"t":1797696000000,"o":77.65453555044466,"h":86.2145084221424,"l":77.65453555044466,"c":85.97797804988048},{"t":1797782400000,"o":84.1950832892477,"h":88.09940554318926,"l":73.05891545072537,"c":80.01152414899244},{"t":1797868800000,"o":81.37973817434668,"h":87.8360261971396,"l":78.60038569976712,"c":87.8360261971396},{"t":1797955200000,"o":91.76883572686965,"h":98.55383616872882,"l":89.19401797069858,"c":95.15027380019383},{"t":1798041600000,"o":95.54427922043668,"h":119.52286093343936,"l":90.97284697108077,"c":116.6545170526861},{"t":1798128000000,"o":114.58901904620815,"h":120.77457989903941,"l":114.58901904620815,"c":120.14057070673772},{"t":1798214400000,"o":119.52286093343936,"h":121.42567939068618,"l":114.1003553810521,"c":115.59871147906978},{"t":1798300800000,"o":123.49031149551963,"h":142.87202148493998,"l":106.75231915965009,"c":142.87202148493998},{"t":1798387200000,"o":146.01394329159473,"h":155.73555311371035,"l":144.40028187544328,"c":155.73555311371035},{"t":1798473600000,"o":146.01394329159473,"h":158.11388300841898,"l":135.12001548070344,"c":147.72199911861213},{"t":1798560000000,"o":141.4213562373095,"h":147.72199911861213,"l":136.27007675093304,"c":140.04147069285727}];
+// Display-only backtest from actual legacy AP daily OHLC. Never sent to the price engine or ledger.
+// Each contiguous segment starts at 100; normalized to 100 at its last close for historical context.
+function inverseReferenceDaily(input,dayMs=86400000){
+ const sorted=[...input].sort((a,b)=>a.t-b.t),out=[];let seg=[],prior=null,base=100;
+ function finish(){if(!seg.length)return;const end=seg.at(-1).c;if(end>0)for(const b of seg){const scale=100/end;out.push({...b,o:b.o*scale,h:b.h*scale,l:b.l*scale,c:b.c*scale})}seg=[]}
+ for(const b of sorted){
+  if(!Number.isFinite(b.t)||![b.o,b.h,b.l,b.c].every(v=>Number.isFinite(v)&&v>0)){finish();prior=null;base=100;continue}
+  if(!prior||b.t-prior.t!==dayMs){finish();prior=null;base=100}
+  const prev=prior?.c??b.o,p=x=>base*(2-x/prev),o=p(b.o),h=p(b.l),l=p(b.h),c=p(b.c);
+  if(![o,h,l,c].every(v=>Number.isFinite(v)&&v>0)){finish();prior=null;base=100;continue}
+  seg.push({t:b.t,o,h,l,c,reference:true});base=c;prior=b
+ }
+ finish();return out
+}
+
+function draw(d){
+ const map=new Map;
+ if(minutes>=1440){for(const p of observedCalendarBars(d.daily,side,minutes,d.season))map.set(p.t,p)}else for(const p of d.points||[]){const v=p[side];if(!Number.isFinite(v))continue;const t=calendarBucket(p.t,minutes),b=map.get(t);if(!b)map.set(t,{t,o:v,h:v,l:v,c:v,segment:String(d.season)});else{b.h=Math.max(b.h,v);b.l=Math.min(b.l,v);b.c=v}}
+ const all=[...map.values()].sort((a,b)=>a.t-b.t),oldAP=minutes===1440&&$("legacyRef").checked?PUBLIC_AP_HISTORY.filter(b=>!all.length||b.t<all[0].t):[],reference=side==="inverse"?inverseReferenceDaily(oldAP):oldAP;
+ const result=drawHistoryChart({box:$("chart"),all,reference,minutes,rangeDays,mode,side,svg:el,fmt,clock:tw,maPeriods:[5,10,20].filter(n=>$("ma"+n).checked),volumeMap:publicHistoryVolume(d,side,minutes)});
+ set("ohlc",result.ohlc);set("chartNote",result.note);updateHistoryLegend(result,fmt);
+}
+async function load(){try{const r=await fetch("/api/market?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error();raw=await r.json();render()}catch{set("status","暫時無法連線，保留末筆")}}document.querySelectorAll("[data-main-days]").forEach(b=>b.onclick=()=>{rangeDays=+b.dataset.mainDays;minutes=1440;document.querySelectorAll("[data-main-days]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("[data-min]").forEach(x=>x.classList.toggle("active",+x.dataset.min===1440));render()});for(const s of ["long","inverse"])$(s+"Btn").onclick=()=>navigateMarket(s,marketViewMode);document.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{minutes=+b.dataset.min;document.querySelectorAll("[data-min]").forEach(x=>x.classList.toggle("active",x===b));render()});for(const m of ["line","candle"])$(m+"Btn").onclick=()=>{mode=m;for(const x of ["line","candle"])$(x+"Btn").classList.toggle("active",x===m);render()};$("legacyRef").onchange=$("ma5").onchange=$("ma10").onchange=$("ma20").onchange=render;/* Reusable, read-only intraday observations. Actual coverage, not fabricated sessions. */
+let sessionFeed=null,sessionSide="long",sessionDays=1,sessionHover=null;
+const sessionDay=86400000,sessionTW=28800000,sessionStep=300000,sessionHour=3600000;
+const sessionDayStart=t=>Math.floor((t+sessionTW)/sessionDay)*sessionDay-sessionTW;
+const sessionFmt=n=>Number.isFinite(n)?n.toFixed(2):"—";
+const sessionDate=t=>new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t));
+function sessionSVG(tag,a,text){const n=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(a))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n}
+function sessionRows(d){
+ if(Array.isArray(d.intraday)&&d.intraday.length)return d.intraday;
+ const map=new Map;for(const p of d.points||[]){if(!Number.isFinite(p.t))continue;const t=Math.floor(p.t/sessionStep)*sessionStep;map.set(t,[t,Number.isFinite(p.long)?p.long:null,Number.isFinite(p.inverse)?p.inverse:null,null,null])}
+ return [...map.values()].sort((a,b)=>a[0]-b[0])
+}
+function sessionExtent(arr,idx,vi){
+ // A positive recorded volume is an actual observation as well, but zero/empty placeholders do not extend the chart.
+ const observed=arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0);
+ if(!observed.length)return null;
+ const first=observed[0][0],last=observed.at(-1)[0];let start=Math.floor(first/sessionHour)*sessionHour,end=Math.ceil(last/sessionHour)*sessionHour;
+ if(end-start<sessionHour)end=start+sessionHour;
+ return {start,end,first,last};
+}
+function sessionTicks(start,end){
+ const span=end-start,steps=[sessionStep*3,sessionStep*6,sessionHour,2*sessionHour,3*sessionHour,4*sessionHour,6*sessionHour,12*sessionHour,sessionDay],step=steps.find(s=>s>=span/6)??sessionDay;
+ const ticks=[start];for(let t=start+step;t<end;t+=step)ticks.push(t);
+ if(end-ticks.at(-1)>=step*.65)ticks.push(end);return ticks;
+}
+// Compress only long, genuinely unobserved gaps. A visible break and the
+// inverse mapping preserve real timestamps, hover semantics and the scale of
+// recorded intervals; no price/volume sample is invented or connected.
+function sessionAxis(arr,idx,vi,start,end){
+ const obs=[...new Set(arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0).map(r=>r[0]))];
+ const gaps=[];let removed=0;
+ for(let i=1;i<obs.length;i++){
+  const from=obs[i-1],to=obs[i],duration=to-from;
+  if(duration<=2*sessionHour)continue;
+  const keep=Math.min(sessionHour/3,duration),a=from-start-removed,b=a+keep;
+  gaps.push({from,to,duration,keep,a,b,removedBefore:removed});
+  removed+=duration-keep;
+ }
+ const span=end-start-removed;
+ const offset=t=>{
+  let n=t-start;
+  for(const g of gaps){if(t<=g.from)break;if(t<g.to)return g.a+(t-g.from)/g.duration*g.keep;n-=g.duration-g.keep}
+  return n;
+ };
+ const X=t=>58+offset(t)/span*790;
+ const unproject=x=>{
+  const n=(x-58)/790*span;
+  let add=0;
+  for(const g of gaps){if(n<g.a)break;if(n<=g.b)return g.from+(n-g.a)/g.keep*g.duration;add+=g.duration-g.keep}
+  return start+n+add;
+ };
+ // Tick labels remain actual local times. Do not place labels in breaks.
+ const ticks=(()=>{
+  if(!gaps.length)return sessionTicks(start,end);
+  const step=[sessionStep*3,sessionStep*6,sessionHour,2*sessionHour,3*sessionHour,4*sessionHour,6*sessionHour,12*sessionHour,sessionDay].find(s=>s>=span/6)??sessionDay;
+  const intervals=[];let a=start;
+  for(const g of gaps){intervals.push([a,g.from]);a=g.to}
+  intervals.push([a,end]);
+  const candidates=[];
+  for(const [lo,hi] of intervals){
+   candidates.push(lo);
+   for(let t=Math.ceil(lo/step)*step;t<=hi;t+=step)candidates.push(t);
+   candidates.push(hi);
+  }
+  const sorted=[...new Set(candidates)].sort((a,b)=>a-b),out=[];
+  for(const t of sorted)if(!out.length||X(t)-X(out.at(-1))>=98)out.push(t);
+  if(!out.length)out.push(start);
+  return out;
+ })();
+ return {span,gaps,X,unproject,ticks,gapAt:x=>gaps.find(g=>x>X(g.from)&&x<X(g.to))};
+}
+const sessionUp="#ff637d",sessionDown="#37cfb0",sessionNeutral="#aebdce",sessionMeanColor="#a2a9b3";
+function sessionSegments(rows,idx){
+ const out=[];let seg=[];
+ for(const r of rows){if(seg.length&&r[0]-seg.at(-1)[0]>2*sessionStep){out.push(seg);seg=[]}seg.push([r[0],r[idx]])}
+ if(seg.length)out.push(seg);return out;
+}
+// A baseline crossing only splits connected drawing geometry; it never adds a synthetic observation.
+function sessionColoredRuns(seg,base){
+ const pieces=[];
+ for(let i=1;i<seg.length;i++){
+  const a=seg[i-1],b=seg[i],da=a[1]-base,db=b[1]-base;
+  if(da*db<0){const cut=[a[0]+(b[0]-a[0])*(-da)/(db-da),base];pieces.push({side:Math.sign(da),points:[a,cut]},{side:Math.sign(db),points:[cut,b]})}
+  else pieces.push({side:Math.sign(da||db),points:[a,b]});
+ }
+ const merged=[];for(const p of pieces){const m=merged.at(-1);if(m?.side===p.side)m.points.push(p.points[1]);else merged.push({side:p.side,points:[...p.points]})}
+ return merged;
+}
+function sessionMeanRows(rows,idx){
+ let sum=0,n=0;return rows.map(r=>{sum+=r[idx];return [r[0],sum/++n]});
+}
+function sessionPriceColor(v,base){return v>base?sessionUp:v<base?sessionDown:sessionNeutral}
+function renderSessionChart(feed,side){
+ sessionFeed=feed;sessionSide=side;const box=document.getElementById("sessionChart"),desc=document.getElementById("sessionDesc"),hover=document.getElementById("sessionHover");if(!box)return;box.replaceChildren();box.onpointermove=null;box.onpointerleave=null;sessionHover=null;if(hover)hover.textContent="";if(!feed||!Number.isFinite(feed.quoteAt)){if(desc)desc.textContent="尚無有效觀測";box.append(sessionSVG("text",{x:450,y:150,fill:"#9eb1c6","text-anchor":"middle"},"等待本機行情"));return}
+ const lastDay=sessionDayStart(feed.quoteAt),requestedStart=lastDay-(sessionDays-1)*sessionDay,idx=side==="inverse"?2:1,vi=side==="inverse"?4:3,arr=sessionRows(feed).filter(r=>Array.isArray(r)&&Number.isFinite(r[0])&&r[0]>=requestedStart&&r[0]<=feed.quoteAt).sort((a,b)=>a[0]-b[0]),rows=arr.filter(r=>Number.isFinite(r[idx]));
+ const selectedLabel="所選 "+sessionDate(requestedStart).slice(0,5)+" – "+sessionDate(feed.quoteAt);
+ if(!rows.length){if(desc)desc.textContent=selectedLabel+" ｜ 尚無有效價格觀測，缺 "+sessionDays+" 日";box.append(sessionSVG("text",{x:450,y:150,fill:"#9eb1c6","text-anchor":"middle"},"資料不足，留白"));return}
+ const {start,end,first,last:actualEnd}=sessionExtent(arr,idx,vi),observedFirst=rows[0][0],observedLast=rows.at(-1)[0],observedDays=new Set(rows.map(r=>sessionDayStart(r[0]))).size,missingDays=Math.max(0,sessionDays-observedDays),gapCount=rows.slice(1).filter((r,i)=>r[0]-rows[i][0]>2*sessionStep).length;
+ // Reference the last verified daily close before the first actually observed price day, not a fabricated close on an empty requested day.
+ const daily=(feed.daily||[]).filter(b=>b.side===side&&Number.isFinite(b.c)&&Number.isFinite(b.t)&&b.t<sessionDayStart(observedFirst)&&(b.season==null||feed.season==null||b.season===feed.season)&&(side!=="inverse"||!b.seriesId||!feed.inverseSeriesId||b.seriesId===feed.inverseSeriesId)).sort((a,b)=>a.t-b.t),prior=daily.at(-1),base=prior?.c??rows[0][idx],vals=[base,...rows.map(r=>r[idx])],lo=Math.min(...vals),hi=Math.max(...vals),mid=(lo+hi)/2;
+ // A small but economically meaningful minimum vertical scale prevents tiny feed fluctuations looking like dramatic swings.
+ const pad=Math.max(.10,Math.abs(mid)*.0015,(hi-lo)*.13,(Math.abs(mid)*.005-(hi-lo))/2),max=Math.max(1,...arr.map(r=>Number.isFinite(r[vi])?r[vi]:0)),axis=sessionAxis(arr,idx,vi,start,end),{X}=axis,Y=v=>232-(v-lo+pad)/(hi-lo+2*pad)*194,V=n=>329-n/max*64;
+ const baseLabel=prior?"前觀測日末價 "+sessionDate(prior.t).slice(0,5)+" "+sessionFmt(base):"首筆觀測基準 "+sessionDate(observedFirst)+" "+sessionFmt(base);
+ if(desc)desc.textContent=selectedLabel+" ｜ 價格實際觀測 "+sessionDate(observedFirst)+" – "+sessionDate(observedLast)+" ｜ "+observedDays+"/"+sessionDays+" 日有價格"+(missingDays?"，缺 "+missingDays+" 日":"")+" ｜ "+baseLabel+" ｜ 5分鐘快照"+(gapCount?"；中間缺觀測時段留白":"；缺資料留白")+(axis.gaps.length?"，超過2小時缺口以 // 壓縮（"+axis.gaps.length+" 處，非等距時間軸）":"");
+ box.append(sessionSVG("line",{x1:58,x2:75,y1:15,y2:15,stroke:sessionUp,"stroke-width":2}),sessionSVG("line",{x1:75,x2:92,y1:15,y2:15,stroke:sessionDown,"stroke-width":2}),sessionSVG("text",{x:98,y:19,fill:"#d3dce8","font-size":12},"觀測價"),sessionSVG("line",{x1:174,x2:197,y1:15,y2:15,stroke:sessionMeanColor,"stroke-width":1.6}),sessionSVG("text",{x:203,y:19,fill:sessionMeanColor,"font-size":12},"觀測均價（等權，非 VWAP）"),sessionSVG("line",{x1:409,x2:432,y1:15,y2:15,stroke:"#adbac9","stroke-dasharray":"4 3"}),sessionSVG("text",{x:438,y:19,fill:"#a8b9ce","font-size":12},"基準 "+sessionFmt(base)));
+ for(let i=0;i<5;i++){const v=lo-pad+(hi-lo+2*pad)*i/4,y=Y(v);box.append(sessionSVG("line",{x1:58,x2:848,y1:y,y2:y,stroke:"#2d3a4b"}),sessionSVG("text",{x:48,y:y+4,fill:sessionPriceColor(v,base),"text-anchor":"end","font-size":12},sessionFmt(v)))}
+ const showDate=sessionDayStart(start)!==sessionDayStart(end);for(const t of axis.ticks){const x=X(t);box.append(sessionSVG("line",{x1:x,x2:x,y1:32,y2:329,stroke:"#253344"}),sessionSVG("text",{x,y:250,fill:"#a8b9ce","font-size":12,"text-anchor":"middle"},showDate?sessionDate(t):sessionDate(t).slice(-5)))}
+ // Mark the omitted wall-clock duration across both price and volume panels.
+ for(const g of axis.gaps){
+  const l=X(g.from),r=X(g.to),x=(l+r)/2,diff=g.duration/sessionHour,label=diff>=24?(diff/24).toFixed(1)+"日":diff.toFixed(1)+"時";
+  box.append(sessionSVG("line",{x1:x,x2:x,y1:32,y2:329,stroke:"#637589","stroke-dasharray":"2 5","stroke-opacity":.65,"data-role":"session-gap"}),sessionSVG("path",{d:"M"+(x-7)+",239 l5,-10 m3,10 l5,-10 M"+(x-7)+",334 l5,-10 m3,10 l5,-10",stroke:"#c2cedb","stroke-width":1.6,fill:"none","data-role":"session-break"}),sessionSVG("text",{x,y:37,fill:"#a8b9ce","font-size":10,"text-anchor":"middle","paint-order":"stroke",stroke:"#17222f","stroke-width":3,"data-role":"session-gap-label"},"缺 "+label))
+ }
+ const segments=sessionSegments(rows,idx),runs=segments.flatMap(s=>sessionColoredRuns(s,base)),coord=p=>X(p[0])+","+Y(p[1]);
+ for(const run of runs){if(run.side===0)continue;const ps=run.points,c=run.side>0?sessionUp:sessionDown;box.append(sessionSVG("polygon",{points:[X(ps[0][0])+","+Y(base),...ps.map(coord),X(ps.at(-1)[0])+","+Y(base)].join(" "),fill:c,"fill-opacity":.16,stroke:"none","data-role":"price-area"}))}
+ box.append(sessionSVG("line",{x1:58,x2:848,y1:Y(base),y2:Y(base),stroke:"#adbac9","stroke-dasharray":"5 4","data-role":"baseline"}));
+ for(const run of runs){const color=run.side>0?sessionUp:run.side<0?sessionDown:sessionNeutral;box.append(sessionSVG("polyline",{points:run.points.map(coord).join(" "),fill:"none",stroke:color,"stroke-width":2.2,"stroke-linejoin":"round","stroke-linecap":"round","data-role":"price-line"}))}
+ for(const seg of segments)if(seg.length===1)box.append(sessionSVG("circle",{cx:X(seg[0][0]),cy:Y(seg[0][1]),r:2.8,fill:sessionPriceColor(seg[0][1],base),"data-role":"price-point"}));
+ // Equal-weight mean of valid five-minute price snapshots inside the selected interval.
+ // The gray path, like the price path, is discontinuous through missing intervals.
+ const mean=sessionMeanRows(rows,idx);let meanPath="",prev=null;
+ for(const p of mean){meanPath+=(prev&&p[0]-prev[0]<=2*sessionStep?" L":" M")+coord(p);prev=p}
+ box.append(sessionSVG("path",{d:meanPath.trim(),fill:"none",stroke:sessionMeanColor,"stroke-width":1.45,"stroke-linecap":"round","stroke-linejoin":"round","data-role":"observation-mean"}));
+ const hiRow=rows.reduce((a,b)=>b[idx]>a[idx]?b:a),loRow=rows.reduce((a,b)=>b[idx]<a[idx]?b:a);
+ function mark(r,label,dy){const x=X(r[0]),y=Y(r[idx]),align=x>770?"end":"start",tx=align==="end"?x-7:x+7;
+  box.append(sessionSVG("circle",{cx:x,cy:y,r:3.1,fill:sessionPriceColor(r[idx],base),stroke:"#17222f","stroke-width":1.2,"data-role":"extreme"}),sessionSVG("text",{x:tx,y:y+dy,fill:"#e2edf6","font-size":12,"text-anchor":align,"paint-order":"stroke",stroke:"#101821","stroke-width":3,"stroke-linejoin":"round"},label+" "+sessionFmt(r[idx])))
+ }
+ if(hiRow[idx]===loRow[idx])mark(hiRow,"高低", -9);else{mark(hiRow,"高", -9);mark(loRow,"低",14)}
+ box.append(sessionSVG("line",{x1:58,x2:848,y1:329,y2:329,stroke:"#52657a"}),sessionSVG("text",{x:58,y:270,fill:"#efc56c","font-size":12},"觀測成交量（股）"));
+ const width=Math.max(1,Math.min(6,790*sessionStep/axis.span*.75));for(const r of arr)if(Number.isFinite(r[vi])&&r[vi]>0)box.append(sessionSVG("rect",{x:X(r[0])-width/2,y:V(r[vi]),width,height:329-V(r[vi]),fill:"#f0b94f"}));
+ const haveVolume=arr.some(r=>Number.isFinite(r[vi]));box.append(sessionSVG("text",{x:48,y:333,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},"0"),sessionSVG("text",{x:48,y:268,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},haveVolume?max:"—"),sessionSVG("text",{x:848,y:350,fill:"#a8b9ce","font-size":11,"text-anchor":"end"},haveVolume?"認股＋同檔換倉，非對戰場次":"等待新版同步成交量"));
+ const last=rows.at(-1),meanByTime=new Map(mean),volumeSum=arr.reduce((s,r)=>s+(Number.isFinite(r[vi])?r[vi]:0),0),partialVolume=haveVolume&&arr.some(r=>!Number.isFinite(r[vi])),summary="末筆 "+sessionDate(last[0])+" ｜ "+sessionFmt(last[idx])+" 點 ｜ 高 "+sessionFmt(hiRow[idx])+" · 低 "+sessionFmt(loRow[idx])+" ｜ 觀測均價 "+sessionFmt(mean.at(-1)[1])+" ｜ 已記錄觀測量 "+(haveVolume?volumeSum.toLocaleString("zh-TW")+" 股"+(partialVolume?"（部分）":""):"—");
+ box.append(sessionSVG("circle",{cx:X(last[0]),cy:Y(last[idx]),r:3.5,fill:sessionPriceColor(last[idx],base),stroke:"#e2edf6","stroke-width":.75,"data-role":"last-price"}));if(hover)hover.textContent=summary;
+ sessionHover={rows,arr,idx,vi,start,end,requestedStart,first,actualEnd,observedFirst,observedLast,missingDays,gapCount,X,axis,feed,mean};box.onpointermove=e=>{const r=box.getBoundingClientRect(),px=(e.clientX-r.left)*900/r.width;if(px<58||px>848)return;const gap=axis.gapAt(px);if(gap){if(hover)hover.textContent=sessionDate(gap.from)+" – "+sessionDate(gap.to)+" ｜ 缺觀測／壓縮時間缺口";return}const t=axis.unproject(px),obs=arr.filter(r=>Number.isFinite(r[idx])||Number.isFinite(r[vi])&&r[vi]>0),p=obs.reduce((a,b)=>Math.abs(b[0]-t)<Math.abs(a[0]-t)?b:a),before=obs.findLast(r=>r[0]<=t),after=obs.find(r=>r[0]>=t),missing=before&&after&&after[0]-before[0]>2*sessionStep&&Math.abs(p[0]-t)>sessionStep/2;if(hover)hover.textContent=missing||Math.abs(p[0]-t)>2*sessionStep?sessionDate(t)+" ｜ 缺觀測":sessionDate(p[0])+" ｜ "+sessionFmt(p[idx])+" 點 ｜ 觀測均價 "+sessionFmt(meanByTime.get(p[0]))+" ｜ 觀測量 "+(Number.isFinite(p[vi])?p[vi]+" 股":"—")};box.onpointerleave=()=>{if(hover)hover.textContent=summary}
+}
+function initSessionChart(){document.querySelectorAll("[data-session-days]").forEach(b=>b.onclick=()=>{sessionDays=+b.dataset.sessionDays;document.querySelectorAll("[data-session-days]").forEach(x=>x.classList.toggle("active",x===b));renderSessionChart(sessionFeed,sessionSide)})}
+
+/* V19: desktop quote/K-line tabs and observed order-flow summary. No order book is fabricated. */
+let marketViewMode="quote";
+function marketURL(s,m){
+ const u=new URL(location.href);
+ if(s==="inverse")u.searchParams.set("instrument","inverse");else u.searchParams.delete("instrument");
+ if(m==="kline")u.searchParams.set("view","kline");else u.searchParams.delete("view");
+ return u.pathname+u.search+u.hash;
+}
+function showMarket(s,m){
+ side=s;marketViewMode=m;
+ const q=$("quoteView"),k=$("klineView"),qb=$("quoteTab"),kb=$("klineTab");if(!q||!k||!qb||!kb)return;
+ q.hidden=m!=="quote";k.hidden=m!=="kline";qb.classList.toggle("active",m==="quote");kb.classList.toggle("active",m==="kline");qb.setAttribute("aria-selected",String(m==="quote"));kb.setAttribute("aria-selected",String(m==="kline"));
+ for(const [id,v] of [["mobileQuote","quote"],["mobileKline","kline"]]){const a=$(id);if(!a)continue;a.href=marketURL(s,v);if(m===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
+}
+function navigateMarket(s,m){
+ if(s===side&&m===marketViewMode)return;
+ history.pushState(null,"",marketURL(s,m));showMarket(s,m);render();
+}
+function readMarketLocation(){
+ const p=new URLSearchParams(location.search);showMarket(p.get("instrument")==="inverse"?"inverse":"long",p.get("view")==="kline"?"kline":"quote");render();
+}
+function initMarketView(){
+ $("quoteTab").onclick=()=>navigateMarket(side,"quote");$("klineTab").onclick=()=>navigateMarket(side,"kline");
+ for(const [id,v] of [["mobileQuote","quote"],["mobileKline","kline"]]){const a=$(id);if(a)a.onclick=e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();navigateMarket(side,v);window.scrollTo({top:0,behavior:"smooth"})}}
+ window.addEventListener("popstate",readMarketLocation);readMarketLocation();
+}
+function renderMarketStats(d,side){
+ if(!d)return;
+ const get=id=>document.getElementById(id),put=(id,val)=>{const n=get(id);if(n)n.textContent=val},fmt=n=>Number.isFinite(n)?n.toFixed(2):"—",num=n=>Number.isFinite(n)?n.toLocaleString("zh-TW"):"—";
+ const t=Number.isFinite(d.quoteAt)?d.quoteAt:d.observedAt,day=Number.isFinite(t)?Math.floor((t+28800000)/86400000)*86400000-28800000:null,bar=(d.daily||[]).filter(b=>b.side===side&&b.t===day).at(-1);
+ put("marketTime",Number.isFinite(d.observedAt)?new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(d.observedAt)):"—");put("marketOpen",fmt(bar?.o));put("marketHigh",fmt(bar?.h));put("marketLow",fmt(bar?.l));put("marketAmplitude",bar?.o>0?fmt((bar.h-bar.l)/bar.o*100)+"%":"—");
+ const v=d[side]||{},buy=Number.isFinite(v.buy)?v.buy:null,sell=Number.isFinite(v.sell)?v.sell:null,total=buy!==null&&sell!==null?buy+sell:null;put("marketVolume",num(v.volume));put("marketBuy",num(buy)+" 股");put("marketSell",num(sell)+" 股");
+ const strip=get("marketFlowStrip"),b=get("marketBuyBar"),s=get("marketSellBar");if(strip&&b&&s){strip.classList.toggle("empty-flow",!(total>0));b.setAttribute("style","width:"+(total>0?(buy/total*100)+"%":"0%"));s.setAttribute("style","width:"+(total>0?(sell/total*100)+"%":"0%"));b.textContent=total>0?(buy/total*100).toFixed(1)+"%":"";s.textContent=total>0?(sell/total*100).toFixed(1)+"%":""}
+ put("marketFlowNote",total===0?"本日尚無認股／轉倉成交":total===null?"等待成交資料":"實際觀測流入／流出占比（非委託簿）");
+}
+function marketChangeText(price,pct){
+ if(!Number.isFinite(price)||!Number.isFinite(pct)||1+pct/100<=0)return "—";
+ const base=price/(1+pct/100),diff=price-base,sign=n=>Math.abs(n)<.005?"0.00":(n>0?"+":"")+n.toFixed(2);
+ return (pct>0?"▲ ":pct<0?"▼ ":"")+sign(diff)+" ("+sign(pct)+"%)";
+}
+
+document.querySelectorAll("[data-history-days]").forEach(b=>b.onclick=()=>{rangeDays=+b.dataset.historyDays;minutes=1440;document.querySelectorAll("[data-history-days]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("[data-min]").forEach(x=>x.classList.toggle("active",+x.dataset.min===1440));render()});initMarketView();initSessionChart();load();setInterval(load,15000)
+</script></html>
