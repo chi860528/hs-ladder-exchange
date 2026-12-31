@@ -95,3 +95,9 @@ test('NAGI2 recognition volume is anonymous and never affects prices',()=>{
  const s=t+1000,source={...link(base.leveraged.lastUnderlying,s,159),nagi2:{holders:2,units:1000,volume:1000,events:2,at:s,privateUid:'ignore'}};
  let next=advance(seed,base,{},source,s+1,{fairness:true,formalOpen:true});approx(next.leveraged.price,base.leveraged.price);assert.deepEqual(publicSummary(seed,next).linked.recognition,{holders:2,units:1000,volume:1000,events:2,at:s});
 });
+test("derivative cheering is display-only, sanitizes and never changes index/leveraged prices",()=>{
+ const at=seed.baseAt+1000,prev=init();const support={enabled:true,listening:true,at,nextReset:at+600000,symbols:{NAGIL:{up:12,down:3,accounts:15,pressure:.35,adjustment:0,uid:'NOT_PUBLIC'}}};
+ const a=advance(seed,prev,exact(at),{...link(underlying*1.02,at),support},at+1),b=advance(seed,prev,exact(at),link(underlying*1.02,at),at+1);
+ assert.equal(a.leveraged.price,b.leveraged.price);assert.deepEqual(readIndices(seed,a),readIndices(seed,b));assert.equal(publicSummary(seed,a).linked.support.up,12);assert(!JSON.stringify(publicSummary(seed,a).linked.support).includes('NOT_PUBLIC'));
+ const invalid=structuredClone(support);invalid.symbols.NAGIL.adjustment=.01;const c=advance(seed,prev,exact(at),{...link(underlying*1.02,at),support:invalid},at+1);assert.equal(publicSummary(seed,c).linked.support,null)
+});
