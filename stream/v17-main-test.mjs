@@ -10,5 +10,5 @@ runInNewContext(h.match(/<script>([\s\S]+)<\/script>/)[1],{document,location:{hr
 await new Promise(r=>setTimeout(r,25));
 const chart=nodes.get("chart");let c=chart.children.filter(x=>x.tag==="rect"&&x["data-source"]);assert(c.length===24,"main chart should show 22 historical + 2 current candles");assert(nodes.get("ohlc").textContent.includes("2 根共同計價K"));assert(nodes.get("chartNote").textContent.includes("均線各自計算"));assert(!chart.children.some(x=>x.tag==="line"&&x["stroke-dasharray"]==="6 4"));assert.equal(nodes.get("price").textContent,"151.80");
 nodes.get("inverseBtn").onclick();assert(nodes.get("ohlc").textContent.includes("歷史回算 22 根"));assert(nodes.get("chartNote").textContent.includes("非反1實際成交"));assert(chart.children.filter(x=>x.tag==="rect"&&x["data-source"]).length===24);
-allTabs["[data-min]"].find(x=>x.dataset.min==="43200").onclick();assert(nodes.get("chartNote").textContent.includes("月K"));nodes.get("longBtn").onclick();assert(nodes.get("chartNote").textContent.includes("月K"));
-console.log("PASS V18 main chart: 30-day default, AP reference and inverse backtest, no divider, monthly mode, actual price unchanged");
+assert(!allTabs["[data-min]"].some(x=>x.dataset.min==="43200"));nodes.get("longBtn").onclick();assert(nodes.get("chartNote").textContent.includes("近30日"));
+console.log("PASS V18 main chart: 30-day default, AP reference and inverse backtest, no divider, month button removed, actual price unchanged");

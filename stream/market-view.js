@@ -1,9 +1,9 @@
 /* V19: desktop quote/K-line tabs and observed order-flow summary. No order book is fabricated. */
-let marketViewMode="kline";
+let marketViewMode="quote";
 function initMarketView(){
  const q=document.getElementById("quoteView"),k=document.getElementById("klineView"),qb=document.getElementById("quoteTab"),kb=document.getElementById("klineTab");if(!q||!k||!qb||!kb)return;
  const show=m=>{marketViewMode=m;q.hidden=m!=="quote";k.hidden=m!=="kline";qb.classList.toggle("active",m==="quote");kb.classList.toggle("active",m==="kline");qb.setAttribute("aria-selected",String(m==="quote"));kb.setAttribute("aria-selected",String(m==="kline"))};
- qb.onclick=()=>show("quote");kb.onclick=()=>show("kline");show(new URLSearchParams(location.search).get("view")==="quote"?"quote":"kline");
+ qb.onclick=()=>show("quote");kb.onclick=()=>show("kline");show(new URLSearchParams(location.search).get("view")==="kline"?"kline":"quote");
 }
 function renderMarketStats(d,side){
  if(!d)return;
