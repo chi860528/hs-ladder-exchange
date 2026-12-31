@@ -50,7 +50,7 @@ export default {
  async fetch(req,env,ctx){
   const url=new URL(req.url),path=url.pathname;
   if(req.method!=='GET')return json({error:'read only'},405);
-  if(path==='/')return new Response(PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
+  if(path==='/'||path==='/stock/NAGI2')return new Response(PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
   if(path==='/api/summary'){
    const cacheKey=new Request(url.origin+'/api/summary');const cache=globalThis.caches?.default;const hit=cache?await cache.match(cacheKey):null;if(hit)return hit;
    try{const state=await loadState(env),out=publicSummary(SEED,state);out.storage='connected';out.collector=Date.now()-state.lastAt<12*60000?'recent':'stale';if(out.collector==='stale'){for(const v of Object.values(out.indices)){v.status='paused';v.activeCount=0;v.coverage=0;}out.linked.status='stale';}const response=json(out);if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));return response}
