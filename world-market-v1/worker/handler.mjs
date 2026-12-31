@@ -9,6 +9,18 @@ import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIA
 const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
 const err=e=>String(e?.message||e).slice(0,100);
+// An old successful poll still has real historical prices but cannot testify
+// to currently live ranks, breadth, or market coverage.
+export function markPublicStale(out){
+ out.collector='stale';
+ for(const v of Object.values(out.indices)){v.status='paused';v.activeCount=0;v.partialCount=0;v.coverage=0;v.up=0;v.down=0;v.flat=0}
+ for(const m of out.members){if(['active','partial','baseline'].includes(m.status)){m.status='stale';m.delta=0}
+  for(const r of Object.values(m.ranks||{}))if(['active','linked','baseline'].includes(r.status))r.status='stale';
+ }
+ for(const r of Object.values(out.regionObservations||{}))if(r.status==='observed')r.status='stale';
+ out.linked.status='stale';return out;
+}
+
 function dailyPoint(p){return Object.fromEntries(Object.entries(p.points).map(([k,x])=>[k,{o:x.v,h:x.v,l:x.v,c:x.v}]))}
 function mergeDay(old,p){const d=old||{};for(const [k,x] of Object.entries({...p.points,...(p.leveraged?{NAGI2:p.leveraged}:{})})){
  const v=x.v,listed=k==='NAGI2'&&x.phase==='listed';
@@ -75,8 +87,8 @@ export default {
   if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return new Response(PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
   if(path==='/api/summary'){
    const cacheKey=new Request(url.origin+'/api/summary');const cache=globalThis.caches?.default;const hit=cache?await cache.match(cacheKey):null;if(hit)return hit;
-   try{const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state);out.storage='connected';out.collector=Date.now()-state.lastAt<12*60000?'recent':'stale';if(out.collector==='stale'){for(const v of Object.values(out.indices)){v.status='paused';v.activeCount=0;v.coverage=0;}out.linked.status='stale';}const response=json(out);if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));return response}
-   catch(e){const out=publicSummary(SEED,INITIAL);out.storage='fallback';out.collector='stale';for(const v of Object.values(out.indices)){v.status='paused';v.activeCount=0;v.coverage=0;}out.linked.status='stale';return json(out)}
+   try{const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state);out.storage='connected';out.collector=Date.now()-state.lastAt<12*60000?'recent':'stale';if(out.collector==='stale')markPublicStale(out);const response=json(out);if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));return response}
+   catch(e){const out=publicSummary(SEED,INITIAL);out.storage='fallback';return json(markPublicStale(out))}
   }
   if(path==='/api/history'){const range=url.searchParams.get('range')==='5'?5:1,key=new Request(url.origin+'/api/history?range='+range),cache=globalThis.caches?.default,hit=cache?await cache.match(key):null;if(hit)return hit;const response=json(await history(env,range));if(cache&&ctx)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));return response}
   if(path==='/health')try{const c=await loadMarketContext(env),s=c.state;return json({ok:true,asOf:s.lastAt,regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError})}catch{return json({ok:false},503)}

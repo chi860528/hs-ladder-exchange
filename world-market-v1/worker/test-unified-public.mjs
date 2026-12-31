@@ -29,3 +29,9 @@ test('old/future/oversized inputs safely reject or mark stale',async()=>{
  assert.throws(()=>sanitizeLinkedMarket(valid(now+10001),now));
  const v=await(await linkedMarketRoute(url,null,{fetcher:async()=>new Response('x'.repeat(512001)),now,cache:mockCache()})).json();assert.deepEqual(v,{syncedAt:null,feed:null});
 });
+test('collector outage preserves actual prices but never current breadth or active constituent ranks',async()=>{
+ const {markPublicStale}=await import('./handler.mjs');
+ const d={collector:'recent',indices:{KRMI:{status:'partial',level:7100,activeCount:1,partialCount:1,coverage:.014,up:1,down:0,flat:0}},members:[{status:'partial',normalized:103,delta:3,ranks:{AP:{status:'active',rank:1,season:159,at:now},NA:{status:'linked',rank:109,season:158,at:now-1000}}}],regionObservations:{AP:{status:'observed',at:now,season:159,rows:5}},linked:{status:'active',price:54.08}};
+ const y=markPublicStale(d);assert.equal(y.indices.KRMI.status,'paused');assert.equal(y.indices.KRMI.level,7100);assert.deepEqual([y.indices.KRMI.up,y.indices.KRMI.down,y.indices.KRMI.flat,y.indices.KRMI.activeCount,y.indices.KRMI.partialCount,y.indices.KRMI.coverage],[0,0,0,0,0,0]);assert.equal(y.members[0].normalized,103);assert.equal(y.members[0].delta,0);assert.equal(y.members[0].status,'stale');assert.equal(y.members[0].ranks.AP.rank,1);assert.equal(y.members[0].ranks.AP.at,now);assert.equal(y.members[0].ranks.AP.status,'stale');assert.equal(y.members[0].ranks.NA.status,'stale');assert.equal(y.regionObservations.AP.status,'stale');assert.equal(y.linked.price,54.08);
+ const cold=await(await handler.fetch(new Request(url.origin+'/api/summary'),{},null)).json();assert.equal(cold.collector,'stale');assert.ok(Object.values(cold.indices).every(x=>x.activeCount===0&&x.up===0&&x.down===0&&x.flat===0));assert.ok(cold.members.every(x=>!['active','partial','baseline'].includes(x.status)));
+});
