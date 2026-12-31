@@ -1,3 +1,8 @@
+import {marginPolicyRequest,normalizeMarginPolicy,updateMarginPolicy,renderMarginPolicy,daytradePolicyRequest,normalizeDaytrade,updateDaytradePolicy,riskQueueRequest,normalizeRiskQueue} from "./margin-policy-ui.mjs";
+import {localCreditAliases,newCreditAudit,validateCreditAudit,submitCreditGrant,creditRequest,renderCredits} from "./credit-broker-ui.mjs";
+import {findSupportReward,newSupportLedger,validateSupportLedger,setSupportListening,recordSupport,supportSummary} from "./support-ledger.mjs";
+import {newGapLog,validateGapLog,appendGap,checkpointGap,reviewGap} from "./gap-log.mjs";
+import {renderSupportAdmin} from "./support-admin.mjs";
 import {brokerRequest,normalizeRecognitionQueue,processRecognition,renderRecognitionQueue} from "./recognition-broker.mjs";
 import {markSeasonClose,continuityState,continuityView,restoreLastQuote} from "./continuity.mjs";
 import {searchRegional} from "./rank-search.mjs";
@@ -51,6 +56,20 @@ try{const roots=readdirSync(dir).filter(x=>/^twitch-\d+-nagi2\.json$/.test(x));i
 function saveProduct(next){if(!productFile||!next)return;validateNagi2Ledger(next);writeFileSync(productFile+".tmp",JSON.stringify(next,null,2),{mode:0o600});renameSync(productFile+".tmp",productFile);productLedger=next}
 function loadProduct(b,units){if(productLedger&&productLedger.broadcasterId!==b)throw Error("正2頻道不符");if(!productLedger&&!Object.keys(units).length)return;productFile=resolve(dir,"twitch-"+b+"-nagi2.json");saveProduct(bindNagi2Rewards(productLedger??newNagi2Ledger(b),units))}
 async function pollProduct(){if(productBusy)return;productBusy=true;try{const r=await fetch("https://hs-global-indices.chi860528.workers.dev/api/summary",{signal:AbortSignal.timeout(8000),cache:"no-store"});const mark=r.ok?nagi2Mark(await r.json()):null;productMark=mark;if(productLedger&&mark){const x=settleNagi2(productLedger,mark);if(x.count)saveProduct(x.ledger)}}catch{productMark=null}finally{productBusy=false}}
+let supportLedger=null,supportFile=null,supportUnsafe=false,gapLog=newGapLog(),gapUnsafe=false;
+const gapFile=resolve(dir,"nagi-event-gap-v1.json");
+try{const f=readdirSync(dir).filter(x=>/^twitch-\d+-support\.json$/.test(x));if(f.length>1)throw Error("多個應援名冊");if(f.length){supportFile=resolve(dir,f[0]);supportLedger=validateSupportLedger(JSON.parse(readFileSync(supportFile,"utf8")));if(f[0]!=="twitch-"+supportLedger.broadcasterId+"-support.json"||file&&ledger.broadcasterId!==supportLedger.broadcasterId)throw Error("應援名冊頻道不符")}}catch{supportUnsafe=true;supportLedger=null;console.warn("應援名冊異常，停用應援；原股東資料不受影響")}
+function saveSupport(next){if(supportUnsafe||!supportFile)throw Error("應援名冊不可寫");validateSupportLedger(next);writeFileSync(supportFile+".tmp",JSON.stringify(next,null,2),{mode:0o600});renameSync(supportFile+".tmp",supportFile);supportLedger=next}
+function saveGap(next){if(gapUnsafe)throw Error("斷線稽核資料需人工處理");validateGapLog(next);writeFileSync(gapFile+".tmp",JSON.stringify(next,null,2),{mode:0o600});renameSync(gapFile+".tmp",gapFile);gapLog=next}
+try{if(existsSync(gapFile)){gapLog=validateGapLog(JSON.parse(readFileSync(gapFile,"utf8")));saveGap(appendGap(gapLog,"本機程式重新啟動；停機區間可能漏接"))}else{saveGap(appendGap(gapLog,"首次建立斷線稽核；先前停機區間無法自動核對"))}}catch{gapUnsafe=true;console.warn("斷線稽核資料異常，請保留原始檔並人工檢查")}
+function logGap(reason){try{saveGap(appendGap(gapLog,reason))}catch{gapUnsafe=true;console.warn("斷線稽核無法寫入；請人工核對")}}
+function markGapCheckpoint(){try{saveGap(checkpointGap(gapLog))}catch{gapUnsafe=true}}
+setInterval(()=>{if(token&&config&&connection.includes("官方監聽中"))markGapCheckpoint()},60*1000);
+function configuredSupport(b){return !supportUnsafe&&!gapUnsafe&&supportLedger?.broadcasterId===b&&supportLedger.listening&&findSupportReward(rewards,supportLedger.rewardId)?supportLedger.rewardId:null}
+let creditAudit=newCreditAudit(),creditUnsafe=false,creditBusy=false;
+const creditFile=resolve(dir,"nagi-credit-grant-audit-v1.json");
+try{if(existsSync(creditFile))creditAudit=validateCreditAudit(JSON.parse(readFileSync(creditFile,"utf8")))}catch{creditUnsafe=true;console.warn("符文石發放稽核異常，停用免費發放")}
+function saveCreditAudit(next){if(creditUnsafe)throw Error("發放稽核不可寫");validateCreditAudit(next);writeFileSync(creditFile+".tmp",JSON.stringify(next,null,2),{mode:0o600});renameSync(creditFile+".tmp",creditFile);creditAudit=next}
 const random=()=>randomBytes(32).toString("base64url");
 const controlKey=random();
 const save=(candidate=ledger)=>{if(!file)return;writeFileSync(file+".tmp",JSON.stringify(candidate,null,2),{mode:0o600});renameSync(file+".tmp",file)};
@@ -77,15 +96,20 @@ async function helix(path,opts={}){if(!token)throw Error("請先授權");const s
 const sockets=createSocketManager({
  config:()=>config,canRetry:()=>Boolean(token&&config),
  subscribe:async body=>{const o=await helix("/eventsub/subscriptions",{method:"POST",body:JSON.stringify(body)});return o.data?.[0]},
- onStatus:text=>connection=text,onGap:()=>{},
- onEvent:data=>recordEvent(data)
+ onStatus:text=>{connection=text;if(text.includes("官方監聽中"))markGapCheckpoint()},onGap:reason=>logGap(reason),
+ onEvent:data=>{recordEvent(data);markGapCheckpoint()}
 });
-function halt(){sockets.stop()}
+function halt(){if(config&&token)logGap("主播重新授權／調整獎勵／停止監聽；可能有接收缺口");sockets.stop()}
 function connect(){sockets.start()}
 function commitQuote(projected){if(!projected)return;if(projected.changed){archiveDaily(projected.state);saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
 const marketModel=raw=>inverseState.marketModel==="v29"||raw?.season>158&&Date.now()>=Date.parse("2027-01-01T00:00:00+08:00")?"v29":"v22";
-function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:marketModel(n)}))}
+function supportView(){return supportLedger?{...supportLedger,listening:!!(supportLedger.listening&&config?.supportRewardId===supportLedger.rewardId&&!supportUnsafe&&!gapUnsafe&&connection.includes("官方監聽中"))}:null}
+function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:marketModel(n),support:supportView()}))}
 function recordEvent(data){
+ if(config?.supportRewardId===data?.reward?.id){
+  if(supportUnsafe||gapUnsafe||!supportLedger)return;
+  const result=recordSupport(supportLedger,data);if(result.ledger!==supportLedger){saveSupport(result.ledger);if(result.result==="counted"&&freshQuote(q))publishMarket(q,true)}return;
+ }
  if(config?.rewardProducts?.[data?.reward?.id]==="leveraged"){
   if(!productLedger)return;const now=Date.now(),allowed=Object.fromEntries(Object.entries(config.rewardUnits).filter(([id])=>config.rewardProducts[id]==="leveraged")),aliases=new Map(Object.values(ledger.events).map(e=>[e.uid,e.alias]));
   const result=recordNagi2(productLedger,{data,allowed,mark:productMark,now,legacyAliases:aliases});
@@ -98,12 +122,12 @@ function recordEvent(data){
  const next=structuredClone(ledger),r=ingest(next,data,config,q,now);
  if(["ignored","duplicate","conflict"].includes(r.result))return;
  let projected=null;
- if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,marketModel(q))}
+ if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,marketModel(q),supportView())}
  save(next);ledger=next;commitQuote(projected);
 }
 function settlePending(){
  const keys=Object.keys(ledger.events).filter(k=>ledger.events[k].state==="awaiting_quote").sort((a,b)=>(ledger.events[a].fulfilledAt||0)-(ledger.events[b].fulfilledAt||0));
- for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),marketModel(q));if(projected){save(next);ledger=next;commitQuote(projected)}}
+ for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),marketModel(q),supportView());if(projected){save(next);ledger=next;commitQuote(projected)}}
 }
 const hintRevision=Object.fromEntries(REGIONS.map(r=>[r,0]));let repoll=false;
 async function poll(){if(busy)return;busy=true;
@@ -131,7 +155,7 @@ poll();quoteTimer=setInterval(poll,60000);pollProduct();setInterval(pollProduct,
 async function publishPublic(){
  if(!publicKey||publicBusy||!q)return;publicBusy=true;
  const key=publicKey;
- try{const activity=activitySummary(ledger);const payload=makePublicFeed(q,inverseState,regionalStatus(regions),activity,freshQuote(q)?attribution(q,inverseState.points):null,freshQuote(q),intradaySeries(q,inverseState,activity));if(productLedger){const {holders,units,volume,events}=nagi2Stats(productLedger,productMark);payload.nagi2={holders,units,volume,events,at:Date.now()}}
+ try{const activity=activitySummary(ledger);const payload=makePublicFeed(q,inverseState,regionalStatus(regions),activity,freshQuote(q)?attribution(q,inverseState.points):null,freshQuote(q),intradaySeries(q,inverseState,activity));payload.support=supportSummary(supportView());if(productLedger){const {holders,units,volume,events}=nagi2Stats(productLedger,productMark);payload.nagi2={holders,units,volume,events,at:Date.now()}}
  const resp=await fetch(publicUrl+"/api/publish",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+key},body:JSON.stringify(payload),signal:AbortSignal.timeout(10000),redirect:"error"});
  if(publicKey===key)publicStatus=resp.ok?"已同步公開行情："+new Date().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):resp.status===401?"配對碼無效":"公開同步暫時失敗（"+resp.status+"）";
  if(resp.ok&&holderSecret&&publicKey===key){
@@ -157,6 +181,78 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="GET"&&u.pathname==="/api/ticker")return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q),regions:regionalStatus(regions),points:inverseState.points.slice(-120).map(({t,season,seriesId,long,inverse})=>({t,season,seriesId,long,inverse}))}),200,"application/json; charset=utf-8");
   if(req.method==="GET"&&u.pathname==="/api/quotes"){const activity=activitySummary(ledger);return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),breadthPoints:breadthPoints(inverseState,q),intraday:intradaySeries(q,inverseState,activity),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity,connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");}
   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname)){return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'))}
+  if(["GET","POST"].includes(req.method)&&u.pathname==="/admin/margin-policy"||req.method==="POST"&&u.pathname==="/admin/daytrade-policy"){
+   const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin=")),key=publicKey,broadcaster=config?.broadcasterId;
+   const authorized=()=>!!session&&session===adminSession&&!!token&&!!config&&config.broadcasterId===broadcaster&&ledger.broadcasterId===broadcaster&&publicKey===key;
+   if(!authorized()||cookie!=="nagi_admin="+session)return reply(res,"請先使用主播帳號登入並啟動監聽。",403,"text/plain");
+   const v=await ensureToken();if(!authorized()||v.user_id!==broadcaster)return reply(res,"授權已失效",403,"text/plain");
+   const read=()=>marginPolicyRequest(publicUrl,key);
+   if(req.method==="GET"){
+    const policy=normalizeMarginPolicy(await read());if(!authorized())throw Error("主播授權已失效");
+    const [daytrade,risk]=await Promise.all([daytradePolicyRequest(publicUrl,key).then(normalizeDaytrade).catch(()=>null),riskQueueRequest(publicUrl,key,u.searchParams.get("after")).then(normalizeRiskQueue).catch(()=>null)]);if(!authorized())throw Error("主播授權已失效");
+    return reply(res,renderMarginPolicy(policy,{key:controlKey,daytrade,risk,aliases:localCreditAliases(key,ledger,productLedger),notice:u.searchParams.get("done")==="1"?"已提交單一商品政策，請核對目前設定。":""}));
+   }
+   const f=await form(req);if(f.get("confirmed")!=="yes"||!authorized()||!/^\d+$/.test(f.get("revision")||""))throw Error("請明確確認商品設定");
+   if(u.pathname==="/admin/daytrade-policy"){
+    const enabled=f.getAll("enabled");if(enabled.length>1||enabled.length===1&&enabled[0]!=="yes")throw Error("當沖設定選項不符");
+    await updateDaytradePolicy({body:{symbol:f.get("symbol"),revision:Number(f.get("revision")),enabled:enabled[0]==="yes"},read:()=>daytradePolicyRequest(publicUrl,key),write:body=>daytradePolicyRequest(publicUrl,key,body),authorized});
+    return jump(res,"/admin/margin-policy?done=1");
+   }
+   const flags={};for(const name of ["financing","margin_short","borrow"]){const values=f.getAll(name);if(values.length>1||values.length===1&&values[0]!=="yes")throw Error("政策選項不符");flags[name]=values[0]==="yes"}
+   await updateMarginPolicy({body:{symbol:f.get("symbol"),revision:Number(f.get("revision")),...flags},read,write:body=>marginPolicyRequest(publicUrl,key,body),authorized});
+   return jump(res,"/admin/margin-policy?done=1");
+  }
+  if(req.method==="GET"&&u.pathname==="/admin/credits"||req.method==="POST"&&u.pathname==="/admin/credits/grant"){
+   const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin=")),key=publicKey,broadcaster=config?.broadcasterId;
+   const authorized=()=>!!session&&session===adminSession&&!!token&&!!config&&config.broadcasterId===broadcaster&&ledger.broadcasterId===broadcaster&&publicKey===key;
+   if(!authorized()||cookie!=="nagi_admin="+session)return reply(res,"請先使用主播帳號登入並啟動監聽。",403,"text/plain");
+   const v=await ensureToken();if(!authorized()||v.user_id!==broadcaster)return reply(res,"授權已失效",403,"text/plain");
+   const aliases=localCreditAliases(key,ledger,productLedger);
+   if(req.method==="GET"){
+    const after=u.searchParams.get("after"),list=await creditRequest(publicUrl,key,after&&/^[a-f0-9]{64}$/.test(after)?"?after="+after:"");
+    if(!authorized()||!Array.isArray(list.accounts))throw Error("帳戶清單尚未確認");
+    return reply(res,renderCredits({key:controlKey,accounts:list.accounts,aliases,audit:creditAudit,unsafe:creditUnsafe,next:list.next,notice:u.searchParams.get("done")==="1"?"免費模擬點發放已確認":""}));
+   }
+   if(creditBusy||creditUnsafe)throw Error("發放處理中或稽核異常");
+   creditBusy=true;try{
+    const f=await form(req);if(f.get("confirmed")!=="yes"||!authorized())throw Error("請先確認");
+    await submitCreditGrant({grant:{account:f.get("account"),grantId:f.get("grantId"),amountPoints:Number(f.get("amountPoints")),reason:String(f.get("reason")||"").trim(),revision:Number(f.get("revision"))},aliases,readAudit:()=>creditAudit,saveAudit:saveCreditAudit,authorized,readAccount:a=>creditRequest(publicUrl,key,"?account="+a),post:x=>creditRequest(publicUrl,key,"/grant",x)});
+    return jump(res,"/admin/credits?done=1");
+   }finally{creditBusy=false}
+  }
+  if(req.method==="GET"&&u.pathname==="/admin/support"||req.method==="POST"&&["/admin/support/control","/admin/support/review"].includes(u.pathname)){
+   const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin="));
+   if(!session||!token||cookie!=="nagi_admin="+session)return reply(res,"請先在同一瀏覽器以主播帳號登入。",403,"text/plain");
+   const v=await ensureToken();if(session!==adminSession||!token)return reply(res,"授權已失效",403,"text/plain");
+   if(req.method==="GET"){
+    return reply(res,renderSupportAdmin({key:controlKey,rewards,ledger:supportLedger,gapLog,connection,monitoring:!!config?.supportRewardId,unsafe:supportUnsafe||gapUnsafe,notice:u.searchParams.get("done")==="1"?"操作已儲存":""}));
+   }
+   const f=await form(req);if(f.get("confirmed")!=="yes"||session!==adminSession)throw Error("請先確認操作");
+   if(u.pathname.endsWith("/review")){if(gapUnsafe)throw Error("稽核檔不可寫，請人工檢查");saveGap(reviewGap(gapLog,f.get("id"),f.get("note")));return jump(res,"/admin/support?done=1")}
+   if(!config||config.broadcasterId!==v.user_id||supportUnsafe||gapUnsafe)throw Error("請先啟動認股監聽並確認應援及稽核檔可用");
+   const action=f.get("action"),now=Date.now();
+   if(action==="pause"){
+    if(!supportLedger||supportLedger.broadcasterId!==v.user_id||!supportLedger.listening)throw Error("應援未啟用");
+    saveSupport(setSupportListening(supportLedger,false,now));halt();config={...config,supportRewardId:null};connect();
+   }else if(action==="enable"||action==="resume"){
+    const latest=await helix("/channel_points/custom_rewards?broadcaster_id="+v.user_id+"&only_manageable_rewards=false");
+    if(session!==adminSession||config?.broadcasterId!==v.user_id)throw Error("授權已失效");
+    const reward=findSupportReward((latest.data||[]).filter(r=>r.broadcaster_id===v.user_id),f.get("reward"));
+    if(!reward||Object.hasOwn(config.rewardUnits,reward.id))throw Error("請選有效且需文字輸入的獨立個股應援獎勵");
+    if(action==="enable"){
+     if(supportLedger)throw Error("已有原應援名冊，請使用恢復");
+     if(inverseState.marketModel!=="v29"||marketModel(q)!=="v29"||!freshQuote(q))throw Error("尚未完成 V29 行情遷移；等有效正股報價再啟用");
+     const enabledAt=Date.now(),next=newSupportLedger(v.user_id,reward.id,enabledAt),before=projectMarket(ledger,q,q,inverseState,{event:true,now:enabledAt,model:"v29"}),after=projectMarket(ledger,q,q,inverseState,{event:true,now:enabledAt,model:"v29",support:next});
+     if(!before||!after||Math.abs(before.quote.market.price-after.quote.market.price)>1e-9||Math.abs(q.market.price-after.quote.market.price)>1e-7)throw Error("價格連續性尚未確認，請等下一筆行情再試");
+     supportFile=resolve(dir,"twitch-"+v.user_id+"-support.json");if(existsSync(supportFile))throw Error("已有原始應援名冊，停止覆寫");saveSupport(next);
+    }else{
+     if(!supportLedger||supportLedger.listening||supportLedger.broadcasterId!==v.user_id||supportLedger.rewardId!==reward.id)throw Error("恢復時須使用原獎勵（不重置應援）");
+     saveSupport(setSupportListening(supportLedger,true,Date.now()));
+    }
+    rewards=(latest.data||[]).filter(r=>r.broadcaster_id===v.user_id);halt();config={...config,supportRewardId:reward.id};connect();
+   }else throw Error("無效設定");
+   return jump(res,"/admin/support?done=1");
+  }
   if((req.method==="GET"&&u.pathname==="/admin/requests")||(req.method==="POST"&&["/admin/requests/action","/admin/requests/settings"].includes(u.pathname))){
    const session=adminSession,cookie=String(req.headers.cookie||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("nagi_admin=")),key=publicKey,broadcaster=config?.broadcasterId;
    const authorized=()=>!!session&&session===adminSession&&token&&config?.broadcasterId===broadcaster&&ledger.broadcasterId===broadcaster&&publicKey===key&&!!file;
@@ -177,7 +273,7 @@ const server=http.createServer(async(req,res)=>{
      await brokerRequest(publicUrl,key,"/settings",{paused,reason,revision});
     }else{
      await processRecognition({id:f.get("id"),decision:f.get("decision"),expectedAccount:f.get("account"),read,resolve:body=>brokerRequest(publicUrl,key,"/resolve",body),authorized,
-      context:()=>({publishKey:key,ledger,productLedger,q,productMark,inverseState,model:marketModel(q),now:operationTime()}),
+      context:()=>({publishKey:key,ledger,productLedger,q,productMark,inverseState,model:marketModel(q),support:supportView(),now:operationTime()}),
       commit:plan=>{
        if(!authorized())throw Error("主播授權已失效");
        if(plan.product){if(!productFile||!productLedger)throw Error("正2名冊未就緒");saveProduct(plan.next)}
@@ -222,7 +318,7 @@ const server=http.createServer(async(req,res)=>{
    if(f.get("confirmed")!=="yes"||!/^\d+$/.test(quantityText))throw Error("請確認觀眾本人要求並輸入正整數股數。");
    const operationAt=operationTime(),sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),sourceContinuity:q?.continuity,at:operationAt,cooldownMs:SWITCH_COOLDOWN,dailyLimit:true});
    if(sw){
-    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,operationAt,marketModel(q));validateLedger(next);
+    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,operationAt,marketModel(q),supportView());validateLedger(next);
     if(!ledger.switches?.length)copyFileSync(file,file+".before-v8-switches-"+Date.now()+".bak");
     save(next);ledger=next;commitQuote(projected);
    }
@@ -234,7 +330,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==="POST"&&u.pathname==="/region-hint"){const f=await form(req),region=f.get("region"),rank=Number(f.get("rank"));if(!REGIONS.includes(region)||!Number.isSafeInteger(rank)||rank<1||rank>125000)throw Error("無效排名提示");regions.trackers[region].hint=Math.ceil(rank/25);regions.trackers[region].scanning=false;hintRevision[region]++;saveRegions();if(busy)repoll=true;else setTimeout(poll,0);return jump(res,"/")}
   if(req.method==="POST"&&u.pathname==="/authorize"){const f=await form(req),id=f.get("client");if(!/^[A-Za-z0-9]{16,100}$/.test(id||""))throw Error("Client ID 格式錯誤");halt();token=null;adminSession=null;rewards=[];config=null;clientId=id;auth={state:random(),verifier:random(),expires:Date.now()+300000};const p=new URLSearchParams({client_id:id,response_type:"code",redirect_uri:redirect,scope,state:auth.state,code_challenge:createHash("sha256").update(auth.verifier).digest("base64url"),code_challenge_method:"S256",force_verify:"true"});const target="https://id.twitch.tv/oauth2/authorize?"+p;return reply(res,`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>前往 Twitch 授權</title><style>body{background:#101722;color:#e8edf5;font:17px/1.6 system-ui;max-width:700px;margin:40px auto;padding:20px}a{display:inline-block;background:#efc56c;color:#171616;padding:12px 20px;border-radius:6px;font-weight:bold;text-decoration:none}</style><h1>登入連結已準備好</h1><p>請確認登入自己的西陵珩 Twitch 帳號，授權讀取忠誠點數兌換。這會開啟 Twitch 官方網站，並於授權完成後回到本機。</p><a rel="noreferrer" href="${esc(target)}">前往 Twitch 官方授權</a><p>如逾時，<a href="/">返回設定</a> 重新開始。</p>`)}
   if(req.method==="GET"&&u.pathname==="/oauth/callback"){if(!auth||auth.expires<Date.now()||u.searchParams.get("state")!==auth.state)return reply(res,statusPage("授權已逾時或不符，請重新開始。"),400);const a=auth;auth=null;const code=u.searchParams.get("code");if(!code)return reply(res,statusPage("未授權，請重試。"),400);token=await postToken({client_id:clientId,grant_type:"authorization_code",code,redirect_uri:redirect,code_verifier:a.verifier});const v=await ensureToken();let d=await helix("/channel_points/custom_rewards?broadcaster_id="+v.user_id+"&only_manageable_rewards=false");rewards=(d.data||[]).filter(r=>/^[0-9a-f-]{36}$/i.test(r.id)&&r.broadcaster_id===v.user_id);connection="西陵珩帳號已驗證；選擇專用獎勵";adminSession=random();return jump(res,"/",{"set-cookie":"nagi_admin="+adminSession+"; Path=/admin; HttpOnly; SameSite=Strict"})}
-  if(req.method==="POST"&&u.pathname==="/select"){const f=await form(req),units=selectedRewardUnits(rewards,f.getAll("reward")),products=selectedRewardProducts(rewards,f.getAll("reward"));const v=await ensureToken();if(Object.values(products).includes("leveraged")&&!productLedger&&!freshNagi2(productMark))throw Error("正2尚未取得正式IPO有效報價；暫勿啟用新獎勵。");halt();const productUnits=Object.fromEntries(Object.entries(units).filter(([id])=>products[id]==="leveraged")),baseUnits=Object.fromEntries(Object.entries(units).filter(([id])=>products[id]!=="leveraged")),baseProducts=Object.fromEntries(Object.entries(products).filter(([,p])=>p!=="leveraged"));load(v.user_id,baseUnits,baseProducts);loadProduct(v.user_id,productUnits);config={broadcasterId:v.user_id,rewardUnits:units,rewardProducts:products,showNames:false,sentiment:true};viewerClientId=clientId;try{writeFileSync(viewerClientFile+".tmp",viewerClientId,{mode:0o600});renameSync(viewerClientFile+".tmp",viewerClientFile)}catch{}connect();return jump(res,"/")}
+  if(req.method==="POST"&&u.pathname==="/select"){const f=await form(req),units=selectedRewardUnits(rewards,f.getAll("reward")),products=selectedRewardProducts(rewards,f.getAll("reward"));const v=await ensureToken();if(Object.values(products).includes("leveraged")&&!productLedger&&!freshNagi2(productMark))throw Error("正2尚未取得正式IPO有效報價；暫勿啟用新獎勵。");halt();const productUnits=Object.fromEntries(Object.entries(units).filter(([id])=>products[id]==="leveraged")),baseUnits=Object.fromEntries(Object.entries(units).filter(([id])=>products[id]!=="leveraged")),baseProducts=Object.fromEntries(Object.entries(products).filter(([,p])=>p!=="leveraged"));load(v.user_id,baseUnits,baseProducts);loadProduct(v.user_id,productUnits);config={broadcasterId:v.user_id,rewardUnits:units,rewardProducts:products,showNames:false,sentiment:true,supportRewardId:configuredSupport(v.user_id)};viewerClientId=clientId;try{writeFileSync(viewerClientFile+".tmp",viewerClientId,{mode:0o600});renameSync(viewerClientFile+".tmp",viewerClientFile)}catch{}connect();return jump(res,"/")}
   return reply(res,"Not found",404,"text/plain");
  }catch(e){if(req.url?.startsWith("/oauth/callback")){halt();token=null;adminSession=null;rewards=[];connection="授權未完成，請重新登入"}return reply(res,statusPage(e instanceof Error?e.message:"操作未完成"),400)}
 });

@@ -1,0 +1,276 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>爐石交易所｜我的帳戶</title>
+<style>:root{color-scheme:dark;font:16px/1.6 system-ui,"Noto Sans TC",sans-serif;background:#10151d;color:#edf4ff}*{box-sizing:border-box}body{max-width:1100px;margin:30px auto;padding:20px}a{color:#8ecbff;text-decoration:none}header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:28px;margin:0}.muted{color:#a8b8cd}.panel{background:#18212d;border:1px solid #304157;border-radius:12px;padding:22px;margin-top:18px}button,input{font:inherit;padding:12px 16px;border:1px solid #496680;border-radius:8px}button{cursor:pointer;background:#9146ff;color:white;font-weight:700}button:disabled{opacity:.55;cursor:default}input{background:#10151d;color:#edf4ff;max-width:100%}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{background:#111b26;border:1px solid #304157;border-radius:10px;padding:15px}.number{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.up{color:#ff627b}.down{color:#36cda4}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:10px;border-bottom:1px solid #304157}td:first-child,th:first-child{text-align:left}details{margin-top:15px}summary{cursor:pointer;color:#efc56c}#status{min-height:26px} @media(max-width:650px){body{padding:12px}.grid{grid-template-columns:1fr}.panel{padding:15px}}/* Large, same-site mobile navigation. Does not intercept system Back. */
+.mobile-site-nav{display:none}
+@media(max-width:720px){
+ body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+ .mobile-site-nav{position:fixed;z-index:30;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));background:#111b26;border-top:1px solid #34465b;box-shadow:0 -5px 22px #05091288}
+ .mobile-site-nav a{min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#b9cbe0;text-decoration:none;font-size:15px;font-weight:700;text-align:center;border:1px solid #34465b;background:#1b2735}
+ .mobile-site-nav a[aria-current="page"]{color:#fff;background:#345474;border-color:#6e9fc7}
+ .mobile-site-nav a:focus-visible{outline:2px solid #efc56c;outline-offset:2px}
+}
+
+.holder-back{display:inline-flex;align-items:center;min-height:44px;padding:8px 15px;border-radius:8px;border:1px solid #496680;background:#203247;font-weight:700}
+.performance-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}.performance-card{border-color:#496680;background:linear-gradient(135deg,#1d2d3c,#111b26);padding:18px}.performance-card .number{font-size:clamp(24px,4vw,36px)}.performance-card .return{font-weight:800;font-size:20px;margin:0 0 6px}.performance-card .performance-detail{font-variant-numeric:tabular-nums}.performance-note{font-size:14px;line-height:1.6}#performanceMonth td{font-variant-numeric:tabular-nums}#performanceMonth td:nth-child(2),#performanceMonth td:last-child{white-space:normal;min-width:130px}#performance .performance-title{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}#performance .performance-title h3{margin-bottom:0}
+@media(max-width:650px){.performance-grid{grid-template-columns:1fr}.performance-card{padding:16px}.performance-note{font-size:14px}}
+
+[hidden]{display:none!important}.account-header-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.account-header-actions [hidden]{display:none!important}.account-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0}.account-switch[hidden]{display:none!important}.account-switch button{font-size:16px;min-height:46px;background:#182534;border:1px solid #425b76;color:#d7e8f8;border-radius:9px;font-weight:700}.account-switch button[aria-pressed=true]{background:#2e4b65;border-color:#69b9ed;color:#fff}.paper-panel{border-color:#5c697e;background:linear-gradient(140deg,#1b2738,#131c29)}.paper-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.paper-header h2{margin:4px 0}.paper-badge{font-size:12px;letter-spacing:.08em;font-weight:700;color:#f9ca76}.paper-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}.paper-cards .number{font-size:clamp(19px,2.3vw,27px)}.paper-ticket{padding:18px;border:1px solid #415670;border-radius:12px;background:#111b26}.paper-ticket h3{margin:0 0 8px}.paper-fields{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:16px 0}.paper-fields label{display:grid;gap:6px;color:#b8c9dc;font-size:14px}.paper-fields select,.paper-fields input{min-width:0;width:100%;padding:12px;background:#172537;color:#edf4ff;border:1px solid #4d6986;border-radius:8px;font:inherit}.paper-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.paper-buy{background:#a52949;border-color:#e36c83}.paper-sell{background:#08765d;border-color:#40bda0}.paper-muted{background:#22364c;border-color:#536f8d}.paper-preview{margin-top:16px;padding:16px;border:1px solid #d7b563;border-radius:10px;background:#233143}.paper-preview p{margin:5px 0}.paper-preview .paper-actions{grid-template-columns:1fr 1fr;margin-top:14px}.paper-panel table td{font-variant-numeric:tabular-nums}.paper-panel button:focus-visible{outline:2px solid #efc56c;outline-offset:2px}@media(max-width:650px){body{margin:6px auto;padding:10px;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}header{gap:8px;align-items:center;margin-bottom:6px}header h1{font-size:20px;margin:0}header .muted{font-size:12px}.account-header-actions{gap:6px}.holder-back{padding:5px 9px;min-height:32px;font-size:12px}.account-header-actions button{font-size:12px;min-height:32px;padding:5px 9px}.account-switch{margin:10px 0;gap:7px}.account-switch button{min-height:41px;font-size:13px}.paper-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}.paper-badge{font-size:10px;letter-spacing:0}.paper-header h2{margin:2px 0}.paper-header h2{font-size:21px}.paper-header #paperRefresh{font-size:12px;padding:8px}.paper-panel{padding:12px}.paper-panel>p{font-size:12px;line-height:1.45;margin:6px 0}#paperBody:not([hidden]){display:flex;flex-direction:column}#paperBody .paper-ticket{order:-1}.paper-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.paper-actions{grid-template-columns:1fr 1fr}.paper-fields{grid-template-columns:1fr}.paper-ticket{padding:12px}.paper-cards .card{padding:10px}.paper-cards .number{font-size:18px}}
+.recognition-panel{margin-top:22px;border-color:#9b8254}.recognition-panel .paper-header h3{margin:3px 0}.rec-actions{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}@media(max-width:650px){.rec-actions{grid-template-columns:1fr}.recognition-panel .holder-back{width:100%;justify-content:center}}
+.margin-panel{margin:18px 0;border-color:#687b91;padding:16px}.margin-panel summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.margin-panel summary strong{font-size:17px}.margin-state{font-size:12px;border:1px solid #496781;background:#1b2f43;border-radius:999px;padding:5px 9px}.margin-panel .margin-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:11px 0}.margin-rules span{font-size:12px;padding:7px;background:#1c2d3d;border-radius:7px;line-height:1.4;color:#dce9f7}.margin-risk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}.margin-risk-grid .card{min-width:0;padding:11px}.margin-risk-grid .number{font-size:20px}.margin-risk-grid .muted{font-size:12px;overflow-wrap:anywhere}.margin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;padding:13px 0}.margin-form label{display:grid;gap:6px;color:#b8c9dc;font-size:13px}.margin-form input,.margin-form select{min-width:0;width:100%;padding:10px;background:#172537;color:#edf4ff;border:1px solid #4d6986;border-radius:8px;font:inherit;min-height:42px}.margin-panel h3{margin-top:15px}.margin-warn{color:#ffc2a9!important;border-color:#e98768!important}.margin-panel .paper-preview .paper-actions{margin-top:12px}.margin-panel .scroll{margin-bottom:15px}@media(max-width:650px){.margin-panel{padding:12px}.margin-panel summary strong{font-size:15px}.margin-risk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.margin-form{grid-template-columns:1fr;gap:10px}.margin-risk-grid .number{font-size:18px}.margin-panel>p{font-size:12px}.margin-form button{width:100%}}
+
+</style>
+<body><header><div><h1>爐石交易所｜我的帳戶</h1><div class="muted">西陵珩 · 皓賢三商品</div></div><div class="account-header-actions"><a class="holder-back" href="/">‹ 返回即時行情</a><button id="accountLogout" type="button" hidden>登出</button></div></header>
+<section id="loginPanel" class="panel"><h2>查詢自己的股東帳戶</h2><p>用 Twitch 原帳號登入，核對持股、成本與市值。只查詢自己的帳戶，不需要提供 Twitch 密碼、電子郵件或頻道點數權限。</p><div class="row"><button id="login" disabled>使用 Twitch 登入</button><button id="clear" hidden>清除本次查詢</button></div><details><summary>無法登入？使用個人查詢碼</summary><p class="muted">向主播私下取得自己的查詢碼（不是主播行情配對碼）。</p><form id="form" class="row"><input id="code" type="password" autocomplete="off" placeholder="NAGI- 個人查詢碼" required><button>查詢持股</button></form></details><p id="status" role="status" class="muted">正在讀取同步狀態…</p></section>
+<nav id="accountNav" class="account-switch" aria-label="股東帳戶功能" hidden><button id="navHoldings" type="button" aria-pressed="true">認購持股與紀錄</button><button id="navPaper" type="button" aria-pressed="false">模擬交易工作台</button></nav><section id="result" class="panel" hidden><h2>我的資產觀測</h2><p id="time" class="muted"></p><div id="performance" hidden><div class="performance-title"><h3>個人績效</h3><span id="performanceStatus" class="muted"></span></div><div class="grid performance-grid" id="performanceCards"></div><p class="muted performance-note">累計＝已實現換邊觀測＋現有持倉觀測。報酬率分母是可比較累計成本，含換邊轉入的新成本，並非基金報酬。未可估部位保留原股數及成本，不當作 0。</p><h3>賽季月報</h3><p class="muted performance-note">各期依賽季切換的最後實際有效行情關帳，不重置持股數量或原始成本。下期以已記錄的同基期關帳價格標記期初持倉；加上當期新認股及換邊成本計算績效。無關帳或不同基期資料時，顯示部分可估。</p><div class="scroll"><table><thead><tr><th>賽季</th><th>最後有效關帳（台北）</th><th>合計損益</th><th>換邊已實現</th><th>期末持倉觀測</th><th>可比較成本</th><th>報酬率</th><th>估值狀態</th></tr></thead><tbody id="performanceMonth"></tbody></table></div><div class="muted performance-note" id="performanceOmitted"></div></div><div class="grid" id="cards"></div><h3>個別持股</h3><div class="scroll"><table><thead><tr><th>商品</th><th>賽季</th><th>股數</th><th>均價</th><th>成本</th><th>同基期市價</th><th>市值</th><th>損益</th><th>報酬率</th></tr></thead><tbody id="rows"></tbody></table></div><div id="transactions" hidden><h3>我的認購紀錄</h3><div class="scroll"><table><thead><tr><th>商品</th><th>Twitch兌換時間</th><th>系統接收時間</th><th>正式認列時間</th><th>行情來源時間</th><th>股數</th><th>買點</th><th>狀態</th></tr></thead><tbody id="transactionRows"></tbody></table></div><p class="muted" id="transactionNote"></p></div><p class="muted">僅顯示可比較的持倉市值；行情暫停或舊基期保留股數、成本，不硬算損益。本系統是純直播觀察，模擬點不可兌換現金、忠誠點數或獎品。</p><div id="recPanel" class="paper-ticket recognition-panel" hidden>
+ <div class="paper-header"><div><div class="paper-badge">認購股東 · 券商審核</div><h3>我的認購持股管理</h3></div><button id="recRefresh" class="paper-muted">更新持股與申請</button></div>
+ <p class="muted">下面的申請僅適用於認購持股；不是模擬工作台。送出不等於成交，須券商審核並核對實際股數；不退款、不返還忠誠點、不兌換獎品。</p>
+ <a class="holder-back" href="https://www.twitch.tv/linheng0310">前往西陵珩 Twitch 認購（原固定兌換點數）↗</a>
+ <p id="recStatus" role="status" aria-live="polite" class="muted"></p>
+ <div class="paper-fields"><label>商品<select id="recSymbol"><option value="NAGI">皓賢正股 · NAGI</option><option value="NAGIR">皓賢反1 · NAGIR</option><option value="NAGIL">皓賢正2 · NAGIL</option></select></label><label>減倉股數<input id="recQty" type="number" min="1" max="100000000" inputmode="numeric" step="1" value="1"></label></div>
+ <div id="recHeld" class="muted"></div>
+ <div class="paper-actions rec-actions"><button id="recReduce" class="paper-sell">申請減倉</button><button id="recClose" class="paper-muted">申請全部平倉</button><button id="recSwap" class="paper-muted">申請正反換向</button></div>
+ <div id="recPreview" class="paper-preview" hidden><h3>申請確認</h3><p id="recPreviewText"></p><p>此申請待審期間不會直接扣除持股；可在券商處理前取消。</p><div class="paper-actions"><button id="recConfirm">送交券商審核</button><button id="recBack" class="paper-muted">返回</button></div></div>
+ <h3>我的認購持股申請</h3><div class="scroll"><table><thead><tr><th>申請時間</th><th>商品</th><th>項目</th><th>數量</th><th>狀態</th><th>說明</th><th>操作</th></tr></thead><tbody id="recRows"></tbody></table></div>
+</div>
+</section>
+<section id="paper" class="panel paper-panel" hidden>
+ <div class="paper-header"><div><div class="paper-badge">獨立模擬帳戶 · FREE PAPER TRADING</div><h2>我的交易工作台</h2></div><button id="paperRefresh" class="paper-muted">更新行情與持倉</button></div>
+ <p class="muted">免費練習額度 100,000 交易所符文石；與上方 Twitch 認購股數完全分離，不可兌換、退款、領獎或轉移，不影響市場價格。</p>
+ <p id="paperStatus" role="status" aria-live="polite" class="muted"></p>
+ <button id="paperStart" hidden>開立免費模擬帳戶</button>
+ <div id="paperBody" hidden>
+  <div id="paperCards" class="paper-cards"></div>
+  <div class="paper-ticket">
+   <div><h3>交易委託</h3><div id="paperQuote" class="muted"></div></div>
+   <div class="paper-fields"><label>商品<select id="paperProduct"><option value="NAGI">皓賢正股 · NAGI</option><option value="NAGIR">皓賢反1 · NAGIR</option><option value="NAGI2">皓賢正2 · NAGIL</option></select></label><label>整數股數<input id="paperQty" type="number" min="1" max="100000000" step="1" value="1" inputmode="numeric"></label></div>
+   <div class="paper-actions"><button id="paperBuy" class="paper-buy">買進</button><button id="paperSell" class="paper-sell">賣出／沖銷</button><button id="paperClose" class="paper-muted">全部平倉</button><button id="paperReverse" class="paper-muted">反沖／換向</button></div>
+   <p class="muted">先預覽再確認；反沖只用平倉所得買入反方向整股，剩餘點數保留。無融資、空頭或忠誠點數扣款。</p>
+   <div id="paperPreview" class="paper-preview" hidden><h3>交易確認</h3><div id="paperPreviewLines"></div><div class="paper-actions"><button id="paperConfirm">確認模擬成交</button><button id="paperCancel" class="paper-muted">取消</button></div></div>
+  </div>
+<details id="marginPanel" class="paper-ticket margin-panel" hidden>
+ <summary><strong>信用交易｜融資・融券・借券</strong><span id="marginIndicator" class="margin-state">載入中</span></summary>
+ <p class="muted">僅免費練習使用交易所符文石，非 Blizzard 符文石、Twitch 忠誠點數、現金、獎品或真實證券。報價係官方天梯衍生的模擬參考價，非證交所成交。信用資格由券商逐商品核准，預設關閉。</p>
+ <div class="margin-rules"><span>融資最高 60%／自備至少40%</span><span>融券保證金90%＋鎖定賣款</span><span>整戶信用維持130%</span><span>借券初始擔保140%／維持120%</span></div>
+ <p class="muted">虛擬手續費0.1425%（整分進位）、融資年率6%、融券／借券年率3%，按每批實際已完成24小時單利。六個月台北日曆參考到期，未展延、追繳不足或行情不明均暫停增加風險，須人工處理；不自動平倉。借券為模擬池，非其他觀眾資產。融券及借券賣出不是現股當沖。</p>
+ <div class="paper-header"><div><h3>信用維持率</h3><p id="marginStatus" class="muted" role="status" aria-live="polite"></p></div><button id="marginRefresh" type="button" class="paper-muted">更新信用帳戶</button></div>
+ <div id="marginRiskCards" class="margin-risk-grid"></div>
+ <div class="margin-form">
+  <label>商品<select id="marginProduct"><option value="NAGI">皓賢正股 · NAGI</option><option value="NAGIR">皓賢反1 · NAGIR</option><option value="NAGI2">皓賢正2 · NAGIL</option></select></label>
+  <label>操作<select id="marginAction"><option value="finance_buy">融資買進</option><option value="finance_sell">融資賣出／還款</option><option value="margin_short">融券賣出</option><option value="margin_cover">融券回補</option><option value="borrow">借券（僅借入）</option><option value="borrow_sell">借券賣出</option><option value="borrow_return">未賣借券歸還</option><option value="borrow_cover">借券買回並歸還</option><option value="credit_topup">信用交易補繳</option><option value="sbl_topup">借券補繳</option></select></label>
+  <label><span id="marginQtyLabel">整數股數</span><input id="marginQty" type="number" min="1" max="100000" step="1" value="1" inputmode="numeric"></label>
+  <button id="marginPreviewBtn" type="button" class="paper-muted">先看模擬試算</button>
+ </div>
+ <p id="marginEligibility" class="muted" aria-live="polite"></p>
+ <div id="marginPreviewBox" class="paper-preview" hidden><h3>信用模擬委託確認</h3><div id="marginPreviewLines"></div><div class="paper-actions"><button id="marginConfirm" type="button">確認模擬操作</button><button id="marginCancel" type="button" class="paper-muted">取消</button></div></div>
+ <h3>信用及借券部位</h3>
+ <div class="scroll"><table><thead><tr><th>商品</th><th>類別</th><th>股數</th><th>參考基準</th><th>借款本金</th><th>擔保金</th><th>鎖定賣款</th><th>已估利息</th><th>未實現</th><th>參考到期</th></tr></thead><tbody id="marginLots"></tbody></table></div>
+ <h3>最近信用模擬操作（50 筆）</h3><div class="scroll"><table><thead><tr><th>時間（台北）</th><th>商品</th><th>操作</th><th>數量</th><th>模擬參考價</th><th>可用餘額變動</th><th>利息</th><th>已實現</th></tr></thead><tbody id="marginOrders"></tbody></table></div>
+</details>
+
+  <h3>模擬持倉</h3><div class="scroll"><table><thead><tr><th>商品</th><th>股數</th><th>均價</th><th>成本</th><th>市值</th><th>未實現損益</th><th>報酬率</th></tr></thead><tbody id="paperPositions"></tbody></table></div>
+  <div class="paper-ticket" id="dtPanel">
+ <div class="paper-header"><div><div class="paper-badge">現股當沖 · CASH DAY TRADE</div><h3>現股先賣後買（獨立當沖部位）</h3></div><button id="dtRefresh" class="paper-muted">更新當沖部位</button></div>
+ <p class="muted">現股先買後賣：請用上方現股買進、賣出；同日等量配對自動列入本日沖銷。先賣後買則需券商開放與 100% 模擬擔保額，賣出所得鎖定至回補；未於台北午夜回補的部位列為逾期責任，不自動沖銷、不免除損失。</p>
+ <p class="muted">純免費交易所符文石，非暴雪 Runestones、Twitch 點數或真實交易。無借券、融券、實際金融利益。本擔保規則為模擬風控，非台股法定比例。</p>
+ <p id="dtStatus" role="status" class="muted"></p>
+ <div class="paper-fields"><label>商品<select id="dtSymbol"><option value="NAGI">皓賢正股 · NAGI</option><option value="NAGIR">皓賢反1 · NAGIR</option><option value="NAGI2">皓賢正2 · NAGIL</option></select></label><label>股數<input id="dtQty" type="number" min="1" max="100000" step="1" inputmode="numeric" value="1"></label></div>
+ <p id="dtMark" class="muted"></p>
+ <div class="paper-actions"><button id="dtSell" class="paper-sell">先賣出</button><button id="dtCover" class="paper-buy">買回沖銷</button><button id="dtClose" class="paper-muted">全部回補</button></div>
+ <div id="dtPreview" class="paper-preview" hidden><h3>當沖委託確認</h3><p id="dtPreviewText"></p><div class="paper-actions"><button id="dtConfirm">確認模擬成交</button><button id="dtCancel" class="paper-muted">取消</button></div></div>
+ <h3>未沖銷責任</h3><div class="scroll"><table><thead><tr><th>商品</th><th>開倉日</th><th>未回補股數</th><th>鎖定擔保額</th><th>鎖定賣出額</th><th>買回負債</th><th>浮動損益</th><th>狀態</th></tr></thead><tbody id="dtPositions"></tbody></table></div>
+ <h3>先賣後買紀錄</h3><div class="scroll"><table><thead><tr><th>成交時間</th><th>商品</th><th>操作</th><th>股數</th><th>模擬成交價</th><th>已實現</th><th>同日沖銷股數</th></tr></thead><tbody id="dtOrders"></tbody></table></div>
+</div>
+<h3>券商發放交易所符文石</h3><p class="muted">免費模擬額度補助紀錄。非暴雪 Runestones、Twitch 忠誠點數或任何現金／獎品。</p><button id="creditRefresh" class="paper-muted">查詢我的發放紀錄</button><p id="creditStatus" role="status" class="muted"></p><div class="scroll"><table><thead><tr><th>發放時間（台北）</th><th>交易所符文石</th><th>發放原因</th><th>發放後餘額</th></tr></thead><tbody id="creditRows"></tbody></table></div><h3>最近 50 筆練習訂單</h3><div class="scroll"><table><thead><tr><th>交易時間（台北）</th><th>商品</th><th>方向</th><th>股數</th><th>成交價</th><th>行情時間</th><th>已實現</th><th>當日沖銷</th></tr></thead><tbody id="paperOrders"></tbody></table></div><p class="muted">同日沖銷採先進先出日批次，當日新增股的加權成本；只計同一台北日買入又賣出的已實現部位。</p>
+ </div>
+</section>
+
+<nav class="mobile-site-nav" aria-label="站內導覽"><a href="/">‹ 即時行情</a><a href="/?view=kline">K線走勢</a><a href="/holders" aria-current="page">我的持股</a></nav><script>
+const $=id=>document.getElementById(id),E=new TextEncoder(),D=new TextDecoder(),num=n=>Number.isFinite(n)?n.toLocaleString("zh-TW",{maximumFractionDigits:2,minimumFractionDigits:2}):"—",integer=n=>Number.isSafeInteger(n)?n.toLocaleString("zh-TW"):"—",signed=n=>Number.isFinite(n)?(n>0?"+":"")+num(n):"—",tone=n=>n>0?"up":n<0?"down":"muted",fmtTime=t=>Number.isFinite(t)?new Date(t).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false}):"—",b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0)),sha=s=>crypto.subtle.digest("SHA-256",E.encode(s)),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
+let config=null;
+function node(tag,text,cls){const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x}
+function status(s){$("status").textContent=s}
+function clear(){if(typeof clearRecognition==="function")clearRecognition();if(typeof clearPaperSession==="function")clearPaperSession();$("result").hidden=true;$("cards").replaceChildren();$("rows").replaceChildren();$("performance").hidden=true;if($("transactions"))$("transactions").hidden=true;$("transactionRows")?.replaceChildren();$("performanceCards").replaceChildren();$("performanceMonth").replaceChildren();$("clear").hidden=true}
+const perfPct=v=>Number.isFinite(v)?signed(v)+"%":"—",perfCoverage=v=>v.partial?(v.comparableUnits?"部分可估":"未能估值")+" ・ "+integer(v.unvaluedUnits)+" 股次待估":v.comparableUnits?"可估":"無部位計算";
+function renderPerformance(p,stale){
+ if(!p||p.version!==1)return;
+ $("performance").hidden=false;$("performanceStatus").textContent=stale?"末筆同步績效・未更新":"模擬點・不可兌換";
+ for(const [label,v] of [["累計損益／報酬率",p.lifetime],["本期績效"+(p.current?"・賽季 "+integer(p.current.season):""),p.current]]){
+  const card=node("div","","card performance-card");
+  card.append(node("strong",label),node("div",signed(v?.gain)+(Number.isFinite(v?.gain)?" 點":""),"number "+tone(v?.gain)),node("div",perfPct(v?.pct),"return "+tone(v?.pct)),node("div","已實現（換邊） "+signed(v?.realized),"performance-detail "+tone(v?.realized)),node("div","持倉觀測 "+signed(v?.unrealized),"performance-detail "+tone(v?.unrealized)),node("div","可比較成本 "+num(v?.basis)+" 點","muted"),node("div",v?perfCoverage(v):"尚未取得本期資料","muted performance-note"));
+  $("performanceCards").append(card);
+ }
+ const statements=Array.isArray(p.statements)?p.statements:[];
+ for(const m of [...statements].reverse()){
+  const row=node("tr",""),time=fmtTime(m.closeAt)+" （來源 "+fmtTime(m.observedAt)+"）";
+  for(const [i,v] of [integer(m.season),time,signed(m.gain),signed(m.realized),signed(m.unrealized),num(m.basis),perfPct(m.pct),perfCoverage(m)].entries())row.append(node("td",v,i===2?tone(m.gain):i===3?tone(m.realized):i===4?tone(m.unrealized):i===6?tone(m.pct):""));
+  $("performanceMonth").append(row);
+ }
+ if(!statements.length){const tr=node("tr",""),td=node("td","尚無已關帳賽季。","muted");td.colSpan=8;tr.append(td);$("performanceMonth").append(tr)}
+ $("performanceOmitted").textContent=p.omittedStatements?"另有 "+integer(p.omittedStatements)+" 期歷史；本頁顯示最近 36 期，累計仍含全部可比較紀錄。":"";
+}
+function render(holder,syncedAt){clear();const stale=!holder.fresh||Date.now()-syncedAt>90000||Date.now()-holder.observedAt>120000;
+ $("time").textContent=(stale?"末筆資料・行情未更新":"行情有效")+" ｜ 同步 "+fmtTime(syncedAt)+" ｜ 行情 "+fmtTime(holder.observedAt);
+ renderPerformance(holder.performance,stale);if(holder.leveraged){$("time").textContent+=" ｜ 正2 "+(holder.leveragedFresh&&Date.now()-holder.leveragedObservedAt<=8*60000?"有效":"待更新");$("performanceStatus").textContent+="（原股／反1歷史績效，正2現有損益另列）";}
+ for(const [name,v] of [["合計",holder.combined??holder.total],["皓賢",holder.long],["皓賢反1",holder.inverse],["皓賢正2",holder.leveraged]]){if(!v)continue;const c=node("div","","card");c.append(node("div",name+"持倉市值"),node("div",num(v.marketValue)+(v.unvaluedUnits?"（部分）":""),"number"),node("div",integer(v.valuedUnits)+"/"+integer(v.units)+" 股可估・成本 "+num(v.cost),"muted"),node("div","未實現損益 "+signed(v.unrealized)+" ｜ "+signed(v.pct)+(Number.isFinite(v.pct)?"%":""),tone(v.unrealized)));$("cards").append(c)}
+ for(const p of holder.positions||[]){const row=node("tr","");for(const [i,v] of [p.instrument==="leveraged"?"皓賢正2":p.instrument==="inverse"?"皓賢反1":"皓賢",integer(p.season),integer(p.shares),num(p.avg),num(p.cost),num(p.current),num(p.marketValue),signed(p.change),signed(p.pct)+(Number.isFinite(p.pct)?"%":"")].entries())row.append(node("td",v,i>=7?tone(p.change):""));$("rows").append(row)}
+ if(Array.isArray(holder.transactions)){
+  $("transactions").hidden=false;const st={granted:"已認列",pending:"待完成",awaiting_quote:"待有效行情",canceled:"已取消"};for(const tx of holder.transactions){const tr=node("tr","");for(const v of [tx.instrument==="leveraged"?"皓賢正2":tx.instrument==="inverse"?"皓賢反1":"皓賢正股",fmtTime(tx.redeemedAt),fmtTime(tx.receivedAt),fmtTime(tx.recognizedAt),fmtTime(tx.sourceAt),integer(tx.units),num(tx.price),st[tx.state]||"—"])tr.append(node("td",v));$("transactionRows").append(tr)}$("transactionNote").textContent="顯示 "+holder.transactions.length+"／"+(holder.transactionCount??holder.transactions.length)+" 筆。舊紀錄沒有官方兌換時間者顯示 —，不得以接收時間冒充。";
+ }
+ $("result").hidden=false;$("clear").hidden=false;status("已找到你的持股。若需刷新，請重新登入或再次查詢。")}
+async function post(path,body){const r=await fetch(path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),cache:"no-store"}),j=await r.json();if(!r.ok)throw Error(j.error||"查詢失敗");return j}
+let paperSession=null,paperState=null,paperPreview=null,paperOrderId=null,paperBusy=false,paperEpoch=0;
+const paperNames={NAGI:"皓賢正股",NAGIR:"皓賢反1",NAGI2:"皓賢正2"};
+const paperUnits=c=>Number.isFinite(c)?c/100:null;
+const paperNum=c=>num(paperUnits(c));
+const paperSigned=c=>signed(paperUnits(c));
+const paperSet=s=>$("paperStatus").textContent=s;
+function paperClearPreview(){paperPreview=null;paperOrderId=null;$("paperConfirm").textContent="確認模擬成交";$("paperPreview").hidden=true;$("paperPreviewLines").replaceChildren()}
+function clearPaperSession(){if(typeof dtClear==="function")dtClear();if($("creditRows"))$("creditRows").replaceChildren();if($("creditStatus"))$("creditStatus").textContent="";if(typeof clearRecognition==="function")clearRecognition();if($("accountNav"))$("accountNav").hidden=true;if($("loginPanel"))$("loginPanel").hidden=false;if($("accountLogout"))$("accountLogout").hidden=true;paperEpoch++;paperSession=null;paperState=null;paperBusy=false;paperClearPreview();$("paper").hidden=true;$("paperBody").hidden=true;$("paperStart").hidden=true;$("paperCards").replaceChildren();$("paperPositions").replaceChildren();$("paperOrders").replaceChildren()}
+async function paperFetch(path,body){if(!paperSession||Date.now()>=paperSession.expiresAt)throw Object.assign(Error("登入逾時，請重新以 Twitch 登入"),{status:401});const o={method:body===undefined?"GET":"POST",headers:{authorization:"Bearer "+paperSession.token},cache:"no-store",credentials:"same-origin"};if(body!==undefined){o.headers["content-type"]="application/json";o.body=JSON.stringify(body)}const r=await fetch(path,o),j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||"暫時無法操作"),{status:r.status});return j}
+function paperSelected(){return paperState?.positions?.find(v=>v.symbol===$("paperProduct").value)}
+function paperControls(){if(typeof dtControls==="function")dtControls();const q=paperState?.products?.find(v=>v.symbol===$("paperProduct").value),p=paperSelected(),practice=paperState?.activated&&paperState.open===false;$("paperQuote").textContent=q?.cents!=null?"有效報價 "+paperNum(q.cents)+" 點 ｜ "+fmtTime(q.quoteAt):practice?"開市前演練：可預覽買進，尚無正式行情（不會成交）":"尚無有效正式行情；須等官方有效報價";const disabled=paperBusy||!paperState?.open||q?.cents==null;for(const id of ["paperBuy","paperSell","paperClose","paperReverse"])$(id).disabled=id==="paperBuy"&&practice?paperBusy:disabled||(id!=="paperBuy"&&!p?.quantity);$("paperConfirm").disabled=paperBusy||!paperPreview;$("paperStart").disabled=paperBusy;$("paperRefresh").disabled=paperBusy;$("paperCancel").disabled=paperBusy;$("paperQty").disabled=paperBusy;$("paperProduct").disabled=paperBusy}
+function paperRender(s){paperState=s;$("paperStart").hidden=s.activated;$("paperBody").hidden=!s.activated;if(!s.activated){paperSet(s.open?"開立自己的免費練習帳戶。":"可先開戶，台北時間 1/1 正式開市後開放交易。");paperControls();return}
+ const held=s.positions.filter(p=>p.quantity),valued=held.every(p=>p.marketCents!==null),market=valued?held.reduce((a,p)=>a+p.marketCents,0):null,unrealized=valued?held.reduce((a,p)=>a+p.unrealizedCents,0):null;
+ $("paperCards").replaceChildren();
+ for(const [label,value,style,note] of [["可用交易所符文石",paperNum(s.balanceCents),"","非暴雪符文石／Twitch 忠誠點數"],["總模擬資產",market===null||s.daytrade?.netCents===null||s.marginEquityCents===null?"待估":paperNum(s.balanceCents+market+(s.daytrade?.netCents||0)+(s.marginEquityCents||0)),"",valued&&s.daytrade?.netCents!==null&&s.marginEquityCents!==null?"現股市值＋可用符文石＋當沖及信用淨額":"部分行情暫停"],["未實現損益",paperSigned(unrealized===null||s.daytrade?.unrealizedCents===null||s.marginUnrealizedCents===null?null:unrealized+(s.daytrade?.unrealizedCents||0)+(s.marginUnrealizedCents||0)),tone(unrealized===null||s.daytrade?.unrealizedCents===null||s.marginUnrealizedCents===null?null:unrealized+(s.daytrade?.unrealizedCents||0)+(s.marginUnrealizedCents||0)),"持股、當沖及信用部位浮動"],["累計已實現",paperSigned(s.realizedCents),tone(s.realizedCents),"FIFO 日批次"],["現股先買後賣・本日沖銷",paperSigned(s.intraday.realized_cents),tone(s.intraday.realized_cents),integer(s.intraday.quantity)+" 股當日配對"]]){const card=node("div","","card");card.append(node("div",label,"muted"),node("div",value,"number "+style),node("div",note,"muted"));$("paperCards").append(card)}
+ $("paperPositions").replaceChildren();for(const p of s.positions){const tr=node("tr","");const pct=p.costCents&&p.unrealizedCents!==null?p.unrealizedCents/p.costCents*100:null;for(const [i,v] of [p.label,integer(p.quantity),p.quantity?paperNum(p.costCents/p.quantity):"—",paperNum(p.costCents),paperNum(p.marketCents),paperSigned(p.unrealizedCents),pct===null?"—":signed(pct)+"%"].entries())tr.append(node("td",v,i>=5?tone(p.unrealizedCents):""));$("paperPositions").append(tr)}
+ $("paperOrders").replaceChildren();for(const o of s.orders){const tr=node("tr","");for(const [i,v] of [fmtTime(o.executed_at),paperNames[o.symbol],o.side==="buy"?"買進":o.reverse_symbol?"反沖賣出":"賣出",integer(o.quantity),paperNum(o.price_cents),fmtTime(o.quote_at),paperSigned(o.realized_cents),integer(o.intraday_qty)+" 股 / "+paperSigned(o.intraday_realized_cents)].entries())tr.append(node("td",v,i===6?tone(o.realized_cents):i===7?tone(o.intraday_realized_cents):""));$("paperOrders").append(tr);if(o.reverse_symbol){const r=node("tr","");for(const v of [fmtTime(o.executed_at),paperNames[o.reverse_symbol],"反沖買進",integer(o.reverse_quantity),paperNum(o.reverse_price_cents),fmtTime(o.reverse_quote_at),"—","—"])r.append(node("td",v));$("paperOrders").append(r)}}
+ paperSet(s.open?"報價已更新。":"開市時間：台北 2027/1/1 00:00。");paperControls()
+}
+async function paperWork(fn){if(paperBusy)return;const epoch=paperEpoch;paperBusy=true;paperControls();try{const result=await fn();if(epoch===paperEpoch)return result}catch(e){if(epoch===paperEpoch){paperSet(e.message);if(e.status===401){clearPaperSession();status("模擬帳戶登入逾時，請重新以 Twitch 登入。")}else if(e.status===409)paperClearPreview()}}finally{if(epoch===paperEpoch){paperBusy=false;paperControls()}}}
+function switchAccountView(which){if(!paperSession)return;const show=which==="paper";$("result").hidden=show;$("paper").hidden=!show;$("navHoldings").setAttribute("aria-pressed",String(!show));$("navPaper").setAttribute("aria-pressed",String(show))}
+if($("navHoldings"))$("navHoldings").onclick=()=>switchAccountView("holdings");if($("navPaper"))$("navPaper").onclick=()=>switchAccountView("paper");
+async function openPaperSession(s){if(!s?.token)return;paperSession=s;$("accountNav").hidden=false;$("loginPanel").hidden=true;$("accountLogout").hidden=false;switchAccountView("holdings");const epoch=paperEpoch;await paperWork(async()=>{const a=await paperFetch("/api/paper/account");if(epoch===paperEpoch){paperRender(a);if(a.activated)await dtRefresh()}})}
+let dtState=null,dtPreview=null,dtId=null;
+const dtSet=s=>$("dtStatus").textContent=s;
+function dtClearPreview(){dtPreview=null;dtId=null;$("dtPreview").hidden=true;$("dtPreviewText").textContent=""}
+function dtClear(){dtState=null;dtClearPreview();$("dtPositions").replaceChildren();$("dtOrders").replaceChildren();dtSet("")}
+function dtControls(){const symbol=$("dtSymbol").value,q=dtState?.quotes?.find(v=>v.symbol===symbol),pol=dtState?.policies?.find(v=>v.symbol===symbol),p=dtState?.positions?.find(v=>v.symbol===symbol);$("dtMark").textContent=(pol?.enabled?"券商已開放":"券商未開放先賣後買")+" ｜ "+(q?.cents!=null?paperNum(q.cents)+" ｜ "+fmtTime(q.quoteAt):"無有效行情");$("dtSell").disabled=paperBusy||!pol?.enabled||q?.cents==null||dtState?.overdue;$("dtCover").disabled=$("dtClose").disabled=paperBusy||!p?.quantity||q?.cents==null;$("dtConfirm").disabled=paperBusy||!dtPreview;$("dtCancel").disabled=paperBusy;$("dtRefresh").disabled=paperBusy;$("dtSymbol").disabled=paperBusy;$("dtQty").disabled=paperBusy}
+function dtRender(s){dtState=s;$("dtPositions").replaceChildren();$("dtOrders").replaceChildren();for(const p of s.positions){const tr=node("tr","");for(const v of [paperNames[p.symbol],p.day,integer(p.quantity),paperNum(p.collateral_cents),paperNum(p.proceeds_cents),paperNum(p.liabilityCents),paperSigned(p.unrealizedCents),p.overdue?"逾期未回補":"本日未沖銷"])tr.append(node("td",v));$("dtPositions").append(tr)}for(const o of s.orders){const tr=node("tr","");for(const v of [fmtTime(o.executed_at),paperNames[o.symbol],o.side==="sell_first"?"先賣":"買回",integer(o.quantity),paperNum(o.price_cents),paperSigned(o.realized_cents),integer(o.intraday_qty)])tr.append(node("td",v));$("dtOrders").append(tr)}
+ dtSet((s.overdue?"有逾期責任：不得新增風險，須回補。":"本日先賣後買已沖銷 "+integer(s.intraday.quantity)+" 股")+" ｜ 當日已實現 "+paperSigned(s.intraday.realized_cents));dtControls()}
+async function dtRefresh(){const ep=paperEpoch;const s=await paperFetch("/api/paper/daytrade/account");if(ep===paperEpoch){dtClearPreview();dtRender(s)}}
+$("dtRefresh").onclick=()=>paperWork(dtRefresh);
+for(const id of ["dtSymbol","dtQty"])$(id).oninput=()=>{dtClearPreview();dtControls()};
+$("dtCancel").onclick=()=>{dtClearPreview();dtControls()};
+for(const [id,side,all] of [["dtSell","sell_first",false],["dtCover","cover",false],["dtClose","cover",true]])$(id).onclick=()=>paperWork(async()=>{const ep=paperEpoch,symbol=$("dtSymbol").value,quantity=all?dtState?.positions?.find(p=>p.symbol===symbol)?.quantity:Number($("dtQty").value);if(!Number.isSafeInteger(quantity)||quantity<1)throw Error("請輸入整數股數");dtClearPreview();const p=await paperFetch("/api/paper/daytrade/preview",{symbol,side,quantity});if(ep!==paperEpoch)return;dtPreview=p;dtId=crypto.randomUUID();$("dtPreviewText").textContent=paperNames[symbol]+" ｜ "+(side==="cover"?"回補":"先賣")+" "+integer(quantity)+" 股 × "+paperNum(p.priceCents)+" ｜ 成交後可用符文石 "+paperNum(p.balanceCents)+" ｜ 預計已實現 "+paperSigned(p.realizedCents)+" ｜ 確認期限 "+fmtTime(p.expiresAt);$("dtPreview").hidden=false;dtControls()});
+$("dtConfirm").onclick=()=>paperWork(async()=>{const ep=paperEpoch,p=dtPreview;if(!p)return;const x=await paperFetch("/api/paper/daytrade/order",{symbol:p.symbol,side:p.side,quantity:p.quantity,priceCents:p.priceCents,quoteAt:p.quoteAt,revision:p.revision,policyRevision:p.policyRevision,openedDay:p.openedDay,expiresAt:p.expiresAt,confirmToken:p.confirmToken,orderId:dtId});if(ep!==paperEpoch)return;dtClearPreview();dtRender(x.account);const a=await paperFetch("/api/paper/account");if(ep===paperEpoch)paperRender(a)});
+
+$("creditRefresh").onclick=()=>paperWork(async()=>{const ep=paperEpoch;const r=await paperFetch("/api/paper/credits/history");if(ep!==paperEpoch)return;$("creditRows").replaceChildren();for(const g of r.grants){const tr=node("tr","");for(const v of [fmtTime(g.granted_at),paperNum(g.amount_cents),g.reason,paperNum(g.resulting_balance_cents)])tr.append(node("td",v));$("creditRows").append(tr)}$("creditStatus").textContent=r.grants.length?"顯示最近 "+integer(r.grants.length)+" 筆券商發放。":"尚無券商發放紀錄。"});
+$("paperRefresh").onclick=()=>paperWork(async()=>{const epoch=paperEpoch;const a=await paperFetch("/api/paper/account");if(epoch===paperEpoch){paperClearPreview();paperRender(a);if(a.activated)await dtRefresh()}});
+$("paperStart").onclick=()=>paperWork(async()=>{const epoch=paperEpoch;const a=await paperFetch("/api/paper/start",{});if(epoch===paperEpoch){paperRender(a);if(a.activated)await dtRefresh()}});
+for(const id of ["paperProduct","paperQty"])$(id).oninput=()=>{if(!paperBusy){paperClearPreview();paperControls()}};
+$("paperCancel").onclick=()=>{paperClearPreview();paperSet("已取消預覽。");paperControls()};
+function paperPreopenDemo(){
+ const symbol=$("paperProduct").value,quantity=Number($("paperQty").value);
+ if(!Number.isSafeInteger(quantity)||quantity<=0||quantity>100000000){paperSet("請輸入有效整數股數");return}
+ const cents=symbol==="NAGI"?10000:5408,total=cents*quantity;
+ if(total>paperState.balanceCents){paperSet("演練：估計委託金額超過可用模擬額度");return}
+ paperPreview={demo:true};const lines=$("paperPreviewLines");lines.replaceChildren();
+ for(const x of ["開市前演練預覽（非正式行情）",paperNames[symbol]+" ｜ 買進 "+integer(quantity)+" 股","演練參考價 "+paperNum(cents)+" 點 ｜ 估計 "+paperNum(total)+" 點","假設餘額 "+paperNum(paperState.balanceCents-total)+" 點","不會成交或扣減實際模擬額度。"])lines.append(node("p",x));
+ $("paperConfirm").textContent="完成演練（不成交）";$("paperPreview").hidden=false;paperSet("正式委託須待開市及有效報價。");paperControls();
+}
+async function paperMakePreview(side){paperClearPreview();if(side==="buy"&&paperState?.activated&&paperState.open===false){paperPreopenDemo();return}await paperWork(async()=>{const epoch=paperEpoch,quantity=["close","reverse"].includes(side)?paperSelected()?.quantity:Number($("paperQty").value),symbol=$("paperProduct").value;if(!Number.isSafeInteger(quantity)||quantity<1)throw Error("請輸入有效整數股數");const x=await paperFetch("/api/paper/preview",{symbol,side,quantity});if(epoch!==paperEpoch)return;paperPreview=x;paperOrderId=crypto.randomUUID();const lines=$("paperPreviewLines");lines.replaceChildren();for(const s of [paperNames[x.symbol]+" ｜ "+({buy:"買進",sell:"賣出",close:"全部平倉",reverse:"反沖平倉"}[x.side])+" "+integer(x.quantity)+" 股","成交報價 "+paperNum(x.priceCents)+" 點 ｜ 行情 "+fmtTime(x.quoteAt),"金額 "+paperNum(x.amountCents)+" 點",...(x.reverse?[paperNames[x.reverse.symbol]+" ｜ 同時買進 "+integer(x.reverse.quantity)+" 股 × "+paperNum(x.reverse.priceCents)+" 點，行情 "+fmtTime(x.reverse.quoteAt)]:[]),"成交後可用點數 "+paperNum(x.balanceCents),"本次已實現 "+paperSigned(x.realizedCents)+" 點","確認期限 "+fmtTime(x.expiresAt)])lines.append(node("p",s));$("paperPreview").hidden=false;paperSet("請確認預覽價格與數量。")})}
+for(const [id,side] of [["paperBuy","buy"],["paperSell","sell"],["paperClose","close"],["paperReverse","reverse"]])$(id).onclick=()=>paperMakePreview(side);
+$("paperConfirm").onclick=()=>{if(paperPreview?.demo){paperClearPreview();paperSet("演練完成，未成交、未扣點，持倉不變。");paperControls();return}return paperWork(async()=>{const epoch=paperEpoch,x=paperPreview;if(!x)return;const r=await paperFetch("/api/paper/order",{symbol:x.symbol,side:x.side,quantity:x.quantity,priceCents:x.priceCents,quoteAt:x.quoteAt,revision:x.revision,reverse:x.reverse,expiresAt:x.expiresAt,confirmToken:x.confirmToken,orderId:paperOrderId});if(epoch!==paperEpoch)return;paperClearPreview();paperRender(r.account);paperSet(r.replayed?"此筆訂單已成交（未重複扣款）。":"模擬成交完成。")})};
+
+let recSession=null,recState=null,recPreview=null,recBusy=false,recEpoch=0;
+const recNames={NAGI:"皓賢正股",NAGIR:"皓賢反1",NAGIL:"皓賢正2"},recActions={reduce:"減倉",close:"全部平倉",swap:"正反換向"},recStatuses={pending:"待審核",processing:"券商處理中",executed:"已執行",rejected:"審核未通過",failed:"處理失敗",canceled:"已取消"};
+function recClearPreview(){recPreview=null;$("recPreview").hidden=true;$("recPreviewText").textContent=""}
+function clearRecognition(){recEpoch++;recSession=null;recState=null;recBusy=false;recClearPreview();$("recPanel").hidden=true;$("recRows").replaceChildren()}
+const recSet=s=>$("recStatus").textContent=s;
+async function recFetch(path,body){if(!recSession||Date.now()>=recSession.expiresAt)throw Error("登入逾時，請重新登入 Twitch");const h={authorization:"Bearer "+recSession.token},o={method:body===undefined?"GET":"POST",headers:h,cache:"no-store"};if(body!==undefined){h["content-type"]="application/json";o.body=JSON.stringify(body)}const r=await fetch(path,o),j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||"申請暫不可用"),{status:r.status});return j}
+function recControls(){const sym=$("recSymbol").value,held=recState?.holdings?.[sym],open=recState?.requests?.some(v=>v.symbol===sym&&["pending","processing"].includes(v.status));$("recHeld").textContent=Number.isSafeInteger(held)?"已同步認購股數："+integer(held)+" 股"+(open?" ｜ 已有申請待處理":""):"尚未取得有效同步持股";
+ const off=recBusy||recState?.settings?.paused!==false||!held||open;
+ $("recReduce").disabled=off||held<2;$("recClose").disabled=off;$("recSwap").disabled=off||sym==="NAGIL";$("recConfirm").disabled=recBusy||!recPreview;$("recBack").disabled=recBusy;$("recRefresh").disabled=recBusy;$("recSymbol").disabled=recBusy;$("recQty").disabled=recBusy}
+function recRender(s){recState=s;recSet(s.settings.paused?"券商暫停新申請："+(s.settings.reason||"尚未開放"):"券商目前接受申請，成交須另行核對。");$("recRows").replaceChildren();
+ for(const r of s.requests){const tr=node("tr","");for(const v of [fmtTime(r.created_at),recNames[r.symbol],recActions[r.action],integer(r.quantity),recStatuses[r.status],r.reason||"—"])tr.append(node("td",v));const td=node("td","");if(r.status==="pending"){const b=node("button","取消申請","paper-muted");b.type="button";b.onclick=()=>recWork(async()=>{const ep=recEpoch;await recFetch("/api/recognition/cancel",{id:r.id});const data=await recFetch("/api/recognition/account");if(ep===recEpoch){recRender(data);recSet("申請已取消。")}});td.append(b)}else td.textContent="—";tr.append(td);$("recRows").append(tr)}recControls()}
+async function recWork(fn){if(recBusy)return;const ep=recEpoch;recBusy=true;recControls();try{await fn()}catch(e){if(ep===recEpoch){recSet(e.message);if(e.status===409)recClearPreview()}}finally{if(ep===recEpoch){recBusy=false;recControls()}}}
+async function openRecognition(s){if(!s?.token)return;recSession=s;$("recPanel").hidden=false;const ep=recEpoch;await recWork(async()=>{const data=await recFetch("/api/recognition/account");if(ep===recEpoch)recRender(data)})}
+$("recRefresh").onclick=()=>recWork(async()=>{const ep=recEpoch;const data=await recFetch("/api/recognition/account");if(ep===recEpoch){recClearPreview();recRender(data)}});
+for(const id of ["recSymbol","recQty"])$(id).oninput=()=>{recClearPreview();recControls()};
+for(const [id,action] of [["recReduce","reduce"],["recClose","close"],["recSwap","swap"]])$(id).onclick=()=>{if(recBusy)return;recClearPreview();const symbol=$("recSymbol").value,held=recState?.holdings?.[symbol],quantity=action==="reduce"?Number($("recQty").value):held;if(!Number.isSafeInteger(quantity)||quantity<=0||quantity>held||(action==="reduce"&&quantity===held)){recSet("減倉股數須為小於持股的正整數。");return}recPreview={id:crypto.randomUUID(),symbol,action,quantity};$("recPreviewText").textContent=recNames[symbol]+" ｜ "+recActions[action]+" "+integer(quantity)+" 股"+(action==="swap"?"，換向至 "+recNames[symbol==="NAGI"?"NAGIR":"NAGI"]:"");$("recPreview").hidden=false;recControls()};
+$("recBack").onclick=()=>{recClearPreview();recControls()};
+$("recConfirm").onclick=()=>recWork(async()=>{const ep=recEpoch;if(!recPreview)return;await recFetch("/api/recognition/request",recPreview);const data=await recFetch("/api/recognition/account");if(ep===recEpoch){recClearPreview();recRender(data);recSet("申請已送交券商，尚未執行。")}});
+
+$("clear").onclick=()=>{clear();status("已清除本次查詢。")};if($("accountLogout"))$("accountLogout").onclick=()=>{clear();status("已登出此交易工作台。")};
+$("login").onclick=async()=>{try{if(!config?.clientId)throw Error("主播尚未同步 Twitch Client ID");const verifier=b64(crypto.getRandomValues(new Uint8Array(32))),state=b64(crypto.getRandomValues(new Uint8Array(24))),challenge=b64(await sha(verifier));sessionStorage.setItem("nagi-pkce-v1",JSON.stringify({verifier,state,at:Date.now()}));location.assign("https://id.twitch.tv/oauth2/authorize?"+new URLSearchParams({client_id:config.clientId,redirect_uri:config.redirectUri,response_type:"code",scope:"",state,code_challenge:challenge,code_challenge_method:"S256"}))}catch(e){status(e.message)}};
+$("form").onsubmit=async e=>{e.preventDefault();clear();const code=$("code").value.trim();$("code").value="";if(!/^NAGI-[A-Za-z0-9_-]{22}$/.test(code)){status("請輸入正確的個人查詢碼。");return}try{status("正在查詢…");const hash=hex(await sha("lookup:"+code)),r=await post("/api/holder-code",{hash}),key=await crypto.subtle.importKey("raw",await sha("encryption:"+code),{name:"AES-GCM"},false,["decrypt"]),plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(r.iv)},key,unb64(r.data));render(JSON.parse(D.decode(plain)),r.syncedAt)}catch(e){status(e.message)}};
+(async()=>{const qs=new URLSearchParams(location.search),code=qs.get("code"),state=qs.get("state"),error=qs.get("error");if(code||error)history.replaceState(null,"","/holders");try{config=await (await fetch("/api/holder-config",{cache:"no-store"})).json();$("login").disabled=!config.clientId;status(config.syncedAt?"最近同步："+fmtTime(config.syncedAt):"主播尚未同步持倉，請稍後再試。");if(error){sessionStorage.removeItem("nagi-pkce-v1");status("Twitch 未完成授權，請重新登入。");return}if(code){const raw=sessionStorage.getItem("nagi-pkce-v1");sessionStorage.removeItem("nagi-pkce-v1");const pending=raw?JSON.parse(raw):null;if(!pending||pending.state!==state||Date.now()-pending.at>600000)throw Error("登入流程已過期，請重新登入");status("驗證 Twitch 帳戶中…");const r=await post("/api/holder-login",{code,verifier:pending.verifier});render(r.holder,r.syncedAt);await openPaperSession(r.paperSession);await openRecognition(r.recognitionSession)}}catch(e){status(e.message)}})();
+// Optional modular paper margin panel; uses only the existing authenticated paper session.
+let marginState=null,marginPreviewData=null,marginOrderId=null,marginBusy=false,marginEpoch=0,marginLoading=false;
+const marginLabels={finance_buy:'融資買進',finance_sell:'融資賣出／還款',margin_short:'融券賣出',margin_cover:'融券回補',borrow:'借券',borrow_sell:'借券賣出',borrow_return:'未賣借券歸還',borrow_cover:'借券買回並歸還',credit_topup:'信用交易補繳',sbl_topup:'借券補繳'};
+const marginKinds={financed:'融資持股',marginShort:'融券空單',borrowed:'借券未賣',borrowShort:'借券已賣'};
+const marginOpening=['finance_buy','margin_short','borrow','borrow_sell'];
+const marginPolicyField={finance_buy:'financing',margin_short:'margin_short',borrow:'borrow',borrow_sell:'borrow'};
+const marginQuantityKind={finance_sell:'financed',margin_cover:'marginShort',borrow_sell:'borrowed',borrow_return:'borrowed',borrow_cover:'borrowShort'};
+const marginTopup=a=>a==='credit_topup'||a==='sbl_topup';
+const marginTell=s=>$('marginStatus').textContent=s;
+const marginMoney=n=>paperNum(n);
+const marginReset=()=>{marginPreviewData=null;marginOrderId=null;$('marginPreviewBox').hidden=true;$('marginPreviewLines').replaceChildren()};
+function marginClear(){marginEpoch++;marginState=null;marginBusy=false;marginLoading=false;marginReset();$('marginPanel').hidden=true;$('marginRiskCards').replaceChildren();$('marginLots').replaceChildren();$('marginOrders').replaceChildren();$('marginIndicator').textContent='—'}
+function marginControls(){
+ const symbol=$('marginProduct').value,action=$('marginAction').value,p=marginState?.policy?.[symbol],risk=marginState?.risk,opening=marginOpening.includes(action),topup=marginTopup(action),type=marginQuantityKind[action],quantity=Number($('marginQty').value);
+ $('marginQtyLabel').textContent=topup?'補繳數量（整數交易所符文石）':'整數股數';
+ const allowed=opening?!!p?.[marginPolicyField[action]]:true,held=type?(marginState?.lots||[]).filter(l=>l.kind===type&&l.symbol===symbol).reduce((n,l)=>n+l.quantity,0):null;
+ const group=action==='credit_topup'?'credit':'sbl';
+ $('marginEligibility').textContent=opening?(allowed?'券商已開啟本商品此類模擬信用交易。':'券商尚未開啟本商品此類信用交易。'):held!==null?'可用部位 '+integer(held)+' 股（不含現股帳戶）。':topup?'從可用交易所符文石鎖入對應擔保；全部對應部位結清後釋回。':'減少既有部位可在有效行情下預覽。';
+ const disabled=marginBusy||marginLoading||!marginState?.activated||!paperState?.open;
+ $('marginPreviewBtn').disabled=disabled||!Number.isSafeInteger(quantity)||quantity<1||quantity>100000||!allowed||(opening&&risk?.blocked===true)||(type&&held<quantity)||(topup&&!risk?.[group]?.has);
+ $('marginConfirm').disabled=disabled||!marginPreviewData;$('marginCancel').disabled=marginBusy;$('marginRefresh').disabled=marginBusy||marginLoading;
+ for(const id of ['marginProduct','marginAction','marginQty'])$(id).disabled=marginBusy;
+}
+function marginRender(s){
+ marginState=s;$('marginPanel').hidden=!s?.activated;if(!s?.activated)return;
+ const risk=s.risk||{},blocked=risk.blocked===true,flag=$('marginIndicator');
+ const unknown=risk.credit?.unknown||risk.sbl?.unknown;
+ const anyOpen=Object.values(s.policy||{}).some(p=>p.financing||p.margin_short||p.borrow);
+ flag.textContent=risk.expired?'參考到期・待處理':unknown?'行情待估・暫停開倉':risk.credit?.below||risk.sbl?.below?'追繳・暫停開倉':anyOpen?'資格依商品審核':'信用交易預設關閉';flag.classList.toggle('margin-warn',blocked);
+ if(blocked)$('marginPanel').open=true;
+ const cards=$('marginRiskCards');cards.replaceChildren();
+ for(const [name,group] of [['整戶信用（130%）','credit'],['借券（120%）','sbl']]){
+  const r=risk[group]||{},card=node('div','','card');
+  const val=!r.has?'無部位':r.unknown?'待估':r.ratioPct===null?'無負債':num(r.ratioPct)+'%';
+  const detail=!r.has?'尚無模擬部位':r.unknown?'無有效市價；不得假設維持率':r.below?'低於門檻；暫停開倉':'維持率合格';
+  card.append(node('div',name,'muted'),node('div',val,'number '+(r.below?'margin-warn':'')),node('div',detail,'muted'));
+  if(r.noticeAt)card.append(node('div',(r.recorded?'已記錄':'待記錄')+'追繳 '+fmtTime(r.noticeAt)+' ｜ 參考期限 '+fmtTime(r.dueAt)+(r.overdue?'（逾期）':''),'muted'));
+  cards.append(card)
+ }
+ const c=node('div','','card');c.append(node('div','信用淨資產（已扣負債）','muted'),node('div',s.marginEquityCents===null?'待估':marginMoney(s.marginEquityCents),'number'),node('div','未償利息 '+marginMoney(risk.interestCents)+' ／額外信用擔保 '+marginMoney(s.creditExtraCents)+' ／借券擔保 '+marginMoney(s.sblExtraCents),'muted'));cards.append(c);
+ const lots=$('marginLots');lots.replaceChildren();
+ for(const l of s.lots||[]){const row=node('tr','');for(const v of [paperNames[l.symbol],marginKinds[l.kind],integer(l.quantity),l.quantity?marginMoney(l.basis/l.quantity):'—',marginMoney(l.loan),marginMoney(l.collateral),['marginShort','borrowShort'].includes(l.kind)?marginMoney(l.basis):'—',marginMoney(l.interest),l.pnlCents===null?'待估':paperSigned(l.pnlCents),fmtTime(l.maturityAt)+(l.matured?'・逾期':'')])row.append(node('td',v));lots.append(row)}
+ const orders=$('marginOrders');orders.replaceChildren();for(const o of s.orders||[]){const row=node('tr',''),d=o.detail||{};for(const v of [fmtTime(o.executed_at),paperNames[o.symbol],marginLabels[o.action],integer(o.quantity)+(marginTopup(o.action)?' 符文石':' 股'),o.price_cents===null?'—':marginMoney(o.price_cents),paperSigned(d.cashChangeCents),marginMoney(d.interestCents),paperSigned(d.realizedDeltaCents)])row.append(node('td',v));orders.append(row)}
+ marginTell(blocked?'信用風險待處理：可補繳或以有效行情減倉，禁止增加風險。不會自動強制成交。':'可用交易所符文石 '+marginMoney(s.balanceCents)+'；操作前必須重新確認有效模擬參考價。');marginControls();
+}
+async function marginLoad(){
+ if(!paperSession||!paperState?.activated){marginClear();return}
+ const ep=++marginEpoch;marginLoading=true;marginReset();marginControls();
+ try{
+  let s=await paperFetch('/api/paper/margin/account');if(ep!==marginEpoch)return;
+  const groups=[s.risk?.credit,s.risk?.sbl],need=groups.some(r=>r&&!r.unknown&&((r.below&&!r.recorded)||(!r.below&&r.recorded)));
+  if(need){s=await paperFetch('/api/paper/margin/risk-check',{});if(ep!==marginEpoch)return;paperClearPreview();const a=await paperFetch('/api/paper/account');if(ep!==marginEpoch)return;marginOriginalPaperRender(a)}
+  if(ep===marginEpoch)marginRender(s)
+ }catch(e){if(ep===marginEpoch){$('marginPanel').hidden=false;marginTell(e.message);if(e.status===401)clearPaperSession()}}finally{if(ep===marginEpoch){marginLoading=false;marginControls()}}
+}
+async function marginWork(fn){if(marginBusy||marginLoading||paperBusy)return;const ep=marginEpoch;marginBusy=true;marginControls();try{await fn(ep)}catch(e){if(ep===marginEpoch){marginTell(e.message);if(e.status===401)clearPaperSession();else if(e.status===409)marginReset()}}finally{if(ep===marginEpoch){marginBusy=false;marginControls()}}}
+$('marginRefresh').onclick=()=>marginLoad();
+for(const id of ['marginProduct','marginAction','marginQty'])$(id).addEventListener('input',()=>{marginReset();marginControls()});
+$('marginCancel').onclick=()=>{marginReset();marginTell('已取消信用試算（不成交）');marginControls()};
+$('marginPreviewBtn').onclick=()=>marginWork(async ep=>{
+ marginReset();const action=$('marginAction').value,symbol=$('marginProduct').value,quantity=Number($('marginQty').value);
+ if(!Number.isSafeInteger(quantity)||quantity<1||quantity>100000)throw Error('請輸入有效整數量');
+ const x=await paperFetch('/api/paper/margin/preview',{action,symbol,quantity});if(ep!==marginEpoch)return;
+ marginPreviewData=x;marginOrderId=crypto.randomUUID();const lines=$('marginPreviewLines');lines.replaceChildren();
+ for(const t of [paperNames[symbol]+' ｜ '+marginLabels[action]+' ｜ '+integer(quantity)+(marginTopup(action)?' 交易所符文石':' 股'),x.quoteAt===null?'此為補繳／歸還，不採價格成交':'模擬參考價 '+marginMoney(x.priceCents)+' ・觀測 '+fmtTime(x.quoteAt),'參考金額 '+marginMoney(x.amountCents)+' ｜ 款項變動 '+paperSigned(x.cashChangeCents),'本金 '+marginMoney(x.principalCents)+' ｜ 擔保金 '+marginMoney(x.collateralCents),'虛擬費用 '+marginMoney(x.feeCents)+' ｜ 結清利息 '+marginMoney(x.interestCents),'本次已實現 '+paperSigned(x.realizedDeltaCents)+' ｜ 剩餘可用 '+marginMoney(x.balanceCents),'有效期限 '+fmtTime(x.expiresAt)+'；非實際交易'])lines.append(node('p',t));
+ $('marginPreviewBox').hidden=false;marginTell('請核對模擬委託。')
+});
+$('marginConfirm').onclick=()=>marginWork(async ep=>{
+ const x=marginPreviewData;if(!x)return;
+ const r=await paperFetch('/api/paper/margin/order',{action:x.action,symbol:x.symbol,quantity:x.quantity,priceCents:x.priceCents,quoteAt:x.quoteAt,revision:x.revision,policyRevision:x.policyRevision,planHash:x.planHash,expiresAt:x.expiresAt,confirmToken:x.confirmToken,orderId:marginOrderId});
+ if(ep!==marginEpoch)return;marginReset();marginRender(r.account);paperClearPreview();
+ // Update ordinary paper cash/equity after the shared revision transaction.
+ const a=await paperFetch('/api/paper/account');if(ep===marginEpoch){marginOriginalPaperRender(a);marginTell(r.replayed?'該信用模擬委託已處理，沒有重複扣款。':'信用模擬操作已完成。')}
+});
+const marginOriginalPaperRender=paperRender,marginOriginalClearPaper=clearPaperSession;
+paperRender=function(s){marginOriginalPaperRender(s);if(s?.activated){$('marginPanel').hidden=false;marginLoad()}else marginClear()};
+clearPaperSession=function(){marginClear();marginOriginalClearPaper()};
+
+</script></body></html>

@@ -1,0 +1,15 @@
+import {collectAll} from './worker/collector.mjs';
+import {initialize,advance,publicSummary,historyPoint} from './worker/engine.mjs';
+import {readFileSync,writeFileSync} from 'node:fs';
+const seed=JSON.parse(readFileSync('data/seed.json'));
+const state=initialize(seed);
+const live=await collectAll();
+console.log(JSON.stringify({at:live.at,regions:Object.fromEntries(Object.entries(live.raw).map(([s,x])=>[s,x.error||{season:x.season,n:x.rows.length,at:x.at}])),nagi:live.linked},null,2));
+if(Object.values(live.raw).every(r=>r.error))throw Error('all leaderboard queries failed');
+const next=advance(seed,state,live.raw,live.linked,live.at);
+const summary=publicSummary(seed,next);
+writeFileSync('data/initial-state.json',JSON.stringify(next));
+writeFileSync('data/initial-history.json',JSON.stringify([historyPoint(seed,state),historyPoint(seed,next)]));
+writeFileSync('data/first-snapshot.json',JSON.stringify(live));
+writeFileSync('data/summary.json',JSON.stringify(summary));
+console.log(Object.values(summary.indices).map(x=>[x.name,x.level.toFixed(2),x.activeCount,x.count,x.status]),summary.linked);

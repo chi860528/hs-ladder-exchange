@@ -1,0 +1,19 @@
+<details id="marginPanel" class="paper-ticket margin-panel" hidden>
+ <summary><strong>信用交易｜融資・融券・借券</strong><span id="marginIndicator" class="margin-state">載入中</span></summary>
+ <p class="muted">僅免費練習使用交易所符文石，非 Blizzard 符文石、Twitch 忠誠點數、現金、獎品或真實證券。報價係官方天梯衍生的模擬參考價，非證交所成交。信用資格由券商逐商品核准，預設關閉。</p>
+ <div class="margin-rules"><span>融資最高 60%／自備至少40%</span><span>融券保證金90%＋鎖定賣款</span><span>整戶信用維持130%</span><span>借券初始擔保140%／維持120%</span></div>
+ <p class="muted">虛擬手續費0.1425%（整分進位）、融資年率6%、融券／借券年率3%，按每批實際已完成24小時單利。六個月台北日曆參考到期，未展延、追繳不足或行情不明均暫停增加風險，須人工處理；不自動平倉。借券為模擬池，非其他觀眾資產。融券及借券賣出不是現股當沖。</p>
+ <div class="paper-header"><div><h3>信用維持率</h3><p id="marginStatus" class="muted" role="status" aria-live="polite"></p></div><button id="marginRefresh" type="button" class="paper-muted">更新信用帳戶</button></div>
+ <div id="marginRiskCards" class="margin-risk-grid"></div>
+ <div class="margin-form">
+  <label>商品<select id="marginProduct"><option value="NAGI">皓賢正股 · NAGI</option><option value="NAGIR">皓賢反1 · NAGIR</option><option value="NAGI2">皓賢正2 · NAGIL</option></select></label>
+  <label>操作<select id="marginAction"><option value="finance_buy">融資買進</option><option value="finance_sell">融資賣出／還款</option><option value="margin_short">融券賣出</option><option value="margin_cover">融券回補</option><option value="borrow">借券（僅借入）</option><option value="borrow_sell">借券賣出</option><option value="borrow_return">未賣借券歸還</option><option value="borrow_cover">借券買回並歸還</option><option value="credit_topup">信用交易補繳</option><option value="sbl_topup">借券補繳</option></select></label>
+  <label><span id="marginQtyLabel">整數股數</span><input id="marginQty" type="number" min="1" max="100000" step="1" value="1" inputmode="numeric"></label>
+  <button id="marginPreviewBtn" type="button" class="paper-muted">先看模擬試算</button>
+ </div>
+ <p id="marginEligibility" class="muted" aria-live="polite"></p>
+ <div id="marginPreviewBox" class="paper-preview" hidden><h3>信用模擬委託確認</h3><div id="marginPreviewLines"></div><div class="paper-actions"><button id="marginConfirm" type="button">確認模擬操作</button><button id="marginCancel" type="button" class="paper-muted">取消</button></div></div>
+ <h3>信用及借券部位</h3>
+ <div class="scroll"><table><thead><tr><th>商品</th><th>類別</th><th>股數</th><th>參考基準</th><th>借款本金</th><th>擔保金</th><th>鎖定賣款</th><th>已估利息</th><th>未實現</th><th>參考到期</th></tr></thead><tbody id="marginLots"></tbody></table></div>
+ <h3>最近信用模擬操作（50 筆）</h3><div class="scroll"><table><thead><tr><th>時間（台北）</th><th>商品</th><th>操作</th><th>數量</th><th>模擬參考價</th><th>可用餘額變動</th><th>利息</th><th>已實現</th></tr></thead><tbody id="marginOrders"></tbody></table></div>
+</details>

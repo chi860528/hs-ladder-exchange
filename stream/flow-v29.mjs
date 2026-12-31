@@ -1,3 +1,4 @@
+import {supportSummary,combinedSupportPremium} from "./support-ledger.mjs";
 // Real stock demand only. Derivative subscriptions are recorded separately and
 // cannot affect their own underlying. Explicit switches involving the common
 // stock affect only the actual common-stock entry/exit leg.
@@ -22,8 +23,8 @@ export function directionalFlowV29(ledger,now=Date.now()){
  let net=0,gross=0;for(const raw of accounts.values()){const w=raw/(ACCOUNT_SCALE+Math.abs(raw));net+=w;gross+=Math.abs(w)}
  return {epochId:epoch.id,buyLong,buyInverse,moveLong,moveInverse,claims,switches,accounts:accounts.size,buyNet:buyLong,closeLong,switchNet:moveLong-moveInverse,net,gross,ratio:gross?net/gross:0,pressure:net/(MARKET_BUFFER+gross),policy:'common-stock-only'};
 }
-export function marketQuoteV29(ledger,q,now=Date.now(),cal=null){
- const base=marketQuoteV10(ledger,q,now),flow=directionalFlowV29(ledger,now),adjustment=calibratedPremium(flow,cal);
+export function marketQuoteV29(ledger,q,now=Date.now(),cal=null,support=null){
+ const base=marketQuoteV10(ledger,q,now),flow=directionalFlowV29(ledger,now),legacyAdjustment=calibratedPremium(flow,cal),cheering=supportSummary(support,now),adjustment=combinedSupportPremium(legacyAdjustment,cheering);
  return {...base,model:'v29',price:base.fundamental*(1+adjustment),crowd:{...base.crowd,flow,pressure:flow.pressure,adjustment,calibrated:cal?.epochId===flow.epochId}};
 }
 export function migrationCalibrationV29(ledger,state,now){

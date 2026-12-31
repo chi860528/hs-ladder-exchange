@@ -11,7 +11,7 @@ try{
   if(!existsSync(source))fail('找不到皓賢本機資料夾。');
   const ledgers=readdirSync(source).filter(x=>/^twitch-\d+-multi\.json$/.test(x));
   if(ledgers.length!==1)fail('找不到唯一現行股東名冊，未備份。請保留原始資料。');
-  const product=readdirSync(source).filter(x=>/^twitch-\d+-nagi2\.json$/.test(x));if(product.length>1)fail('正2名冊有多個，請先核對。');if(product.length&&product[0]!==ledgers[0].replace('-multi.json','-nagi2.json'))fail('原股與正2名冊頻道不同。');const required=[ledgers[0],'nagi-inverse-quotes-v1.json','nagi-regional-quotes-v1.json',...product];
+  const product=readdirSync(source).filter(x=>/^twitch-\d+-nagi2\.json$/.test(x));if(product.length>1)fail('正2名冊有多個，請先核對。');if(product.length&&product[0]!==ledgers[0].replace('-multi.json','-nagi2.json'))fail('原股與正2名冊頻道不同。');const support=readdirSync(source).filter(x=>/^twitch-\d+-support\.json$/.test(x));if(support.length>1||support.length&&support[0]!==ledgers[0].replace('-multi.json','-support.json'))fail('應援名冊頻道不符。');const v31=['nagi-event-gap-v1.json','nagi-credit-grant-audit-v1.json'].filter(x=>existsSync(resolve(source,x)));const required=[ledgers[0],'nagi-inverse-quotes-v1.json','nagi-regional-quotes-v1.json',...product,...support,...v31];
   const files=required.map(name=>{
     if(!existsSync(resolve(source,name)))fail('缺少資料：'+name);
     const bytes=readFileSync(resolve(source,name));const data=JSON.parse(bytes);
@@ -29,7 +29,8 @@ try{
     if(hash(readFileSync(dest))!==f.sha256)fail('備份校驗不符。');
   }
   // Do not report success if any source changed during the snapshot. No source writes.
-  for(const f of files)if(hash(readFileSync(resolve(source,f.name)))!==f.sha256)fail('資料正在更新，請等幾秒再試；先暫停認購與換倉。');
+  for(const f of files)if(hash(readFileSync(resolve(source,f.name)))!==f.sha256)fail('資料正在更新，請等幾秒再試；先暫停認購、應援及交易審核。');
+  const after=readdirSync(source).filter(x=>/^twitch-\d+-(?:multi|nagi2|support)\.json$/.test(x)||['nagi-event-gap-v1.json','nagi-credit-grant-audit-v1.json'].includes(x));if(after.some(x=>!required.includes(x)))fail('備份期間有新名冊，請重新備份。');
   const manifest={backupAt:new Date().toISOString(),files:files.map(({name,bytes,sha256})=>({name,size:bytes.length,sha256})),eventCount:Object.keys(l.events).length,switchCount:Array.isArray(l.switches)?l.switches.length:0};
   writeFileSync(resolve(temp,'manifest.json'),JSON.stringify(manifest,null,2),{flag:'wx',mode:0o600});
   renameSync(temp,target);temp=undefined;

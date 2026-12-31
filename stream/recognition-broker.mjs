@@ -29,7 +29,7 @@ export function recognitionOwner(r,publishKey,ledger,productLedger){
  return matches[0];
 }
 function requireQuantity(r,held){if(!Number.isSafeInteger(held)||held<=0||r.quantity>held||r.action==="reduce"&&r.quantity>=held||r.action!=="reduce"&&r.quantity!==held)throw Error("持股已變動；請股東重新提出正確數量的申請")}
-export function prepareRecognition(r,{publishKey,ledger,productLedger,q,productMark,inverseState,model,now=Date.now()}){
+export function prepareRecognition(r,{publishKey,ledger,productLedger,q,productMark,inverseState,model,support=null,now=Date.now()}){
  if(!validId(r?.id)||!accountOk(r.account)||!Object.hasOwn(symbols,r.symbol)||!["reduce","close","swap"].includes(r.action)||!Number.isSafeInteger(r.quantity)||r.quantity<=0)throw Error("申請內容不正確");
  const existing=recognitionReceipt(r,ledger,productLedger);if(existing)return {receipt:existing,replayed:true};
  const uid=recognitionOwner(r,publishKey,ledger,productLedger),side=symbols[r.symbol],operationId=(r.action==="swap"?"s:":"c:")+r.id;
@@ -49,11 +49,11 @@ export function prepareRecognition(r,{publishKey,ledger,productLedger,q,productM
  if(r.action==="swap"){
   const sw=planSwitch(ledger,{id:operationId,uid,from:side,quantity:r.quantity,reference:quoteForInstrument(q,side==="long"?"inverse":"long",now),sourceQuote,sourceContinuity:q?.continuity,at:now,cooldownMs:SWITCH_COOLDOWN,dailyLimit:true});
   if(!sw||!Number.isFinite(sw.sourceAverage))throw Error("換邊舊基期無法估值或缺少收據；停止");
-  projected=executeSwitch(next,sw,q,inverseState,now,model);
+  projected=executeSwitch(next,sw,q,inverseState,now,model,support);
  }else{
   const close=planClose(ledger,{id:operationId,uid,from:side,quantity:r.quantity,sourceQuote,sourceContinuity:q?.continuity,at:now});
   if(!close)throw Error("已有平倉但缺少收據，停止以免重覆");
-  close.sentimentEpoch=sentimentEpoch(next,now).id;(next.closes??=[]).push(close);projected=projectMarket(next,q,q,inverseState,{event:true,now,model});
+  close.sentimentEpoch=sentimentEpoch(next,now).id;(next.closes??=[]).push(close);projected=projectMarket(next,q,q,inverseState,{event:true,now,model,support});
  }
  (next.recognitionReceipts??=[]).push(receipt);validateLedger(next);return {receipt,next,product:false,projected};
 }
