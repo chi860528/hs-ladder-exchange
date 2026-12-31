@@ -13,3 +13,12 @@ test('all six stock pages have independent actual matching panel and no false ze
   const r=await handler.fetch(new Request('https://test.example/stock/'+k),{},null),s=await r.text();assert.match(s,/今日成交量（股）/);assert.match(s,/不將缺值當成零成交/);assert.match(s,/五檔與近期成交/);assert.match(s,/pb-metrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);new Function(s.match(/<script>([\s\S]+)<\/script>/)[1]);
  }
 });
+test('public global UI failure compacts unavailable metrics and links to authoritative symbol without credentials',async()=>{
+ const fs=await import('node:fs'),vm=await import('node:vm');
+ const script=fs.readFileSync('worker/public-book-panel.js','utf8'),html=fs.readFileSync('worker/public-book-panel.html','utf8');
+ class E{constructor(){this.children=[];this.textContent='';this.hidden=false}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}get firstChild(){return this.children[0]}}
+ const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()]));let refresh,mode=false;
+ const ctx={location:{pathname:'/stock/NAGIL'},document:{getElementById:id=>nodes[id],createElement:()=>new E()},setInterval:fn=>refresh=fn,fetch:async()=>mode?{ok:true,json:async()=>({symbol:'NAGIL',asOf:Date.now(),bids:[],asks:[],trades:[],lastTrade:null,daily:{day:'2027-01-01',volume:0,count:0},reference:null})}:{ok:false}};
+ vm.runInNewContext(script,ctx);await new Promise(r=>setTimeout(r,5));assert.equal(nodes.pbDirect.href,'https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol=NAGIL');assert.equal(nodes.pbMetrics.hidden,true);assert.equal(nodes.pbDetails.hidden,true);assert.equal(nodes.pbVolume.textContent,'—');
+ mode=true;await refresh();assert.equal(nodes.pbMetrics.hidden,false);assert.equal(nodes.pbDetails.hidden,false);assert.equal(nodes.pbVolume.textContent,'0');assert.equal(nodes.pbLast.textContent,'—');
+});

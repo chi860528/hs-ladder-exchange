@@ -8,13 +8,13 @@
  function row(values){const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td)}return tr}
  function empty(id,msg,columns){const tr=row([msg]);tr.firstChild.colSpan=columns;find(id).replaceChildren(tr)}
  let inFlight=false;
- function unavailable(){for(const id of ['pbLast','pbVolume','pbBid','pbAsk','pbBidQty','pbAskQty'])write(id,'—');write('pbLastTime','未取得');write('pbCount','未取得');write('pbTime','暫時無法讀取撮合簿');write('pbNote','公開撮合暫不可用，不將缺值當成零成交。天梯與應援參考行情仍獨立顯示。');empty('pbDepth','未取得委託資料',4);empty('pbTape','未取得成交資料',3)}
+ function unavailable(){find('pbMetrics').hidden=true;find('pbDetails').hidden=true;for(const id of ['pbLast','pbVolume','pbBid','pbAsk','pbBidQty','pbAskQty'])write(id,'—');write('pbLastTime','未取得');write('pbCount','未取得');write('pbTime','暫時無法讀取撮合簿');write('pbNote','公開撮合暫不可用，不將缺值當成零成交。天梯與應援參考行情仍獨立顯示。');empty('pbDepth','未取得委託資料',4);empty('pbTape','未取得成交資料',3)}
  async function refreshBook(){
   if(inFlight)return;inFlight=true;
   try{
    const r=await fetch('/api/public-book?symbol='+sym,{cache:'no-store'});if(!r.ok)throw Error();const b=await r.json();
    if(b.symbol!==sym||!Number.isSafeInteger(b.asOf)||Date.now()-b.asOf>90000||b.asOf>Date.now()+10000)throw Error();
-   const bid=b.bids[0],ask=b.asks[0],last=b.lastTrade;write('pbTime','撮合簿 '+clock(b.asOf));
+   find('pbMetrics').hidden=false;find('pbDetails').hidden=false;const bid=b.bids[0],ask=b.asks[0],last=b.lastTrade;write('pbTime','撮合簿 '+clock(b.asOf));
    write('pbLast',cash(last?.priceCents));write('pbLastTime',last?clock(last.at):'尚無成交');
    write('pbVolume',qty(b.daily?.volume));write('pbCount',b.daily?qty(b.daily.count)+' 筆・台北日界':'今日統計待取得');
    write('pbBid',cash(bid?.priceCents));write('pbBidQty',bid?qty(bid.quantity)+' 股':'無買單');
@@ -25,5 +25,5 @@
    for(const x of b.trades.slice(0,8))t.append(row([clock(x.at),cash(x.priceCents),qty(x.quantity)]));if(!b.trades.length)empty('pbTape','尚無成交',3);
   }catch{unavailable()}finally{inFlight=false}
  }
- find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,30000);
+ find('pbDirect').href='https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol='+sym;find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,30000);
 })();
