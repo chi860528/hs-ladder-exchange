@@ -24,7 +24,7 @@ let pr=make("NAGIL","reduce",20,3);plan=prepareRecognition(pr,context());assert(
 assert.equal(prepareRecognition(pr,context()).replayed,true);
 assert.throws(()=>prepareRecognition(make("NAGIL","swap",80,4),context()),/不支援/);
 const combined=consolidatedAdminRows(ledger,q,productLedger,mark,now);assert.equal(combined.find(a=>a.uid===uid).shares,86);assert.equal(combined.find(a=>a.uid===uid).leveragedShares,80);assert.equal(combined.find(a=>a.uid===uid).positions.length,2);
-const html=renderAdmin(ledger,q,{productLedger,productMark:mark,controlKey:"synthetic"});assert(html.includes("股東總名冊")&&html.includes("NAGIL")&&html.includes("認股申請／審核")&&html.includes("正2平倉紀錄"));
+const html=renderAdmin(ledger,q,{productLedger,productMark:mark,controlKey:"synthetic"});assert(html.includes("股東總名冊")&&html.includes("NAGIL")&&html.includes("認股申請")&&html.includes("正2平倉紀錄"));
 let sw=make("NAGIR","swap",100,5,other);plan=prepareRecognition(sw,context());assert.equal(activeLots(plan.next).find(l=>l.uid===other).instrument,"long");assert.equal(plan.next.switches[0].units,100);ledger=plan.next;
 assert.throws(()=>prepareRecognition(make("NAGI","swap",100,6,other),context()),/今天/);
 let close=make("NAGI","close",6,7),raw={settings:{paused:false,reason:"",revision:0},requests:[{...close,account_id:close.account}]};

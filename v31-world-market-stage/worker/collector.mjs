@@ -1,5 +1,5 @@
 const api='https://hearthstone.blizzard.com/en-us/api/community/leaderboardsData';
-const linkedUrl='https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/market';
+import {readLinkedMarket,readDirectMarket} from './linked-public.mjs';
 const REGIONS={AP:'AP',NA:'US',EU:'EU'};
 const MAX_PAGE=10; // up to 250, bounded; outside range doesn't mean not Legend.
 async function requestJson(url,fetcher){
@@ -28,16 +28,18 @@ export async function collectRegion(server,fetcher=fetch){
  return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages};
  }catch(e){return {error:String(e.message).slice(0,100)}}
 }
-export async function collectLinked(fetcher=fetch){
+export async function collectLinked(fetcher=fetch,env){
  try{
-  const d=await requestJson(linkedUrl,fetcher),f=d.feed;
+  const now=Date.now(),direct=await readDirectMarket(env,now,true);let d=direct;
+  if(!direct?.feed.fresh){try{const fallback=await readLinkedMarket(fetcher,now,true);if(!direct||fallback.syncedAt>=direct.syncedAt&&fallback.feed.quoteAt>=direct.feed.quoteAt&&fallback.feed.observedAt>=direct.feed.observedAt)d=fallback}catch{}}
+  if(!d)return null;const f=d.feed;
   if(!f||!Number.isFinite(f.long?.price)||f.long.price<=0||!Number.isSafeInteger(f.quoteAt)||!Number.isSafeInteger(d.syncedAt)||!Number.isInteger(f.season))return null;
   if(!f.fresh||Date.now()-d.syncedAt>12*60000||Date.now()-f.quoteAt>12*60000)return {...f,fresh:false};
   return {price:f.long.price,at:f.quoteAt,season:f.season,fresh:true,nagi2:f.nagi2??null,support:f.support??null,ranks:Object.fromEntries((f.regions||[]).filter(r=>r.status==='found').map(r=>[r.region==='US'?'NA':r.region,r.rank]))};
  }catch{return null}
 }
-export async function collectAll(fetcher=fetch){
+export async function collectAll(fetcher=fetch,env){
  const raw={}; // sequential regions, each page group at most four external requests, 31 external subrequests total.
  for(const s of Object.keys(REGIONS))raw[s]=await collectRegion(s,fetcher);
- const linked=await collectLinked(fetcher);return {raw,linked,at:Date.now()};
+ const linked=await collectLinked(fetcher,env);return {raw,linked,at:Date.now()};
 }
