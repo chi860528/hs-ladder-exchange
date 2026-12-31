@@ -102,3 +102,10 @@ test('market navigation has one primary directory destination, direct directory 
  assert(stock.includes('class="market-directory-link" href="/stocks"'));assert(product.includes('<nav class="nav"><a href="/stocks">個股行情</a>'));
  for(const page of [main,stock,product])assert(page.includes('text-decoration:none!important')&&page.includes('.exchange-brand:hover .exchange-emblem'));
 });
+test('regional capture disclosure and held linked rank markers remain truthful during season reset',async()=>{
+ const s=await(await handler.fetch(new Request('https://test.example/'),{},null)).text();
+ assert.match(s,/三服資料狀態/);
+ assert.match(s,/regionObservations/);
+ assert.match(s,/r\.season===data\.regionSeasons\[s\]/);
+ assert.match(s,/比較觀測（非正2曝險）/);
+});
