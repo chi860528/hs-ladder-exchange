@@ -68,7 +68,7 @@ const sockets=createSocketManager({
 function halt(){sockets.stop()}
 function connect(){sockets.start()}
 function commitQuote(projected){if(!projected)return;if(projected.changed){archiveDaily(projected.state);saveInverse(projected.state);inverseState=projected.state}q=projected.quote}
-function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:"v12"}))}
+function publishMarket(n,event=false){commitQuote(projectMarket(ledger,n,q,inverseState,{event,model:"v22"}))}
 function recordEvent(data){
  const now=Date.now(),key="r:"+data.redemptionId;
  // A fulfilled award waiting for a valid quote is already committed, not a new event.
@@ -76,12 +76,12 @@ function recordEvent(data){
  const next=structuredClone(ledger),r=ingest(next,data,config,q,now);
  if(["ignored","duplicate","conflict"].includes(r.result))return;
  let projected=null;
- if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,"v12")}
+ if(r.result==="granted"||r.result==="awaiting_quote"){const e=next.events[key];e.state="awaiting_quote";e.reference=null;projected=completeClaim(next,key,q,inverseState,now,"v22")}
  save(next);ledger=next;commitQuote(projected);
 }
 function settlePending(){
  const keys=Object.keys(ledger.events).filter(k=>ledger.events[k].state==="awaiting_quote").sort((a,b)=>(ledger.events[a].fulfilledAt||0)-(ledger.events[b].fulfilledAt||0));
- for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),"v12");if(projected){save(next);ledger=next;commitQuote(projected)}}
+ for(const key of keys){const next=structuredClone(ledger),projected=completeClaim(next,key,q,inverseState,Date.now(),"v22");if(projected){save(next);ledger=next;commitQuote(projected)}}
 }
 async function poll(){if(busy)return;busy=true;
  try{
@@ -142,7 +142,7 @@ const server=http.createServer(async(req,res)=>{
    if(f.get("confirmed")!=="yes"||!/^\d+$/.test(quantityText))throw Error("請確認觀眾本人要求並輸入正整數股數。");
    const operationAt=Date.now(),sw=planSwitch(ledger,{id:"s:"+f.get("requestId"),uid:f.get("uid"),from,quantity:Number(quantityText),reference:quoteForInstrument(q,to),sourceQuote:quoteForInstrument(q,from),at:operationAt,cooldownMs:SWITCH_COOLDOWN,dailyLimit:true});
    if(sw){
-    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,operationAt,"v12");validateLedger(next);
+    const next=structuredClone(ledger);const projected=executeSwitch(next,sw,q,inverseState,operationAt,"v22");validateLedger(next);
     if(!ledger.switches?.length)copyFileSync(file,file+".before-v8-switches-"+Date.now()+".bak");
     save(next);ledger=next;commitQuote(projected);
    }

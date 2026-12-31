@@ -23,7 +23,7 @@ const empty=()=>({claim:0,buy:0,sell:0,volume:0,events:0,claimImpact:0,switchImp
 function add(s,r,side){
  if(r.to===side){s.buy+=r.qty;s.volume+=r.qty;s.events++;if(r.kind==="claim")s.claim+=r.qty}
  else if(r.from===side){s.sell+=r.qty;s.volume+=r.qty;s.events++}
- if((r.to===side||r.from===side)&&finite(r.impact?.[side]?.points)){s.impactEvents++;const k=r.kind==="claim"?"claimImpact":"switchImpact";s[k]+=r.impact[side].points;s[k+"Events"]++}
+ if(finite(r.impact?.[side]?.points)){s.impactEvents++;const k=r.kind==="claim"?"claimImpact":"switchImpact";s[k]+=r.impact[side].points;s[k+"Events"]++}
 }
 export function activitySummary(ledger,now=Date.now()){
  const rows=tape(ledger,now),today=bucket(now,1440),day=rows.filter(r=>r.at>=today),sides={long:empty(),inverse:empty()};

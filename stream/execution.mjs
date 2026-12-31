@@ -4,13 +4,15 @@ import {advanceInverse,taipeiDay} from "./inverse.mjs";
 import {marketQuoteV10,sentimentEpoch} from "./sentiment.mjs";
 import {projectBreadth,priceBreadth} from "./breadth.mjs";
 import {marketQuoteV11,marketQuoteV12} from "./flow.mjs";
+import {marketQuoteV22,migrationCalibration} from "./flow-v22.mjs";
 import {eventImpact} from "./market-tape.mjs";
 // Project exactly the quote pair that will be published, without touching live state.
 export function projectMarket(ledger,raw,previous,inverseState,{event=false,now=Date.now(),model="v9"}={}){
  if(!freshQuote(raw,now))return null;
- const cycleModel=model==="v10"||model==="v11"||model==="v12";
- const market=model==="v12"?marketQuoteV12(ledger,raw,now):model==="v11"?marketQuoteV11(ledger,raw,now):model==="v10"?marketQuoteV10(ledger,raw,now):marketQuoteV9(ledger,raw);
- const marker=model==="v12"?"modelV12At":model==="v11"?"modelV11At":model==="v10"?"modelV10At":"modelV9At";let transitionAt=inverseState[marker];
+ const cycleModel=model==="v10"||model==="v11"||model==="v12"||model==="v22";
+ const calibration=model==="v22"?migrationCalibration(ledger,inverseState,now):null;
+ const market=model==="v22"?marketQuoteV22(ledger,raw,now,calibration):model==="v12"?marketQuoteV12(ledger,raw,now):model==="v11"?marketQuoteV11(ledger,raw,now):model==="v10"?marketQuoteV10(ledger,raw,now):marketQuoteV9(ledger,raw);
+ const marker=model==="v22"?"modelV22At":model==="v12"?"modelV12At":model==="v11"?"modelV11At":model==="v10"?"modelV10At":"modelV9At";let transitionAt=inverseState[marker];
  if(!Number.isFinite(transitionAt)&&inverseState.marketModel!==model&&inverseState.points?.length)transitionAt=now;
  if(Number.isFinite(transitionAt)){market.modelTransitionAt=transitionAt;market.modelChangedToday=taipeiDay(transitionAt)===taipeiDay(now)}
  const epochChanged=cycleModel&&inverseState.marketEpochId!==market.crowd.epochId;
@@ -20,7 +22,7 @@ export function projectMarket(ledger,raw,previous,inverseState,{event=false,now=
  const same=!epochChanged&&!breadth?.changed&&previous&&previous.observedAt===raw.observedAt&&previous.rank===raw.rank&&previous.season===raw.season&&previous.market?.model===model&&previous.market?.price===market.price&&JSON.stringify(previous.includedRegions||[])===JSON.stringify(raw.includedRegions||[]);
  // Counts can change without moving the quote; update them, but don't manufacture a new chart point.
  if(same){if(breadth)market.priceBreadth=previous.market?.priceBreadth;return {quote:{...previous,market},state:inverseState,changed:false}}
- const state=structuredClone(inverseState);state.marketModel=model;if(Number.isFinite(transitionAt))state[marker]=transitionAt;if(cycleModel){state.marketEpochId=market.crowd.epochId;state.marketEpochObservedAt=market.resetObservedAt}
+ const state=structuredClone(inverseState);state.marketModel=model;if(model==="v22")state.marketV22Calibration=calibration;if(Number.isFinite(transitionAt))state[marker]=transitionAt;if(cycleModel){state.marketEpochId=market.crowd.epochId;state.marketEpochObservedAt=market.resetObservedAt}
  const last=state.series?.lastAt??0,quoteAt=event?Math.max(now,last+1):Math.max(raw.observedAt,last+1);
  const quote={region:raw.region,player:raw.player,season:raw.season,rank:raw.rank,observedAt:raw.observedAt,isFallback:false,market,quoteAt,...(raw.region==="GLOBAL"?{fundamentalPrice:raw.fundamentalPrice,primaryRegion:raw.primaryRegion,includedRegions:raw.includedRegions,regionBaseAt:raw.regionBaseAt,regionBaseReason:raw.regionBaseReason}:{})};
  const prior=state.points.at(-1);quote.inverse=advanceInverse(state,quote,now);
@@ -36,16 +38,16 @@ const ref=(q,side,now)=>{const r=quoteForInstrument(q,side,now);return r?{...r,q
 export function completeClaim(candidate,key,live,state,now=Date.now(),model="v9"){
  const e=candidate.events[key];if(e?.state!=="awaiting_quote")return null;
  const side=entryInstrument(e),before=ref(live,side,now);if(!before)return null;
- const beforeMarket=model==="v12"?marketQuoteV12(candidate,live,now):null;
- e.state="granted";e.reference=before;if(model==="v10"||model==="v11"||model==="v12")e.sentimentEpoch=sentimentEpoch(candidate,Math.min(now,e.fulfilledEventAt??e.fulfilledAt??now)).id;
+ const beforeMarket=model==="v22"?marketQuoteV22(candidate,live,now,state.marketV22Calibration):model==="v12"?marketQuoteV12(candidate,live,now):null;
+ e.state="granted";e.reference=before;if(model==="v10"||model==="v11"||model==="v12"||model==="v22")e.sentimentEpoch=sentimentEpoch(candidate,Math.min(now,e.fulfilledEventAt??e.fulfilledAt??now)).id;
  let projected=projectMarket(candidate,live,live,state,{event:true,now,model});
  const after=projected&&ref(projected.quote,side,now);
  if(!after){e.state="awaiting_quote";e.reference=null;delete e.sentimentEpoch;return null}
  e.reference=after;e.executionBasis="afterImpact";e.referenceAt=now;if(beforeMarket)e.impact=eventImpact(beforeMarket,projected.quote);return projected;
 }
 export function executeSwitch(candidate,sw,live,state,now=Date.now(),model="v9"){
- const beforeMarket=model==="v12"?marketQuoteV12(candidate,live,now):null;
- if(model==="v10"||model==="v11"||model==="v12")sw.sentimentEpoch=sentimentEpoch(candidate,now).id;(candidate.switches??=[]).push(sw);const projected=projectMarket(candidate,live,live,state,{event:true,now,model});
+ const beforeMarket=model==="v22"?marketQuoteV22(candidate,live,now,state.marketV22Calibration):model==="v12"?marketQuoteV12(candidate,live,now):null;
+ if(model==="v10"||model==="v11"||model==="v12"||model==="v22")sw.sentimentEpoch=sentimentEpoch(candidate,now).id;(candidate.switches??=[]).push(sw);const projected=projectMarket(candidate,live,live,state,{event:true,now,model});
  const after=projected&&ref(projected.quote,sw.to,now);
  if(!after)throw Error("人氣反映後新方向無有效行情，換邊尚未執行。請稍後再試。");
  sw.reference=after;sw.executionBasis="afterImpact";sw.referenceAt=now;if(beforeMarket)sw.impact=eventImpact(beforeMarket,projected.quote);return projected;
