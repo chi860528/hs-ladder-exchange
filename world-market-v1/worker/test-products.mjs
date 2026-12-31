@@ -34,3 +34,13 @@ test('durable state CAS and real public routes without editing existing tables',
  for(const k of ['JS5','SHAXY','TW10']){const r=await handler.fetch(new Request('https://test.example/stock/'+k),env,null),s=await r.text();assert.equal(r.status,200);assert.match(s,/K線分析/);assert.match(s,/MA5/);new Function(s.match(/<script>([\s\S]+)<\/script>/)[1]);}
  const s=await(await handler.fetch(new Request('https://test.example/stocks'),env,null)).text();for(const k of ['JS5','SHAXY','TW10'])assert.ok(s.includes('/stock/'+k));
 });
+test('directory balances six listings as two desktop rows and three mobile rows',async()=>{
+ const s=await(await handler.fetch(new Request('https://test.example/stocks'),{},null)).text();
+ const list=s.match(/const stockDirectory=\[([^\]]+)\]/)[1];
+ assert.deepEqual([...list.matchAll(/symbol:'([^']+)'/g)].map(x=>x[1]),['NAGI','NAGIL','NAGIR','JS5','SHAXY','TW10']);
+ assert.match(s,/\.stock-directory-list\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\);/);
+ assert.match(s,/@media\(max-width:680px\)\{\.stock-directory-list\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\);/);
+ assert.match(s,/\.stock-directory-card\{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;/);
+ assert.match(s,/\.directory-bottom\{gap:5px;flex-wrap:wrap;/);
+ new Function(s.match(/<script>([\s\S]+)<\/script>/)[1]);
+});
