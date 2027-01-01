@@ -5,7 +5,18 @@
   "workers_dev": true,
   "preview_urls": false,
   "d1_databases": [
-    {"binding":"DB","database_name":"hs-global-indices","database_id":"99739cf3-2064-466e-9d3c-9447170d61a9"}
+    {
+      "binding": "DB",
+      "database_name": "hs-global-indices",
+      "database_id": "99739cf3-2064-466e-9d3c-9447170d61a9"
+    },
+    {
+      "binding": "TRADE_DB"
+    }
   ],
-  "triggers":{"crons":["*/5 * * * *"]}
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
 }

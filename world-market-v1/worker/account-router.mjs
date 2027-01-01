@@ -1,3 +1,5 @@
+import {actionPath} from './channel.mjs';
+import {destinationState,verificationPage,handleTransfer} from './destination.mjs';
 // Account operations always have one ledger. No proxy, data import or
 // account creation is performed by this router. Staging fails closed.
 import trading from './account-runtime.mjs';
@@ -10,7 +12,7 @@ const unavailable=()=>Response.json({error:'帳務尚未切換，請勿重複下
 async function ready(env){
  if(!env.TRADE_DB||!env.TRADE_SWITCH||!/^[a-f0-9]{64}$/.test(env.PUBLISH_KEY_SHA256??''))return false;
  try{
-  const r=await env.TRADE_DB.prepare('SELECT source_id,key_check,account_count,receipt_count,confirmed_at,(SELECT count(*) FROM paper_accounts) AS accounts,(SELECT count(*) FROM paper_legacy_receipts) AS receipts,(SELECT count(*) FROM holder_feed WHERE id=1) AS synced FROM exchange_cutover WHERE id=1').first();
+  const r=await env.TRADE_DB.prepare(`SELECT source_id,key_check,account_count,receipt_count,confirmed_at,(SELECT count(*) FROM paper_accounts) AS accounts,(SELECT count(*) FROM paper_legacy_receipts) AS receipts,(SELECT count(*) FROM holder_feed WHERE id=1 AND length(json_extract(payload,'$.clientId')) BETWEEN 16 AND 100 AND json_extract(payload,'$.clientId') NOT GLOB '*[^a-zA-Z0-9]*') AS synced FROM exchange_cutover WHERE id=1`).first();
   if(!r||env.TRADE_SWITCH!=='active:'+r.source_id||!(r.confirmed_at>0&&r.confirmed_at<=Date.now())||
      !(r.account_count>0&&r.accounts>=r.account_count&&r.receipt_count>0&&r.receipts>=r.receipt_count&&r.synced===1))return false;
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('hs-transfer-v1:'+r.source_id+':'+env.PUBLISH_KEY_SHA256));
@@ -22,11 +24,24 @@ const allowed=new Set(['/api/market','/api/summary','/api/products']);
 export async function routeAccounts(req,env,ctx,market){
  const url=new URL(req.url),p=url.pathname;
  if(url.origin!==origin)return market.fetch(req,env,ctx);
+ if(p===actionPath)return handleTransfer(req,env);
  if(p==='/practice'&&req.method==='GET')return trading.fetch(req,{});
  if(!accountPath(p)&&p!=='/api/public-book'&&p!=='/api/account-status'&&!pages.test(p))return market.fetch(req,env,ctx);
+ let staged=false;
+ if(env.TRADE_DB&&!env.TRADE_SWITCH){
+  try{
+   const state=await destinationState(env);
+   if(state.mode==='native')env={...env,TRADE_SWITCH:'active:'+state.id};
+   if(state.mode==='staged'){
+    staged=true;
+    if((p==='/holders'&&['verify','code','error','state'].some(k=>url.searchParams.has(k)))||p==='/api/holder-verify')return verificationPage(req,env,state);
+   }
+  }catch{env={...env,TRADE_SWITCH:'maintenance'}}
+ }
  const active=await ready(env);
+ if(p==='/api/public-book'&&env.TRADE_SWITCH&&!active)return unavailable();
  if(p==='/api/account-status')return Response.json({mode:active?'native':env.TRADE_SWITCH?'maintenance':'original',
-  access:active,callback:origin+'/holders'},{headers:{'cache-control':'no-store'}});
+  access:active,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
  const go=async request=>trading.fetch(request,{DB:env.TRADE_DB,PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
   MARKET_FETCH:async target=>{
    const u=new URL(target);
@@ -42,7 +57,7 @@ export async function routeAccounts(req,env,ctx,market){
    }
    // No redirect of credentials or callback parameters across origins.
    const link=original+p+(suffix.size?'?'+suffix.toString().replaceAll('&','&amp;'):'');
-   return new Response(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>爐石全球交易所｜帳戶入口</title><style>body{margin:0;padding:10vh 6vw;background:#0a1321;color:#edf5ff;font:17px/1.8 system-ui}main{max-width:32rem;margin:auto}strong{color:#efc982}h1{font-size:1.6rem}p{color:#c6d2e2}a{display:block;text-decoration:none;padding:.75rem 1rem;border-radius:8px;color:#102036;background:#edc981;margin-top:12px;font-weight:700}a+a{background:#172a41;color:#cbe5ff}</style><main><strong>爐石全球交易所</strong><h1>行情已開放，帳戶仍在原站</h1><p>目前可在這裡查看六檔行情與三服排名。登入、查詢持股和下單仍使用原交易站。如果原站顯示封鎖訊息，可以先回到行情頁。</p><a href="${link}" rel="noreferrer">前往原交易站</a><a href="/stocks">查看六檔行情</a></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
+   return new Response(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>爐石全球交易所｜帳戶入口</title><style>body{margin:0;padding:10vh 6vw;background:#0a1321;color:#edf5ff;font:17px/1.8 system-ui}main{max-width:32rem;margin:auto}strong{color:#efc982}h1{font-size:1.6rem}p{color:#c6d2e2}a{display:block;text-decoration:none;padding:.75rem 1rem;border-radius:8px;color:#102036;background:#edc981;margin-top:12px;font-weight:700}a+a{background:#172a41;color:#cbe5ff}</style><main><strong>爐石全球交易所</strong><h1>行情已開放，帳戶仍在原站</h1><p>目前可在這裡查看六檔行情與三服排名。登入、查詢持股和下單仍使用原交易站。如果原站顯示封鎖訊息，可以先回到行情頁。</p><a href="${link}" rel="noreferrer">前往原交易站</a>${staged?'<a href="/holders?verify=1">測試 Twitch 登入</a>':''}<a href="/stocks">查看六檔行情</a></main></html>`,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"}});
   }
   return unavailable();
  }
