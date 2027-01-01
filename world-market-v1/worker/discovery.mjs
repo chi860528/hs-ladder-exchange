@@ -29,8 +29,8 @@ function matching(roster){
  for(const r of Object.values(roster.retired))register(retired,r.member);
  return {current,retired};
 }
-// Compact private snapshots keep only three top-200 boards and recently
-// displaced names. A gap in a feed cannot manufacture a withdrawal.
+// Keep unclassified rows in memory only long enough to check cross-realm
+// ambiguity. Neither missing ranks nor skipped names can remove a member.
 function observe(base,raw,at){
  const saved=base.state.discovery?.boards,boards={},counts=new Map();
  for(const s of SER){
@@ -38,15 +38,14 @@ function observe(base,raw,at){
   if(!complete(x,at,floor,Math.max(old?.at||0,base.state.regionObservations?.[s]?.at||0))){
    boards[s]=old?{...old,valid:false}:{valid:false,rows:[]};continue;
   }
-  const same=old?.season===x.season,prior=new Map(same?[...(old.past||[]),...old.rows.map(([n,,first])=>[n,first])]:[]);
+  const same=old?.season===x.season,prior=new Map(same?old.rows.map(([n,,first])=>[n,first]):[]);
   const rows=[];
   for(const r of x.rows){
    const n=norm(r.name);counts.set(n,(counts.get(n)||0)+1);
    if(r.rank<=LIMIT)rows.push([r.name,r.rank,prior.get(r.name)||x.at]);
   }
-  for(const [name] of rows)prior.delete(name);
   rows.sort((a,b)=>a[1]-b[1]);
-  boards[s]={valid:true,season:x.season,at:x.at,rows,past:Array.from(prior).slice(-LIMIT)};
+  boards[s]={valid:true,season:x.season,at:x.at,rows,count:rows.length};
  }
  for(const b of Object.values(boards))if(b.valid)for(const row of b.rows)if(counts.get(norm(row[0]))>1)row[3]=1;
  return {at,boards,added:0};
@@ -78,26 +77,36 @@ function assess(row,book,sources,full,now){
 export function discoveryView(d,roster,now=Date.now(),evidence=flags){
  const book=matching(roster),regions={},rows=[];
  const sources=evidence.concat(roster.flagEvidence||[]);
- let validCount=0,scanned=0,pending=0;
+ let validCount=0,scanned=0,pending=0,skipped=0;
  for(const server of SER){
   const b=d?.boards?.[server],fresh=!!(b?.valid&&timely(b.at,now)&&b.season>=minimumSeason(now));
-  if(fresh){validCount++;scanned+=b.rows.length}
-  regions[server]={valid:fresh,at:b?.at??null,season:b?.season??null,count:fresh?b.rows.length:null};
+  const count=b?.count??b?.rows.length??0;
+  if(fresh){validCount++;scanned+=count;skipped+=count-b.rows.length}
+  regions[server]={valid:fresh,at:b?.at??null,season:b?.season??null,count:fresh?count:null};
   for(const [name,rank,firstAt,dup] of b?.rows||[]){
    const row={server,season:b.season,rank,name,firstAt,at:b.at,fresh,isNew:fresh&&firstAt===b.at,ambiguous:!!dup};
    const result=assess(row,book,sources,roster.members.length>=600,now);
-   if(fresh&&['pending','conflict','capacity','waiting'].includes(result.status))pending++;
+   // Apply the same allowlist to legacy snapshots before the first new poll.
+   if(!['member','auto','retired','capacity','waiting'].includes(result.status)){if(fresh)skipped++;continue}
+   if(fresh&&['capacity','waiting'].includes(result.status))pending++;
    rows.push({...row,...result});
   }
  }
- return {at:d?.at??null,status:validCount===3?'recent':validCount?'partial':'stale',scanned,added:d?.added||0,pending,regions,rows};
+ return {at:d?.at??null,status:validCount===3?'recent':validCount?'partial':'stale',scanned,added:d?.added||0,pending,skipped,regions,rows};
 }
 export function discoveryHealth(state,roster,now){
  const {rows,...publicData}=discoveryView(state.discovery,roster,now);
- return {...publicData,version:'V33.0',intervalMinutes:5,limit:LIMIT};
+ return {...publicData,version:'V33.0.1',intervalMinutes:5,limit:LIMIT};
 }
 export function discover(base,raw,at,evidence=flags){
  const discovery=observe(base,raw,at),view=discoveryView(discovery,base.roster,at,evidence);
+ // Compact fresh and stale boards alike, including old V33.0 snapshots.
+ for(const server of SER){
+  const b=discovery.boards[server],keep=new Set(view.rows.filter(row=>row.server===server).map(row=>row.rank));
+  b.count??=b.rows.length;
+  b.rows=b.rows.filter(([,rank])=>keep.has(rank));
+  delete b.past;
+ }
  const unchanged={...base,discovery};
  if(view.status!=='recent'||new Set(SER.map(s=>view.regions[s].season)).size!==1)return unchanged;
  const members=[...base.roster.members],added=[];

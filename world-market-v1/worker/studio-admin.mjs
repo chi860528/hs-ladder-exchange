@@ -1,5 +1,6 @@
 import {minimumSeason} from './season.mjs';
 import {marketByCountry,norm} from './classification.mjs';
+import {flags} from './flag-evidence.mjs';
 import {discoveryView} from './discovery.mjs';
 import {reconcileRoster,readIndices} from './engine.mjs';
 import {loadMarketContext,commitRoster,listRosterAudit} from './roster-storage.mjs';
@@ -111,17 +112,22 @@ async function bodyJson(req){
  try{return JSON.parse(b)}catch{fail('JSON 格式不符')}
 }
 // A verified flag is queued for the next complete three-realm observation.
-// Recheck each name against the current private scan on both preview and commit.
+// Unknown scan IDs are discarded. Only explicit admin evidence can be staged.
+// Admission still requires an exact, unique live match in the same season.
 function flagBatch(base,items,now){
  if(!Array.isArray(items)||!items.length||items.length>50)fail('每次請提供 1 到 50 筆旗幟');
  const scan=discoveryView(base.state.discovery,base.roster,now),seen=new Set();
+ const protectedNames=[...base.roster.members,...Object.values(base.roster.retired).map(r=>r.member)];
+ for(const m of protectedNames){seen.add(norm(m.lookup));seen.add(norm(m.name))}
+ const evidence=flags.concat(base.roster.flagEvidence||[]);
  return items.map((item,i)=>{
   const server=item?.server,name=text(item?.name,'官方名稱'),country=text(item?.country,'國別代碼',2).toUpperCase();
-  const found=scan.rows.filter(r=>r.fresh&&r.name===name&&r.server===server&&r.status==='pending');
+  const region=typeof server==='string'&&Object.hasOwn(scan.regions,server)?scan.regions[server]:null;
+  const known=evidence.some(f=>f.season===region?.season&&norm(f.name)===norm(name));
   const market=marketByCountry.get(country);
-  if(found.length!==1||!market||seen.has(norm(name)))fail('第 '+(i+1)+' 列無法加入。請核對伺服器、待核對名單、國旗與重複名稱。');
+  if(!region?.valid||known||!market||seen.has(norm(name)))fail('第 '+(i+1)+' 列無法加入。請核對伺服器、國旗及名稱是否已登記或封存。');
   seen.add(norm(name));
-  return {server,name,country,market,season:found[0].season};
+  return {server,name,country,market,season:region.season};
  });
 }
 export async function handleStudio(req,env,ctx){

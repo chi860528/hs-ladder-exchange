@@ -58,14 +58,14 @@
 <div class="scan-facts" id="scanFacts"></div><div class="scan-regions" id="scanRegions"></div>
 <p class="tiny scan-warn" role="status" id="scanError" hidden></p>
 <div class="scan-filters">
-<select id="scanFilter" aria-label="匡列狀態"><option value="review">待核對</option><option value="new">本輪首次偵測</option><option value="auto">自動納入</option><option value="all">全部名次</option></select>
+<select id="scanFilter" aria-label="匡列狀態"><option value="all">已辨識</option><option value="new">本輪首次偵測</option><option value="auto">自動納入</option></select>
 <select id="scanServer" aria-label="天梯伺服器"><option value="">全部伺服器</option><option value="AP">亞服 AP</option><option value="NA">美服 NA</option><option value="EU">歐服 EU</option></select>
 <input id="scanSearch" type="search" aria-label="搜尋匡列名單" placeholder="搜尋選手、國旗代碼或成分代碼" autocomplete="off">
 <span class="tiny muted" id="scanCount"></span></div>
 <div id="scanRows" class="scan-list" tabindex="0" role="region" aria-label="天梯匡列名單"></div>
-<p class="tiny">排名來自暴雪。歸屬依核定名冊與已核對的 HSGuru 榜單旗幟判定。無旗或同名時請先核對身分，帶入表單後仍須預覽並確認儲存。</p>
+<p class="tiny">排名來自暴雪。歸屬依核定名冊與已核對的 HSGuru 榜單旗幟判定。無法辨識或身分有衝突的 ID 直接略過，僅統計筆數。原有名冊與封存設定不變。</p>
 <details id="flagBox"><summary>批次補上已確認的旗幟</summary>
-<p class="tiny">僅限當季待核對的 ID。每行填入伺服器、官方名稱和國別代碼，以空格或 Tab 分隔，一次最多 50 筆。可從試算表貼上三欄。儲存後，下一輪三服資料完整且身分唯一時會自動納入。</p>
+<p class="tiny">可補登本季已確認身分及國旗的選手。每行填入伺服器、官方名稱和國別代碼，以空格或 Tab 分隔，一次最多 50 筆。可從試算表貼上三欄。儲存後，三服資料完整且該服前 200 名有唯一、完全相符的 ID 時會自動納入。</p>
 <textarea rows="3" id="flagInput" aria-label="已確認的旗幟清單" placeholder="AP PlayerName TW&#10;EU PlayerTwo DE" autocomplete="off" spellcheck="false"></textarea>
 <div class="row"><button id="flagPreview" type="button">預覽旗幟</button><button id="flagCommit" type="button" class="primary" hidden>已核對身分與旗幟，確認送出</button></div>
 <p id="flagList" role="status" class="tiny"></p></details>
@@ -147,7 +147,7 @@ function logout(show=true){
  resetFlags(true);
  stopBackground();
  for(const id of ['scanRows','scanCount','scanStatus','scanTime','scanFacts','scanRegions','scanError','country','market','filter','editorHint'])$(id).replaceChildren();
- $('scanFilter').value='review';$('scanSearch').value='';$('scanServer').value='';$('search').value='';$('scanError').hidden=true;
+ $('scanFilter').value='all';$('scanSearch').value='';$('scanServer').value='';$('search').value='';$('scanError').hidden=true;
  key='';snapshot=null;selected=null;invalidate();$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('accessCode').value='';$('members').replaceChildren();$('audit').replaceChildren();$('retired').replaceChildren();$('cards').replaceChildren();$('phaseNote').textContent='';$('count').textContent='';$('revision').textContent='';$('asOf').textContent='';$('memberId').value='';$('memberName').value='';$('lookup').value='';$('reason').value='';$('identity').checked=false;$('editorTitle').textContent='新增成分';if(show)notice('已登出。存取碼及當前管理資料已從頁面移除。')}
 function addOption(target,value,text){const o=el('option',text);o.value=value;target.append(o)}
 function marketName(k){return snapshot?.markets.find(m=>m.symbol===k)?.name??k}
@@ -183,8 +183,8 @@ function applySnapshot(b,preserve=false){
  renderMembers();renderRetired();renderAudit();renderDiscovery();
 }
 const regionLabels={AP:'亞服 AP',NA:'美服 NA',EU:'歐服 EU'};
-const scanLabels={member:'已在冊',auto:'自動納入',pending:'待核對',conflict:'資料衝突',retired:'已封存',capacity:'名冊已滿',outside:'不屬六大指數',waiting:'等待複核'};
-const review=r=>['pending','conflict','capacity','waiting'].includes(r.status);
+const scanLabels={member:'已在冊',auto:'自動納入',retired:'已封存',capacity:'名冊已滿',waiting:'等待三服完整資料'};
+const review=r=>['capacity','waiting'].includes(r.status);
 const clock=t=>Number.isFinite(t)?new Date(t).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hourCycle:'h23'}):'—';
 function renderDiscovery(){
  const d=snapshot.discovery,facts=$('scanFacts'),regions=$('scanRegions'),status=$('scanStatus');
@@ -193,8 +193,8 @@ function renderDiscovery(){
  status.className='chip'+(d?.status==='recent'?' safe':'');
  $('scanTime').textContent=d?.at?'最近掃描 '+when(d.at)+'（台北）':'';
  if(d){
-  for(const [title,n] of [['掃描名次',d.scanned],['本輪新增成分',d.added],['待核對',d.pending]]){
-   const item=el('span',title,title==='待核對'?'review':'');item.append(el('strong',fmt(n,0)));facts.append(item)
+  for(const [title,n] of [['掃描名次',d.scanned],['本輪新增成分',d.added],['已略過',d.skipped??0]]){
+   const item=el('span',title);item.append(el('strong',fmt(n,0)));facts.append(item)
   }
   for(const [server,label] of Object.entries(regionLabels)){
    const r=d.regions?.[server],item=el('div','','scan-region');
@@ -206,23 +206,17 @@ function renderDiscovery(){
  }
  renderScanRows();
 }
-function fillCandidate(r){
- if(busy||!snapshot||!r.fresh||r.status!=='pending')return;
- resetEditor();$('memberName').value=r.name;$('lookup').value=r.name;
- $('editorHint').textContent=regionLabels[r.server]+' 第 '+r.rank+' 名 · S'+r.season+'。已帶入官方名稱，請核對身分後選擇國旗或地區。';
- $('country').focus({preventScroll:true});$('editor').scrollIntoView({block:'start'});
-}
 function renderScanRows(reset=false){
  if(!snapshot)return;
  const d=snapshot.discovery,box=$('scanRows'),top=reset?0:box.scrollTop;
  const q=$('scanSearch').value.trim().toLowerCase(),filter=$('scanFilter').value,server=$('scanServer').value;
  const byId=new Map(snapshot.members.map(m=>[m.id,m]));
  const rows=(d?.rows||[]).filter(r=>(!server||server===r.server)&&
-  (filter==='all'||filter==='review'&&r.fresh&&review(r)||filter==='auto'&&r.status==='auto'||filter==='new'&&r.isNew&&r.fresh)&&
+  (filter==='all'||filter==='auto'&&r.status==='auto'||filter==='new'&&r.isNew&&r.fresh)&&
   (!q||[r.name,r.id,r.country,r.market,marketName(r.market),r.reason,byId.get(r.id)?.classificationSource].join(' ').toLowerCase().includes(q)));
  $('scanCount').textContent='顯示 '+rows.length+' 筆';
  const list=document.createDocumentFragment();
- if(!rows.length)list.append(el('p',!d?.at?'尚無天梯掃描紀錄。':d.status==='stale'&&filter==='review'?'請等候下一輪有效資料，或切換至「全部名次」查看上次紀錄。':!q&&!server&&filter==='review'?'目前沒有待核對的名次。可切換至「全部名次」查看。':'沒有符合篩選條件的名次。','scan-empty'));
+ if(!rows.length)list.append(el('p',!d?.at?'尚無天梯掃描紀錄。':'沒有符合篩選條件的名次。','scan-empty'));
  for(const r of rows){
   const recent=r.isNew&&r.fresh,m=['member','auto'].includes(r.status)?byId.get(r.id):null,row=el('div','','scan-item'+(recent?' new':''));
   const name=el('div','','scan-name'),head=el('header');
@@ -230,14 +224,12 @@ function renderScanRows(reset=false){
   name.append(head,el('small',r.server+' #'+r.rank+' · S'+r.season+(r.fresh?'':' · 上次紀錄')));
   const cc=r.country||m?.country||m?.regionMarker||'',mk=r.market||m?.market;
   const flag=/^[A-Z]{2}$/.test(cc)?String.fromCodePoint(...Array.from(cc,c=>127397+c.charCodeAt(0)))+' ':'';
-  const group=el('div',cc?flag+cc+(mk?' · '+marketName(mk):''):'國旗待確認');
+  const group=el('div',cc?flag+cc+(mk?' · '+marketName(mk):'') :'已封存');
   const source=m?.classificationSource||(r.status==='retired'?'封存名冊':cc?'已核對旗幟':'暴雪天梯');group.append(el('small',source));
-  const reason=el('div',scanLabels[r.status]||'待核對','scan-reason '+(review(r)?'scan-help':'safe'));
+  const reason=el('div',scanLabels[r.status]||'已辨識','scan-reason '+(review(r)?'scan-help':'safe'));
   if(r.reason&&r.reason!==source)reason.append(el('small',r.reason));
   row.append(name,group,reason);
-  if(r.status==='pending'&&r.fresh){
-   const b=el('button','帶入表單');b.type='button';b.setAttribute('aria-label','帶入表單 '+r.name);b.onclick=()=>fillCandidate(r);row.append(b)
-  }else if(m&&m.type!=='linked'&&['member','auto'].includes(r.status)){
+  if(m&&m.type!=='linked'&&['member','auto'].includes(r.status)){
    const b=el('button','調整成分');b.type='button';b.onclick=()=>{if(!busy)choose('update',m)};row.append(b)
   }
   list.append(row)

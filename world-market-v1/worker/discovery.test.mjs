@@ -33,7 +33,14 @@ function call(env,path,body,authorized=true){
 }
 test('AP S159 replay: 4 known, 7 new, 19 unresolved plus EU 1. Six opening bases and index levels remain continuous',()=>{
  const b=before(),{c,next}=prepare(b),v=discoveryView(c.discovery,c.roster,t);
- assert.equal(c.roster.members.length,309);assert.equal(v.added,7);assert.equal(v.scanned,31);assert.equal(v.pending,20);
+ assert.equal(c.roster.members.length,309);assert.equal(v.added,7);assert.equal(v.scanned,31);assert.equal(v.pending,0);
+ assert.equal(v.skipped,20);assert.equal(v.rows.length,11);assert.doesNotMatch(JSON.stringify(c.discovery),/Cure|Maop/);
+ const legacy=structuredClone(c.discovery);
+ legacy.boards.EU={valid:true,season:159,at:t,rows:[['Maop',1,t]],past:[['UnknownPast',t]]};
+ const visible=discoveryView(legacy,c.roster,t);
+ assert.deepEqual(visible,v);
+ const stale=discover({...c,state:{...next,discovery:legacy}}, {},t+300000);
+ assert.doesNotMatch(JSON.stringify(stale.discovery),/Cure|Maop|UnknownPast/);
  assert.deepEqual(v.rows.filter(r=>r.status==='auto').map(r=>r.country),['TW','TW','KR','KR','KR','TW','RU']);
  assert.equal(v.rows[1].country,'KR');assert.equal(v.rows[1].status,'member');
  for(const k of Object.keys(SEED.markets))assert.ok(Math.abs(readIndices(b.seed,b.state)[k].level-readIndices(c.seed,c.state)[k].level)<1e-8);
@@ -51,7 +58,7 @@ test('missing, gapped, stale, replayed or old-season boards never authorize admi
  const {c,next}=prepare();
  const d=discover({...c,state:next},{...raw(t+300000),AP:{error:'gap'}},t+300000);
  const v=discoveryView(d.discovery,d.roster,t+300000);
- assert.equal(v.regions.AP.valid,false);assert.equal(v.rows.length,31);assert.equal(v.scanned,1);assert.equal(v.pending,1);
+ assert.equal(v.regions.AP.valid,false);assert.equal(v.rows.length,11);assert.equal(v.scanned,1);assert.equal(v.pending,0);assert.equal(v.skipped,1);
  assert.equal(discoveryView(d.discovery,d.roster,t+1100000).status,'stale');
 });
 test('top 200 ceiling, duplicates, archived names, manual override, cross-server name and country conflicts',()=>{
@@ -64,10 +71,10 @@ test('top 200 ceiling, duplicates, archived names, manual override, cross-server
  const d=discover(before(),{...raw(),NA:board(['love'])},t);
  assert.equal(d.discovery.added,6);
  const dup=discover(before(),{...raw(),AP:board([...names,'HANZO'])},t);
- assert.equal(dup.discovery.added,6);
- const e=discover(before(),raw(),t,[...flags,{...flags[3],country:'JP'}]);assert.equal(e.discovery.added,6);
+ assert.equal(dup.discovery.added,6);assert.doesNotMatch(JSON.stringify(dup.discovery),/HANZO/);
+ const e=discover(before(),raw(),t,[...flags,{...flags[3],country:'JP'}]);assert.equal(e.discovery.added,6);assert.doesNotMatch(JSON.stringify(e.discovery),/Love/);
  const f=discover(before(),{...raw(),AP:board([...Array.from({length:200},(_,i)=>'synthetic'+i),'Love'])},t);
- assert.equal(f.discovery.added,0);assert.equal(f.discovery.boards.AP.rows.length,200);
+ assert.equal(f.discovery.added,0);assert.equal(f.discovery.boards.AP.rows.length,0);assert.equal(f.discovery.boards.AP.count,200);
  const manual=evaluateOperation({op:'update',id:m.id,name:'Love',country:'JP',market:'JPMI',reason:'Owner corrected'},a,t);
  assert.equal(discoveryView(discover(manual,raw(),t).discovery,manual.roster,t).rows[4].country,'JP');
 });
@@ -79,7 +86,7 @@ test('same approved name on a different server never changes an automatically ad
 });
 test('monthly transition never copies last-month flags or stale rows into the new observation',()=>{
  const newTime=Date.parse('2027-02-01T01:00:00+08:00'),d=discover(before(),{AP:board(names,newTime,160),NA:board([],newTime,160),EU:board([],newTime,160)},newTime);
- assert.equal(d.discovery.added,0);assert.equal(discoveryView(d.discovery,d.roster,newTime).pending,26);
+ assert.equal(d.discovery.added,0);assert.equal(discoveryView(d.discovery,d.roster,newTime).pending,0);assert.equal(discoveryView(d.discovery,d.roster,newTime).skipped,26);
 });
 test('automatic revision, state and audit never overwrite a concurrent manual revision or leave ghost candles',async()=>{
  const {db,env}=fixture(),b=await loadMarketContext(env),{c,next}=prepare(b);
@@ -109,7 +116,7 @@ test('scheduled integration, privacy, batch flag preview/confirmation, manual ca
  try{
   let scheduled;await worker.scheduled({},env,{waitUntil(p){scheduled=p}});await scheduled;
   const b=await (await call(env,'/api/studio/roster')).json();
-  assert.equal(b.members.length,309);assert.equal(b.revision,1);assert.equal(b.discovery.pending,20);assert.equal(b.audit[0].added.length,7);
+  assert.equal(b.members.length,309);assert.equal(b.revision,1);assert.equal(b.discovery.pending,0);assert.equal(b.discovery.skipped,20);assert.doesNotMatch(JSON.stringify(b.discovery),/Cure|Maop/);assert.equal(b.audit[0].added.length,7);
   const h=await (await call(env,'/health')).json();assert.equal(h.discovery.added,7);
   assert.equal(h.discovery.rows,undefined);assert.equal(h.discovery.status,'recent');
   assert.equal((await call(env,'/api/studio/roster',null,false)).status,401);
@@ -118,6 +125,8 @@ test('scheduled integration, privacy, batch flag preview/confirmation, manual ca
   const path='/api/studio/flags',one={revision:b.revision,stateAt:b.stateAt,items:[{name:'Cure',server:'AP',country:'TW'}]};
   assert.equal((await call(env,path,one,false)).status,401);
   assert.equal((await call(env,path,{...one,items:[...one.items,...one.items]})).status,400);
+  for(const item of [{name:'Love'},{name:'sinah'},{server:'UNKNOWN'},{country:'XX'}])
+   assert.equal((await call(env,path,{...one,items:[{...one.items[0],...item}]})).status,400);
   const pre=await (await call(env,path,one)).json();assert.ok(pre.previewToken);
   assert.equal((await call(env,path,{...pre,confirm:true})).status,400);
   assert.equal((await call(env,path,{...pre,confirm:true,identityConfirmed:true})).status,200);
@@ -132,5 +141,5 @@ test('full roster and 600 distinct captured ranks stay bounded and never displac
  b.roster={...b.roster,members:[...b.roster.members,...extra]};b.seed={...b.seed,members:b.roster.members};
  const snap=Object.fromEntries(['AP','NA','EU'].map(s=>[s,board(Array.from({length:250},(_,i)=>s==='AP'&&i===0?'Love':s+i))]));
  const c=discover(b,snap,t),v=discoveryView(c.discovery,c.roster,t);
- assert.equal(v.rows.length,600);assert.equal(v.rows[0].status,'capacity');assert.equal(c.roster.members.length,600);assert.equal(c.discovery.added,0);
+ assert.equal(v.rows.length,1);assert.equal(v.scanned,600);assert.equal(v.skipped,599);assert.equal(v.rows[0].status,'capacity');assert.equal(c.roster.members.length,600);assert.equal(c.discovery.added,0);
 });
