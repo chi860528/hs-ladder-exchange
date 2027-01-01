@@ -22,12 +22,153 @@ header{background:#202f42}.wrap{padding:16px 20px}.ticker{scroll-margin-top:72px
 .product-mode .trade-entry{padding:0 14px;margin-top:0}
 header a.exchange-brand{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;min-width:0;color:#eef5ff;font-weight:700;font-size:18px;letter-spacing:.03em;text-decoration:none;white-space:normal;line-height:1.35}header a.exchange-brand .exchange-emblem{flex:none;height:34px;width:34px}header a.exchange-brand .exchange-words{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}header a.exchange-brand .exchange-words span{display:block;white-space:nowrap}header a.exchange-brand,.exchange-brand:hover,.exchange-brand:active,.exchange-brand:focus-visible,.exchange-brand span{text-decoration:none!important}.exchange-brand:hover .exchange-emblem{filter:brightness(1.22) drop-shadow(0 0 5px #80c8ff70)}.exchange-brand:hover .exchange-words,.exchange-brand:hover>span{color:#d5eaff}.exchange-brand{cursor:pointer}header a.exchange-brand:focus-visible{outline:2px solid #a9c9ef;outline-offset:5px;border-radius:3px}@media(max-width:620px){header a.exchange-brand{font-size:14px;gap:9px;flex-wrap:nowrap;align-items:center}header a.exchange-brand .exchange-emblem{height:29px;width:29px}header a.exchange-brand .exchange-words{flex-direction:column;align-items:flex-start;gap:2px}header a.exchange-brand .exchange-words span{white-space:normal;overflow-wrap:anywhere}}.source-details{margin:0 0 12px;color:var(--muted);font-size:12px}.source-details summary{cursor:pointer;color:var(--cyan);width:max-content;max-width:100%}.source-details .region-observations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}.region-observations>div{background:#172332;border:1px solid var(--line);border-radius:6px;padding:10px;display:grid;gap:3px}.region-observations b{color:#e7eef8;font-size:13px}.source-details small{display:block;line-height:1.5}@media(max-width:620px){.source-details .region-observations{grid-template-columns:1fr}}.directory-mode .source-details{display:none}/*__PUBLIC_BOOK_CSS__*/
 .directory-item{display:flex;flex-direction:column;min-width:0}.directory-item .stock-directory-card{flex:1;border-radius:9px 9px 0 0}.directory-item .directory-bottom{margin-top:auto}.directory-actions{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-top:none;border-radius:0 0 9px 9px;overflow:hidden}.directory-actions a{display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;color:var(--cyan);background:#203145;font-size:14px;font-weight:600}.directory-actions a:hover,.directory-actions a:focus-visible{background:#315173}.directory-state{font-size:14px;color:#efcf97}.directory-item .stock-directory-card small{font-size:14px;line-height:1.5}.directory-bottom b{white-space:nowrap}@media(max-width:359px){.stock-directory-list{grid-template-columns:1fr}}
-/*__SUPPORT_CSS__*/</style></head><body><header><a class="exchange-brand" href="/" aria-label="爐石全球交易所首頁" title="返回交易所大廳"><svg class="exchange-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 31 9l3 14-10 11H12L2 23 5 9Z" fill="#263445" stroke="#e7b75d" stroke-width="2.2"/><path d="M18 6 27 11l3 10-8 9h-8l-8-9 3-10Z" fill="#123b63" stroke="#b9863a" stroke-width="1.5"/><path d="M25 13c-3.8-5.3-12.7-3.4-13.5 3.2-.8 6.6 6.1 10 10.7 6.8 3.3-2.3 2.4-7.3-.6-8.3-3-1-5.4 1.9-3.9 4.2" stroke="#8bd9ff" stroke-width="2.8" stroke-linecap="round"/><path d="m18 2 3 5-3 3-3-3Z" fill="#fbe2a0"/></svg><span class="exchange-words"><span>Hearthstone Global Exchange</span><span>爐石全球交易所</span></span></a></header><main class="wrap"><div class="status"><span id="timestamp">資料載入中</span><span class="badge">虛擬天梯市場 · 非實際金融指數</span></div><nav class="product-market" aria-label="交易所導覽"><a class="home-link" href="/">六大指數</a><a id="stocks-link" href="/stocks">個股行情</a><a class="holder-link" href="https://hs-global-indices.chi860528.workers.dev/holders">我的持股</a></nav><section id="stock-directory" class="panel"><div class="directory-head"><div><small>HEARTHSTONE EQUITIES</small><h1>個股與 ETF 行情</h1><p>獨立商品・點選查看即時行情及 K 線分析</p></div></div><div id="stock-directory-list" class="stock-directory-list"></div><p class="rule">發行完成且天梯正式上市後才可開空。試撮期間可買賣現股、回補或撤單。點選商品查看委託限價與五檔。</p></section><details id="source-details" class="source-details"><summary>三服資料狀態</summary><div id="region-observations" class="region-observations"></div><small>時間為本系統擷取官方資料的時間，不是實際對戰成交時間；上一賽季排行只留存，不計入新賽季漲跌。</small></details><div class="ticker" id="ticker"></div><div class="grid"><section class="panel" id="quote"><div class="quote-titlebar"><h1 id="name">台港澳指數</h1><small id="quote-meta">標準天梯・等待觀測</small></div><div class="main-head"><div class="quote-primary"><div class="kicker" id="symbol"></div><div id="quoteval" class="quote">—</div><div id="change" class="quote-pct"></div></div><div class="quote-metric"><span id="metric1label">成分股數</span><b id="metric1">—</b></div><div class="quote-metric"><span id="metric2label">有效觀測</span><b id="metric2">—</b></div><div class="quote-metric"><span id="metric3label">市值覆蓋</span><b id="metric3">—</b></div></div><div class="trade-entry" id="tradeEntry" aria-label="模擬交易入口" hidden><a class="trade-buy" id="tradeBuy" href="https://hs-global-indices.chi860528.workers.dev/holders?view=trade&amp;symbol=NAGIL&amp;side=buy" referrerpolicy="no-referrer">買進</a><a class="trade-sell" id="tradeSell" href="https://hs-global-indices.chi860528.workers.dev/holders?view=trade&amp;symbol=NAGIL&amp;side=sell" referrerpolicy="no-referrer">賣出</a><small>開啟模擬下單面板，確認後才送出；非真實金錢交易。</small></div><!--__PUBLIC_BOOK_PANEL__--><!--__SUPPORT_VIEW__--><div class="toolbar" role="tablist"><button class="tab active" data-view="quote">即時行情</button><button class="tab" data-view="kline">K線分析</button></div><div class="quote-body"><div class="chart-tools"><h2 id="chart-title">即時分時走勢</h2><div id="quote-controls" class="chart-sub"><button class="tab active" data-range="1">當日</button><button class="tab" data-range="2">二日</button><button class="tab" data-range="3">三日</button><button class="tab" data-range="4">四日</button><button class="tab" data-range="5">五日</button><button class="tab" data-range="15">15日</button></div><div id="k-controls" class="chart-sub" hidden><button class="tab" data-min="5">5分</button><button class="tab" data-min="15">15分</button><button class="tab" data-min="60">60分</button><button class="tab active" data-min="1440">日K</button><button class="tab" data-min="10080">週K</button><button class="tab active" data-style="candle">K線</button><button class="tab" data-style="line">折線</button><button class="tab active" data-days="15">15日</button><button class="tab" data-days="30">30日</button></div></div><div id="ma-controls" class="chart-controls" hidden><label style="color:#e9be65"><input data-ma="5" type="checkbox" checked> MA5 <b id="ma5">—</b></label><label style="color:#78aaf5"><input data-ma="10" type="checkbox" checked> MA10 <b id="ma10">—</b></label><label style="color:#c19af2"><input data-ma="20" type="checkbox" checked> MA20 <b id="ma20">—</b></label></div><div class="sticky-legend" id="chartnote"></div><div class="chart"><div id="chart-legend" class="chart-legend"><span><i class="actual"></i>觀測價</span><span><i class="mean"></i>觀測均值（非 VWAP）</span><span><i class="base"></i>基準 <b id="chartbase">—</b></span></div><svg id="chart" viewBox="0 0 800 300" preserveAspectRatio="none" role="img" aria-label="真實觀測行情走勢"></svg></div><div class="chart-summary" id="chart-summary"></div><div id="stats" class="stats"></div><div class="rule" id="index-rule">12 月 31 日為試營運，六大指數預覽基期均為10,000；正式開市以核定成分組數 × 100點建立各區基期。每成分初始等市值、固定模擬發行量，後續依價格重新加權。排名相對變動採 0.25 次方；各已觀測伺服器同權，超出擷取範圍或新賽季尚無排名時延續最後有效價，不把缺值當作下跌。皓賢正股以既有公開實際行情計價。</div></div></section><aside class="exchange-summary"><section class="panel"><h2>六大市場規模占比</h2><div id="weights"></div><div class="rule">依所有成分的模擬市值占比變動，僅供市場規模比較，不另設交易所加權指數。</div><h2 style="margin-top:20px">多空排列比・本次觀測</h2><div id="breadth"></div><div class="rule">依各成分本次有效價格變化計算，未更新者不計為平盤。</div></section><section class="panel linked" id="leveraged"><h2>皓賢正2｜商品資訊</h2><a class="tab" id="leveraged-chart" href="/stock/NAGIL" style="display:inline-block;text-decoration:none;color:var(--cyan)">完整個股行情 ↗</a><div id="lv" class="value">—</div><div id="lp" class="pct"></div><p class="rule">正2每天重新設定基準，追蹤皓賢正股單日報酬的兩倍，再計入正2應援。台港澳指數僅供比較。</p><div class="linked-grid"><div><small>皓賢正股</small><b>200%</b><small id="stockr">—</small></div><div><small>台港澳指數</small><b>0%</b><small id="indexr">—</small></div></div></section></aside></div><section class="panel product-profile" id="product-profile"><h2>皓賢正2｜商品基本資料</h2><div class="profile-grid"><div class="profile-card"><h3>皓賢正股（正式追蹤 100%）</h3><div class="value" id="detail-stock-weight">200%</div><p>名目曝險 · 單日 <b id="detail-stock-return">—</b></p><a href="/stock/NAGI" style="color:var(--cyan)">查看正股 →</a></div><div class="profile-card"><h3>台港澳加權指數（僅比較）</h3><div class="value" id="detail-index-weight">0%</div><p>名目曝險 · 單日 <b id="detail-index-return">—</b></p><a href="/" style="color:var(--cyan)">查看指數 →</a></div></div><p class="product-warning" id="ipo-note">正2每日重設，先追蹤皓賢正股單日報酬的兩倍，再依正2應援調整參考價。實際成交價另見撮合簿。個人持股與委託紀錄請至交易所帳戶查詢。</p></section><section class="panel table-panel" id="constituents"><div class="table-head"><h2 id="member-title">成分觀測</h2><button class="tab" id="allRows">全部成分</button><input id="search" type="search" placeholder="搜尋玩家／國別（支援中文）" autocomplete="off"></div><div class="rule">AP／NA／EU 表列為已觀測排名；「留存」為上一筆，不是此刻即時排名。未掃到的伺服器不填 0。未上市的選手成分尚未開放認購。</div><div class="table-wrap"><table><thead><tr><th>代碼</th><th>選手</th><th>地區</th><th>AP</th><th>NA</th><th>EU</th><th>基期變動</th><th>狀態</th></tr></thead><tbody id="rows"></tbody></table></div></section><div class="footer">資料來源：Blizzard 官方標準天梯（每服前 250 筆，另補查指定商品，非全服搜尋）、12月 HSGuru 匯出、皓賢原股行情。指數以真實排名觀測計價，不補造場次或歷史K線；實際股東成交量請查看各股正式撮合簿。</div></main><nav class="nav-mobile"><button data-go="quote">指數行情</button><button data-go="constituents">成分觀測</button><button id="mobile-stocks">個股行情</button></nav><script>
+/*__SUPPORT_CSS__*/
+/* Price, day return and today's trace are peers. Preserve the full quote links. */
+.directory-mode #stock-directory{padding:0;border:0;background:none}
+.directory-mode .directory-head{padding:0 0 12px}
+.directory-head h1{font-size:21px;margin:0}
+.directory-head small{display:none}
+.directory-head p{font-size:12px;margin-top:4px}
+.directory-item .stock-directory-card{padding:15px 16px 12px;gap:9px;font-variant-numeric:tabular-nums;background:#141f2d}
+.directory-item .stock-directory-card:hover,.stock-directory-card:focus-visible{background:#192b3c;border-color:var(--cyan)}
+.directory-item .instrument{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.directory-item .directory-type{margin-left:auto}
+.instrument strong{font-size:19px;letter-spacing:.01em}
+.instrument .directory-symbol{font-size:12px;color:#a9bdcf}
+.snapshot{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:12px;min-height:72px;color:var(--ink)}
+.snapshot[data-mode=rise]{color:var(--up)}
+.snapshot[data-mode=fall]{color:var(--down)}
+.snapshot[data-mode=waiting]{color:#b7c7d8}
+.snapshot .last{font:750 clamp(31px,2.7vw,43px)/1.14 system-ui;letter-spacing:-.045em}
+.snapshot .delta{font:650 clamp(14px,1.2vw,17px)/1.5 system-ui;white-space:nowrap}
+.snapshot[data-mode=waiting] .delta{color:#f7ce91}
+.thumb{display:grid;place-items:center;width:100%;min-width:0;height:68px;font-size:12px}
+.snapshot[data-mode=waiting] .thumb{background:#192838;border-radius:6px;font-size:13px}
+.thumb svg{width:100%;height:100%;overflow:visible}
+.directory-item .stock-directory-card small{font-size:12px;line-height:1.3;color:var(--muted)}
+.directory-item .directory-bottom{font-size:12px;padding-top:9px;gap:4px;flex-wrap:wrap;color:#b1c2d4}
+.directory-item .sv-card,.directory-item .directory-state{font-size:12px;line-height:1.45}
+.directory-item .directory-state{color:#e7c789}
+.directory-mode .status{margin:0 0 10px}
+@media(max-width:960px){
+ .directory-item .stock-directory-card{padding:12px;gap:6px}
+ .directory-item .directory-type{display:none}
+ .snapshot{grid-template-columns:1fr;gap:4px}
+ .snapshot>div:first-child{display:flex;align-items:baseline;gap:5px 10px;flex-wrap:wrap}
+ .snapshot .last{font-size:26px}
+ .snapshot .delta{font-size:14px}
+ .thumb{height:48px}
+ .directory-item .instrument{gap:3px 6px}
+ .instrument strong{font-size:16px}
+ .directory-item .stock-directory-card small{display:none}
+}
+@media(max-width:680px){
+ .directory-mode .wrap{padding:8px}
+ .directory-item .stock-directory-card{padding:10px 9px;gap:6px}
+ .directory-item .instrument{display:grid;grid-template-columns:1fr;gap:1px}
+ .instrument .directory-symbol{font-size:10px}
+ .snapshot>div:first-child{display:grid;gap:1px}
+ .snapshot .delta{font-size:clamp(12px,3.45vw,15px)}
+ .directory-item .sv-card,.directory-item .directory-state,.directory-item .directory-bottom{font-size:11px}
+ .directory-item .directory-bottom b,.directory-head p,.directory-mode .status .badge{display:none}
+ .directory-mode .directory-head{padding:0 1px 8px}
+ .directory-mode .directory-head h1{font-size:18px}
+ .directory-mode .product-market{margin:0 0 10px}
+ .directory-mode .status{font-size:11px;margin:0 0 7px}
+ .directory-item .directory-actions a{min-height:36px;padding:9px 3px;font-size:13px}
+ .directory-mode header a.exchange-brand .exchange-words span:first-child{display:none}
+}
+@media(max-width:370px){.directory-mode .stock-directory-list{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-item .stock-directory-card{padding:9px 7px}.instrument strong{font-size:14px}.snapshot .delta{font-size:11.5px}}
+/* NAGIL uses the index chart engine but opens its intraday panel first. */
+.product-mode .status,.product-mode .main-head #symbol,.product-mode .quote-titlebar #quote-meta{display:none}
+.product-mode #quote{background:var(--surface)}
+.product-mode .quote-titlebar{border:0;min-height:auto;padding:12px 16px 0}
+.product-mode .main-head{display:block;min-height:0;padding:7px 16px 12px}
+.product-mode .quote-primary{display:flex;align-items:baseline;gap:10px 16px;flex-wrap:wrap}
+.product-mode .quote{font-size:39px;margin:0}
+.product-mode .quote-pct{font-size:19px}
+.product-mode .toolbar{background:#141c25}
+.product-mode #quote .quote-body{padding:10px 14px;background:#151e29;display:flex;flex-direction:column}
+.product-mode #chartnote{order:3;margin:8px 0 0;min-height:0}
+.product-mode .chart{margin-top:9px}
+.product-mode #chart-legend[hidden]{display:none}
+.product-mode .product-metrics{display:flex;flex-wrap:wrap;gap:12px 30px;padding:16px}
+.product-mode .trade-entry{padding:12px 14px 0}
+.product-mode #supportPanel,.product-mode #publicBook{margin-inline:14px}
+.product-mode #source-details{margin:12px 0 0}
+.product-mode .quote-titlebar time{font-size:12px;color:#b1c4d8}
+.product-mode header,.directory-mode header{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 20px}
+.product-mode header nav,.directory-mode header nav{display:flex;margin:0;gap:6px}
+.product-mode header nav a,.directory-mode header nav a{padding:7px 13px;min-height:36px}
+.product-mode header nav a.home-link,.directory-mode header nav a.home-link{display:none}
+@media(max-width:720px){
+ .product-mode header,.directory-mode header{padding:8px 9px;flex-wrap:nowrap}
+ .product-mode header a.exchange-brand,.directory-mode header a.exchange-brand{font-size:14px;gap:5px}
+ .product-mode header a.exchange-brand .exchange-words span:first-child,.directory-mode header a.exchange-brand .exchange-words span:first-child{display:none}
+ .product-mode header a.exchange-brand svg.exchange-emblem,.directory-mode header a.exchange-brand svg.exchange-emblem{width:25px;height:25px}
+ .product-mode header nav a,.directory-mode header nav a{font-size:12px;padding:6px 9px}
+ .product-mode .wrap{padding:6px 9px}
+ .product-mode .quote-titlebar{padding:10px 11px 0;gap:6px}
+ .product-mode .quote-titlebar h1{font-size:16px}
+ .product-mode .quote-titlebar time{font-size:11px}
+ .product-mode .main-head{padding:7px 11px 10px}
+ .product-mode .quote{font-size:31px}
+ .product-mode .quote-pct{font-size:16px}
+ .product-mode #quote .quote-body{padding:8px}
+ .product-mode .toolbar{padding:0}
+ .product-mode .toolbar .tab{flex:1;padding:11px 3px}
+ .product-mode .chart-tools h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .product-mode .chart-sub{width:100%;display:flex;gap:4px;flex-wrap:wrap}
+ .product-mode .chart-sub[hidden],.product-mode #ma-controls[hidden]{display:none}
+ .product-mode .chart-sub .tab{flex:1;padding:7px 3px;font-size:12px;white-space:nowrap;min-height:35px}
+ .product-mode .chart-legend{font-size:10px;justify-content:space-between;padding:5px 6px 0;gap:2px}
+ .product-mode .chart-legend i{display:none}
+ .product-mode .chart{height:242px}
+ .product-mode .trade-entry{padding:10px 9px 0}
+ .product-mode .quote-metric b{font-size:16px}
+ .product-mode .product-metrics{gap:10px}
+ .product-mode #supportPanel,.product-mode #publicBook{margin-inline:8px}
+}
+@media(max-width:345px){.product-mode header .exchange-emblem,.directory-mode header .exchange-emblem{display:none}.product-mode .quote-pct{font-size:14px}.product-mode .quote-primary{gap:6px}}
+@media(min-width:961px){
+ .directory-mode .wrap{padding-top:12px}
+ .directory-mode .directory-head{padding-bottom:10px}
+ .directory-mode .directory-item .stock-directory-card{padding:13px 15px 10px;gap:6px}
+ .directory-mode .stock-directory-list{gap:12px}
+ .directory-mode .snapshot{min-height:65px}
+ .directory-mode .thumb{height:60px}
+ .directory-item .directory-actions a{padding:9px 4px}
+ .product-mode .main-head{min-height:0}
+ .product-mode #quote{position:relative}
+ .product-mode .quote-titlebar{min-height:75px;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;max-width:36%;padding:10px 18px}
+ .product-mode .main-head{position:absolute;top:0;right:0;max-width:64%;height:75px;display:flex;align-items:center;padding:0 18px}
+}
+@media(max-width:680px){
+ .directory-mode .directory-item .stock-directory-card{gap:4px;padding:9px}
+ .directory-item .instrument{display:flex;flex-wrap:wrap;gap:4px 7px}
+ .directory-mode .directory-item .directory-bottom{padding-top:6px}
+ .directory-mode .directory-item .directory-actions a{padding:7px 0}
+ .directory-mode .snapshot>div:first-child{gap:0}
+ .directory-mode .thumb{height:44px}
+ .directory-mode header nav.product-market{margin:0}
+}
+
+.product-metrics[hidden]{display:none!important}
+</style></head><body><header><a class="exchange-brand" href="/" aria-label="爐石全球交易所首頁" title="返回交易所大廳"><svg class="exchange-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 31 9l3 14-10 11H12L2 23 5 9Z" fill="#263445" stroke="#e7b75d" stroke-width="2.2"/><path d="M18 6 27 11l3 10-8 9h-8l-8-9 3-10Z" fill="#123b63" stroke="#b9863a" stroke-width="1.5"/><path d="M25 13c-3.8-5.3-12.7-3.4-13.5 3.2-.8 6.6 6.1 10 10.7 6.8 3.3-2.3 2.4-7.3-.6-8.3-3-1-5.4 1.9-3.9 4.2" stroke="#8bd9ff" stroke-width="2.8" stroke-linecap="round"/><path d="m18 2 3 5-3 3-3-3Z" fill="#fbe2a0"/></svg><span class="exchange-words"><span>Hearthstone Global Exchange</span><span>爐石全球交易所</span></span></a></header><main class="wrap"><div class="status"><span id="timestamp">資料載入中</span><span class="badge">虛擬天梯市場 · 非實際金融指數</span></div><nav class="product-market" aria-label="交易所導覽"><a class="home-link" href="/">六大指數</a><a id="stocks-link" href="/stocks">個股行情</a><a class="holder-link" href="https://hs-global-indices.chi860528.workers.dev/holders">我的持股</a></nav><section id="stock-directory" class="panel"><div class="directory-head"><div><small>HEARTHSTONE EQUITIES</small><h1>個股與 ETF 行情</h1><p>當日漲跌依前一有效收盤價計算，點選商品查看分時走勢。</p></div></div><div id="stock-directory-list" class="stock-directory-list"></div><p class="rule">發行完成且天梯正式上市後才可開空。試撮期間可買賣現股、回補或撤單。點選商品查看委託限價與五檔。</p></section><details id="source-details" class="source-details"><summary>三服資料狀態</summary><div id="region-observations" class="region-observations"></div><small>時間為本系統擷取官方資料的時間，不是實際對戰成交時間；上一賽季排行只留存，不計入新賽季漲跌。</small></details><div class="ticker" id="ticker"></div><div class="grid"><section class="panel" id="quote"><div class="quote-titlebar"><h1 id="name">台港澳指數</h1><time id="detailTime" hidden></time><small id="quote-meta">標準天梯・等待觀測</small></div><div class="main-head"><div class="quote-primary"><div class="kicker" id="symbol"></div><div id="quoteval" class="quote">—</div><div id="change" class="quote-pct"></div></div><div class="quote-metric"><span id="metric1label">成分股數</span><b id="metric1">—</b></div><div class="quote-metric"><span id="metric2label">有效觀測</span><b id="metric2">—</b></div><div class="quote-metric"><span id="metric3label">市值覆蓋</span><b id="metric3">—</b></div></div><div class="toolbar" role="tablist"><button class="tab active" data-view="quote">即時行情</button><button class="tab" data-view="kline">K線分析</button></div><div class="quote-body"><div class="chart-tools"><h2 id="chart-title">即時分時走勢</h2><div id="quote-controls" class="chart-sub"><button class="tab active" data-range="1">當日</button><button class="tab" data-range="2">二日</button><button class="tab" data-range="3">三日</button><button class="tab" data-range="4">四日</button><button class="tab" data-range="5">五日</button><button class="tab" data-range="15">15日</button></div><div id="k-controls" class="chart-sub" hidden><button class="tab" data-min="5">5分</button><button class="tab" data-min="15">15分</button><button class="tab" data-min="60">60分</button><button class="tab active" data-min="1440">日K</button><button class="tab" data-min="10080">週K</button><button class="tab active" data-style="candle">K線</button><button class="tab" data-style="line">折線</button><button class="tab active" data-days="15">15日</button><button class="tab" data-days="30">30日</button></div></div><div id="ma-controls" class="chart-controls" hidden><label style="color:#e9be65"><input data-ma="5" type="checkbox" checked> MA5 <b id="ma5">—</b></label><label style="color:#78aaf5"><input data-ma="10" type="checkbox" checked> MA10 <b id="ma10">—</b></label><label style="color:#c19af2"><input data-ma="20" type="checkbox" checked> MA20 <b id="ma20">—</b></label></div><div class="sticky-legend" id="chartnote"></div><div class="chart"><div id="chart-legend" class="chart-legend"><span><i class="actual"></i>觀測價</span><span><i class="mean"></i>觀測均值（非 VWAP）</span><span><i class="base"></i>基準 <b id="chartbase">—</b></span></div><svg id="chart" viewBox="0 0 800 300" preserveAspectRatio="none" role="img" aria-label="真實觀測行情走勢"></svg></div><div class="chart-summary" id="chart-summary"></div><div id="stats" class="stats"></div><div class="rule" id="index-rule">12 月 31 日為試營運，六大指數預覽基期均為10,000；正式開市以核定成分組數 × 100點建立各區基期。每成分初始等市值、固定模擬發行量，後續依價格重新加權。排名相對變動採 0.25 次方；各已觀測伺服器同權，超出擷取範圍或新賽季尚無排名時延續最後有效價，不把缺值當作下跌。皓賢正股以既有公開實際行情計價。</div></div><div class="trade-entry" id="tradeEntry" aria-label="模擬交易入口" hidden><a class="trade-buy" id="tradeBuy" href="https://hs-global-indices.chi860528.workers.dev/holders?view=trade&amp;symbol=NAGIL&amp;side=buy" referrerpolicy="no-referrer">買進</a><a class="trade-sell" id="tradeSell" href="https://hs-global-indices.chi860528.workers.dev/holders?view=trade&amp;symbol=NAGIL&amp;side=sell" referrerpolicy="no-referrer">賣出</a><small>開啟模擬下單面板，確認後才送出；非真實金錢交易。</small></div><!--__PUBLIC_BOOK_PANEL__--><!--__SUPPORT_VIEW__--><div class="product-metrics" id="extraQuoteStats" hidden></div></section><aside class="exchange-summary"><section class="panel"><h2>六大市場規模占比</h2><div id="weights"></div><div class="rule">依所有成分的模擬市值占比變動，僅供市場規模比較，不另設交易所加權指數。</div><h2 style="margin-top:20px">多空排列比・本次觀測</h2><div id="breadth"></div><div class="rule">依各成分本次有效價格變化計算，未更新者不計為平盤。</div></section><section class="panel linked" id="leveraged"><h2>皓賢正2｜商品資訊</h2><a class="tab" id="leveraged-chart" href="/stock/NAGIL" style="display:inline-block;text-decoration:none;color:var(--cyan)">完整個股行情 ↗</a><div id="lv" class="value">—</div><div id="lp" class="pct"></div><p class="rule">正2每天重新設定基準，追蹤皓賢正股單日報酬的兩倍，再計入正2應援。台港澳指數僅供比較。</p><div class="linked-grid"><div><small>皓賢正股</small><b>200%</b><small id="stockr">—</small></div><div><small>台港澳指數</small><b>0%</b><small id="indexr">—</small></div></div></section></aside></div><section class="panel product-profile" id="product-profile"><h2>皓賢正2｜商品基本資料</h2><div class="profile-grid"><div class="profile-card"><h3>皓賢正股（正式追蹤 100%）</h3><div class="value" id="detail-stock-weight">200%</div><p>名目曝險 · 單日 <b id="detail-stock-return">—</b></p><a href="/stock/NAGI" style="color:var(--cyan)">查看正股 →</a></div><div class="profile-card"><h3>台港澳加權指數（僅比較）</h3><div class="value" id="detail-index-weight">0%</div><p>名目曝險 · 單日 <b id="detail-index-return">—</b></p><a href="/" style="color:var(--cyan)">查看指數 →</a></div></div><p class="product-warning" id="ipo-note">正2每日重設，先追蹤皓賢正股單日報酬的兩倍，再依正2應援調整參考價。實際成交價另見撮合簿。個人持股與委託紀錄請至交易所帳戶查詢。</p></section><section class="panel table-panel" id="constituents"><div class="table-head"><h2 id="member-title">成分觀測</h2><button class="tab" id="allRows">全部成分</button><input id="search" type="search" placeholder="搜尋玩家／國別（支援中文）" autocomplete="off"></div><div class="rule">AP／NA／EU 表列為已觀測排名；「留存」為上一筆，不是此刻即時排名。未掃到的伺服器不填 0。未上市的選手成分尚未開放認購。</div><div class="table-wrap"><table><thead><tr><th>代碼</th><th>選手</th><th>地區</th><th>AP</th><th>NA</th><th>EU</th><th>基期變動</th><th>狀態</th></tr></thead><tbody id="rows"></tbody></table></div></section><div class="footer">資料來源：Blizzard 官方標準天梯（每服前 250 筆，另補查指定商品，非全服搜尋）、12月 HSGuru 匯出、皓賢原股行情。指數以真實排名觀測計價，不補造場次或歷史K線；實際股東成交量請查看各股正式撮合簿。</div></main><nav class="nav-mobile"><button data-go="quote">指數行情</button><button data-go="constituents">成分觀測</button><button id="mobile-stocks">個股行情</button></nav><script>
 const SNAPSHOT=/*__SNAPSHOT__*/null;const HIST=/*__HISTORY__*/null;
 const stockDirectory=[{symbol:'NAGI',name:'皓賢正股',type:'個股',url:'/stock/NAGI',description:'三服天梯與正股人氣行情'},{symbol:'NAGIL',name:'皓賢正2',type:'單日正向 2×',url:'/stock/NAGIL',description:'追蹤皓賢正股・每日重設・正2獨立應援'},{symbol:'NAGIR',name:'皓賢反1',type:'單日反向 1×',url:'/stock/NAGIR',description:'反向追蹤皓賢正股・每日重設・反1獨立應援'},{symbol:'JS5',name:'賊克股',type:'個股',url:'/stock/JS5',description:'三服天梯品質計價'},{symbol:'SHAXY',name:'薛喜股',type:'個股',url:'/stock/SHAXY',description:'三服天梯品質計價'},{symbol:'TW10',name:'台灣Top10 ETF',type:'台灣標準天梯',url:'/stock/TW10',description:'核定台灣籍名冊前十・月固定'}];
-const directoryMode=location.pathname==='/stocks';if(directoryMode){document.body.classList.add('directory-mode');document.title='個股行情｜爐石全球交易所';document.getElementById('stocks-link').setAttribute('aria-current','page');document.getElementById('stocks-link').classList.add('current');document.getElementById('stock-directory-list').innerHTML=stockDirectory.map(x=>'<article class="directory-item"><a class="stock-directory-card" href="'+x.url+'"><span class="directory-type">'+x.type+'</span><strong>'+x.name+'</strong><span class="directory-symbol">'+x.symbol+'</span><small>'+x.description+'</small><span class="directory-state" id="stage-'+x.symbol+'">股本待更新</span><span class="sv-card" id="cheer-'+x.symbol+'">人氣待同步</span><span class="directory-bottom"><span id="stock-state-'+x.symbol+'">'+(['NAGIL','JS5','SHAXY','TW10'].includes(x.symbol)?'讀取行情中':'待有效行情')+'</span><b>查看行情</b></span></a><div class="directory-actions"><a aria-label="'+x.name+'下單" href="/holders?view=trade&amp;symbol='+x.symbol+'&amp;side=buy">下單</a><a aria-label="'+x.name+'撮合簿" href="/book?symbol='+x.symbol+'">撮合簿</a></div></article>').join('');}
+const directoryMode=location.pathname==='/stocks';if(directoryMode){document.body.classList.add('directory-mode');document.title='個股行情｜爐石全球交易所';document.getElementById('stocks-link').setAttribute('aria-current','page');document.getElementById('stocks-link').classList.add('current');document.getElementById('stock-directory-list').innerHTML=stockDirectory.map(x=>'<article class="directory-item"><a class="stock-directory-card" href="'+x.url+'"><div class="instrument"><strong>'+x.name+'</strong><span class="directory-symbol">'+x.symbol+'</span><span class="directory-type">'+x.type+'</span></div><div class="snapshot" id="snap-'+x.symbol+'"><div><div class="last" id="price-'+x.symbol+'">—</div><div class="delta" id="move-'+x.symbol+'">讀取行情中</div></div><div class="thumb" id="mini-'+x.symbol+'"></div></div><small>'+x.description+'</small><span class="directory-state" id="stage-'+x.symbol+'">股本待更新</span><span class="sv-card" id="cheer-'+x.symbol+'">人氣待同步</span><span class="directory-bottom"><span id="stock-state-'+x.symbol+'">'+(['NAGIL','JS5','SHAXY','TW10'].includes(x.symbol)?'讀取行情中':'待有效行情')+'</span><b>查看行情</b></span></a><div class="directory-actions"><a aria-label="'+x.name+'下單" href="/holders?view=trade&amp;symbol='+x.symbol+'&amp;side=buy">下單</a><a aria-label="'+x.name+'撮合簿" href="/book?symbol='+x.symbol+'">撮合簿</a></div></article>').join('');}
 document.getElementById('mobile-stocks').onclick=()=>location.assign('/stocks');
-const productMode=['/STOCK/NAGI2','/STOCK/NAGIL'].includes(location.pathname.toUpperCase());if(productMode){document.getElementById('tradeEntry').hidden=false;document.body.classList.add('product-mode');document.title='皓賢正2｜NAGIL - 爐石全球交易所';document.getElementById('stocks-link').classList.add('current');document.getElementById('stocks-link').setAttribute('aria-current','page');}
+if(directoryMode)document.querySelector('header').append(document.querySelector('.product-market'));
+const productMode=['/STOCK/NAGI2','/STOCK/NAGIL'].includes(location.pathname.toUpperCase());if(productMode){document.getElementById('tradeEntry').hidden=false;document.body.classList.add('product-mode');
+ document.querySelector('header').append(document.querySelector('.product-market'));
+ document.getElementById('detailTime').hidden=false;
+ document.getElementById('extraQuoteStats').append(...document.querySelectorAll('.main-head .quote-metric'));
+ document.getElementById('extraQuoteStats').hidden=false;
+
+ document.querySelector('.grid').after(document.getElementById('source-details'));
+ document.getElementById('name').textContent='皓賢正2｜NAGIL';
+ document.title='皓賢正2｜NAGIL - 爐石全球交易所';document.getElementById('stocks-link').classList.add('current');document.getElementById('stocks-link').setAttribute('aria-current','page');}
 let data=SNAPSHOT,history=HIST||[],dailyHistory=[],active=productMode?'NAGI2':'THMI',view='quote',range=1,minutes=1440,days=15,style='candle',composing=false,search='',allRows=false;
 const $=id=>document.getElementById(id),fmt=(n,p=2)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:p,maximumFractionDigits:p}):'—',sign=n=>Number.isFinite(n)?(n>0?'+':'')+fmt(n):'—',pct=n=>sign(n)+'%',cls=n=>n>0?'up':n<0?'down':'flat',safe=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),clock=t=>new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),st=s=>({active:'有效',partial:'部分留存',paused:'暫停',baseline:'基期',stale:'留存', 'pending-season':'待新賽季','identity-review':'身份待核對',halted:'暫停',linked:'原股實價'})[s]||s;const symbols=['THMI','KRMI','JPMI','CNMI','EUMI','USMI'];
 function select(k){active=k;allRows=false;render();}
@@ -37,22 +178,31 @@ const regionLabels={AP:'亞太',NA:'美洲',EU:'歐洲'},globalStale=data.collec
 $('region-observations').innerHTML=Object.keys(regionLabels).map(k=>{const o=data.regionObservations?.[k],status=globalStale?'採集暫停':o?.status==='observed'?(o.oldSeasonProbe?'舊季留存・首頁偵測':o.rows===0?'新季已開放・空榜':o.explicitSeasonProbe?'指定新季・已擷取':'已擷取'):o?.status==='unavailable'?'暫未取得':'時間未確認',stamp=Number.isFinite(o?.at)?clock(o.at):'—';return '<div><b>'+regionLabels[k]+' · 賽季 '+safe(data.regionSeasons[k])+'</b><span>'+status+' ｜ '+safe(stamp)+'</span><span>本次擷取 '+(o?.status==='observed'&&Number.isSafeInteger(o.rows)?o.rows+' 筆':'—')+'</span></div>'}).join('');
 if(!$('ticker').children.length){$('ticker').innerHTML=symbols.map(k=>'<button type="button" class="card" data-symbol="'+k+'" aria-pressed="false"><div class="title"></div><div class="value"></div><div class="pct"></div><small class="card-meta"></small></button>').join('');$('ticker').querySelectorAll('button').forEach(b=>b.onclick=()=>select(b.dataset.symbol));}
 $('ticker').querySelectorAll('button').forEach(b=>{const k=b.dataset.symbol,x=data.indices[k];b.classList.toggle('selected',k===active);b.setAttribute('aria-pressed',String(k===active));b.querySelector('.title').innerHTML=safe(x.name)+' <small>'+k+'</small>';b.querySelector('.value').textContent=fmt(x.level);const c=b.querySelector('.pct');c.className='pct '+cls(x.pct);c.textContent=x.status==='paused'?'—｜無有效新觀測':sign(x.change)+'　'+pct(x.pct)+' '+(x.pct>0?'▲':x.pct<0?'▼':'—');if(x.status==='paused')c.className='pct flat';b.querySelector('.card-meta').textContent=x.count+' 組｜'+st(x.status)});
-$('symbol').textContent=g.name+' ('+g.symbol+')';$('name').textContent=g.symbol+' · '+g.name;$('quote-meta').textContent='標準天梯・亞 '+data.regionSeasons.AP+' / 美 '+data.regionSeasons.NA+' / 歐 '+data.regionSeasons.EU+' ｜ '+st(g.status)+(isLever?(lq.listing?' ｜ 天梯正式上市':globalStale||lq.phase!=='pre-ipo'?' ｜ 報價待更新':' ｜ 上市前參考行情'):'');
+$('symbol').textContent=g.name+' ('+g.symbol+')';$('name').textContent=productMode?'皓賢正2｜NAGIL':g.symbol+' · '+g.name;$('quote-meta').textContent='標準天梯・亞 '+data.regionSeasons.AP+' / 美 '+data.regionSeasons.NA+' / 歐 '+data.regionSeasons.EU+' ｜ '+st(g.status)+(isLever?(lq.listing?' ｜ 天梯正式上市':globalStale||lq.phase!=='pre-ipo'?' ｜ 報價待更新':' ｜ 上市前參考行情'):'');
 $('quoteval').className='quote '+cls(g.pct);$('quoteval').textContent=fmt(g.level);$('change').className='quote-pct '+cls(g.pct);$('change').textContent=g.status==='paused'?'—｜待有效觀測':(g.pct>0?'▲ ':g.pct<0?'▼ ':'')+sign(g.change)+' ('+pct(g.pct)+')';if(g.status==='paused'){ $('quoteval').className='quote flat';$('change').className='quote-pct flat'; }
 const metrics=isLever?[['皓賢正股單日',pct(lq.underlyingPct),cls(lq.underlyingPct)],['目標名目曝險','200%',''],['今日認購觀測量',lq.recognition?fmt(lq.recognition.volume,0)+' 股':'—','']]:[['成分股數',g.count,''],['有效觀測',g.activeCount+'/'+g.count,''],['標準化市值',fmt(g.marketCap??g.count*100,2),'']];metrics.forEach(([name,v,c],i)=>{$('metric'+(i+1)+'label').textContent=name;const b=$('metric'+(i+1));b.textContent=v;b.className=c});
 $('stats').innerHTML=[['成分數',g.count],['有效觀測',g.activeCount+'/'+g.count],['市值覆蓋',fmt(g.coverage*100,1)+'%'],['基期',isLever?fmt(lq.listing?.initialPrice??lq.ipoPrice??100):fmt(g.basePoint??10000,0)]].map(x=>'<div class="stat"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('');
 $('weights').innerHTML=symbols.map(k=>{let x=data.indices[k];return '<div class="row"><span class="label">'+safe(x.name)+'</span><div class="bar"><i style="width:'+Math.max(0,Math.min(100,x.weightOfGlobal*100))+'%"></i></div><span class="num">'+fmt(x.weightOfGlobal*100,1)+'%</span></div>'}).join('');
 const sum=g.up+g.down+g.flat;
 $('breadth').innerHTML=isLever?'<div class="rule">正2是獨立商品，非成分股集合；多空排列比請查看台港澳指數。</div>':g.status==='paused'?'<div class="rule">待有效觀測，不計平盤或騰落家數。</div>':[['上漲',g.up,'bull'],['下跌',g.down,'bear'],['平盤',g.flat,'']].map(([n,a,c])=>'<div class="row"><span class="label">'+n+'</span><div class="bar"><i class="'+c+'" style="width:'+(sum?a/sum*100:0)+'%"></i></div><span class="num">'+a+' 組</span></div>').join('');
-const l=data.linked;if(directoryMode)$('stock-state-NAGIL').textContent=l.listing?(l.status==='active'?'有效參考價｜'+fmt(l.price):'行情暫停'):globalStale||l.phase!=='pre-ipo'?'報價待更新':'上市前・指示行情';$('ipo-note').textContent=!l.listing&&(globalStale||l.phase!=='pre-ipo')?'行情暫停，請稍後再查。':l.listing?'正式上市參考價 54.08 點；上市時間 '+clock(l.listing.at)+'。每日重設，追蹤正股單日報酬的兩倍，再依正2應援調整參考價。台港澳指數僅供比較，實際成交價另見撮合簿。':'IPO 首發參考價 54.08 點（原始發行價比例 20／36.98）。目前顯示上市前指示價格。正式上市後開始追蹤天梯行情，保留已撮合的持股與成本。上市前試算沿用舊85/15，正式上市後追蹤正股單日報酬的兩倍，再依正2應援調整。';$('lv').textContent=fmt(l.price);$('lp').className='pct '+cls(l.pct);$('lp').textContent=pct(l.pct)+'　'+st(l.status);$('stockr').textContent='單日 '+pct(l.underlyingPct);$('indexr').textContent='單日 '+pct(l.indexPct);for(const [id,r] of [['detail-stock-return',l.underlyingPct],['detail-index-return',l.indexPct]]){const el=$(id);el.textContent=pct(r);el.className=cls(r)}
+const l=data.linked;if(productMode){
+ const live=l.status==='active'&&Number.isSafeInteger(l.at)&&l.phase==='listed'&&!!l.listing&&
+ Math.floor((l.at+28800000)/86400000)===Math.floor((Date.now()+28800000)/86400000)&&
+ Number.isSafeInteger(data.ladderAt??data.asOf)&&Date.now()-(data.ladderAt??data.asOf)<=480000&&l.at<=Date.now()+10000;
+ $('detailTime').textContent=live?'參考價 · '+new Date(l.at+28800000).toISOString().slice(11,19):l.listing?'末筆 · 待更新':'待上市';
+ if(live&&!Number.isFinite(l.pct))$('change').textContent='漲跌待定';
+ if(!live){$('change').textContent=l.listing?'行情暫停':'尚無正式報價';$('change').className='quote-pct';$('quoteval').className='quote';if(!l.listing)$('quoteval').textContent='—'}
+}$('ipo-note').textContent=!l.listing&&(globalStale||l.phase!=='pre-ipo')?'行情暫停，請稍後再查。':l.listing?'正式上市參考價 54.08 點；上市時間 '+clock(l.listing.at)+'。每日重設，追蹤正股單日報酬的兩倍，再依正2應援調整參考價。台港澳指數僅供比較，實際成交價另見撮合簿。':'IPO 首發參考價 54.08 點（原始發行價比例 20／36.98）。目前顯示上市前指示價格。正式上市後開始追蹤天梯行情，保留已撮合的持股與成本。上市前試算沿用舊85/15，正式上市後追蹤正股單日報酬的兩倍，再依正2應援調整。';$('lv').textContent=fmt(l.price);$('lp').className='pct '+cls(l.pct);$('lp').textContent=pct(l.pct)+'　'+st(l.status);$('stockr').textContent='單日 '+pct(l.underlyingPct);$('indexr').textContent='單日 '+pct(l.indexPct);for(const [id,r] of [['detail-stock-return',l.underlyingPct],['detail-index-return',l.indexPct]]){const el=$(id);el.textContent=pct(r);el.className=cls(r)}
 $('member-title').textContent=allRows?'全交易所｜成分觀測':isLever?'台港澳成分｜比較觀測（非正2曝險）':g.name+'｜成分觀測';$('allRows').textContent=allRows?'目前指數成分':'全部成分';renderRows();draw();
 }
 function renderRows(){if(!data)return;const q=search.toLocaleLowerCase(),ms=data.members.filter(m=>(allRows||m.market===active||active==='NAGI2'&&m.market==='THMI')&&(!q||[m.name,m.lookup,m.country,m.regionMarker,m.id].some(v=>String(v||'').toLocaleLowerCase().includes(q))));const rank=(m,s)=>{const r=m.ranks[s];return r.rank==null?'—':r.rank+(data.collector!=='stale'&&Date.now()-(data.ladderAt??data.asOf)<=12*60000&&(m.status==='active'||m.status==='partial')&&r.season===data.regionSeasons[s]&&(r.status==='active'||r.status==='linked')?'':' <span class="table-status">留存</span>')};$('rows').innerHTML=ms.map(m=>'<tr><td>'+safe(m.id)+'</td><td>'+safe(m.name)+'</td><td>'+safe(m.country||m.regionMarker||'—')+'</td><td>'+rank(m,'AP')+'</td><td>'+rank(m,'NA')+'</td><td>'+rank(m,'EU')+'</td><td class="'+cls(m.pct)+'">'+pct(m.pct)+'</td><td>'+safe(st(m.status))+'</td></tr>').join('')||'<tr><td colspan="8" class="empty">沒有相符成分</td></tr>'}
 function draw(){
+ if(!data)return;
  const svg=$('chart'),W=Math.max(300,svg.clientWidth||800),H=Math.max(200,svg.clientHeight||340),L=W<500?58:83,R=15,T=19,B=29;svg.setAttribute('viewBox','0 0 '+W+' '+H);
  const key=t=>new Date(t+28800000).toISOString().slice(0,10);
  const dataPoint=p=>active==='NAGI2'?(data.linked.listing?(p.leveraged?.seriesId===data.linked.listing.seriesId?p.leveraged:null):p.leveraged):(data.indexListing?(p.points?.[active]?.seriesId===data.indexListing.seriesId?p.points[active]:null):p.points?.[active]);
- let pts=history.filter(p=>Number.isFinite(dataPoint(p)?.v)).map(p=>({at:p.at,v:dataPoint(p).v})).sort((a,b)=>a.at-b.at);
+ let pts=history.filter(p=>Number.isFinite(dataPoint(p)?.v)&&(!productMode||p.at<=data.linked.at&&
+   (view!=='quote'||range!==1||key(p.at)===key(Date.now())))).map(p=>({at:p.at,v:dataPoint(p).v})).sort((a,b)=>a.at-b.at);
  const daily=dailyHistory.length?dailyHistory.filter(r=>r.values?.[active]&&(active==='NAGI2'?(!data.linked.listing||r.values[active].seriesId===data.linked.listing.seriesId):(!data.indexListing||r.values[active].seriesId===data.indexListing.seriesId))).map(r=>({k:r.day,at:Date.parse(r.day+'T00:00:00+08:00'),...r.values[active]})):[...new Set(pts.map(p=>key(p.at)))].map(k=>{const a=pts.filter(p=>key(p.at)===k);return {k,at:Date.parse(k+'T00:00:00+08:00'),o:a[0].v,h:Math.max(...a.map(p=>p.v)),l:Math.min(...a.map(p=>p.v)),c:a.at(-1).v}});
  let bars=[],fullBars=[];
  const byBins=(list,bin)=>{const groups=new Map;for(const p of list){let k=Math.floor(p.at/bin)*bin;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)}return [...groups.entries()].map(([at,a])=>({at,k:clock(at).slice(-8,-3),o:a[0].v,c:a.at(-1).v,h:Math.max(...a.map(p=>p.v)),l:Math.min(...a.map(p=>p.v)),n:a.length}))};
@@ -108,13 +258,14 @@ function draw(){
 }
 function setView(v){view=v;$('chart-title').textContent=v==='quote'?'即時分時走勢':'K線走勢分析';$('chart-legend').hidden=v!=='quote';document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('quote-controls').hidden=v!=='quote';$('k-controls').hidden=v!=='kline';$('ma-controls').hidden=v!=='kline';draw();if(!SNAPSHOT)refreshHistory()}
 $('allRows').onclick=()=>{allRows=!allRows;render()};document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));for(const a of ['range','min','style','days'])document.querySelectorAll('[data-'+a+']').forEach(b=>b.onclick=()=>{if(a==='range')range=+b.dataset[a];if(a==='min')minutes=+b.dataset[a];if(a==='style')style=b.dataset[a];if(a==='days')days=+b.dataset[a];document.querySelectorAll('[data-'+a+']').forEach(x=>x.classList.toggle('active',x===b));draw();if(!SNAPSHOT)refreshHistory()});document.querySelectorAll('[data-ma]').forEach(b=>b.onchange=draw);$('search').addEventListener('compositionstart',()=>composing=true);$('search').addEventListener('compositionend',e=>{composing=false;search=e.target.value;renderRows()});$('search').addEventListener('input',e=>{if(!composing){search=e.target.value;renderRows()}});document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>$(b.dataset.go).scrollIntoView({behavior:'smooth'}));
-async function refreshHistory(){try{const desired=view==='kline'&&minutes<1440||view==='quote'&&range>=2&&range<=5?5:1;const h=await fetch('/api/history?range='+desired);if(h.ok){const p=await h.json();history=p.points||history;dailyHistory=p.days||dailyHistory;draw()}}catch{}}
+let historyRead=0;
+async function refreshHistory(){const ticket=++historyRead;try{const desired=view==='kline'&&minutes<1440||view==='quote'&&range>=2&&range<=5?5:1;const h=await fetch('/api/history?range='+desired,{signal:AbortSignal.timeout(10000)});if(h.ok){const p=await h.json();if(ticket!==historyRead)return;history=p.points||history;dailyHistory=p.days||dailyHistory;draw()}}catch{}}
 function marketSeasonFloor(){const d=new Date(Date.now()+28800000);return 159+(d.getUTCFullYear()-2027)*12+d.getUTCMonth()}
 async function refresh(){try{const r=await fetch('/api/summary');if(!r.ok)throw Error();const n=await r.json();if(n.storage==='fallback'||!n.indices||!n.linked)throw Error('unavailable');
- const changed=!data||n.asOf!==data.asOf;data=n;if(productMode)document.dispatchEvent(new Event('product-quote'));if(!directoryMode&&(changed||!history.length))await refreshHistory();render();
+ const changed=!data||n.asOf!==data.asOf;data=n;if(productMode)document.dispatchEvent(new Event('product-quote'));if(productMode)render();if(!directoryMode&&(changed||!history.length))await refreshHistory();if(!productMode)render();
  }catch{
-  if(directoryMode)$('stock-state-NAGIL').textContent='報價待更新';
-  else $('timestamp').textContent='行情暫停 ｜ '+(data?'保留前次觀測':'等待行情連線');
+  if(productMode){$('detailTime').textContent='報價待更新';$('quoteval').className='quote';$('change').className='quote-pct'}
+  $('timestamp').textContent='行情暫停 ｜ '+(data?'保留前次觀測':'等待行情連線');
   if(productMode||active==='NAGI2'){$('quote-meta').textContent='報價待更新';$('change').textContent='行情暫停';$('ipo-note').textContent='目前無法取得最新報價，請稍後再查。'}
  }}if(directoryMode){
  let capitalBusy=false;
@@ -139,18 +290,143 @@ async function refresh(){try{const r=await fetch('/api/summary');if(!r.ok)throw 
   }
  }
  refreshDirectoryCapital();setInterval(refreshDirectoryCapital,30000);
- async function refreshCommonStocks(){try{const r=await fetch('/api/market');if(!r.ok)throw Error();const v=await r.json(),f=v.feed,now=Date.now(),fresh=f?.fresh&&f.season>=marketSeasonFloor()&&Number.isSafeInteger(f.quoteAt)&&now-f.quoteAt<=(v.source==='official-ladder-v1'?720000:120000)&&f.quoteAt<=now+10000;for(const [k,q] of [['NAGI',f?.long],['NAGIR',f?.inverse]]){const e=$('stock-state-'+k);if(e)e.textContent=fresh&&Number.isFinite(q?.price)&&q.price>0?'有效參考價｜'+fmt(q.price):'等待天梯報價'}}catch{for(const k of ['NAGI','NAGIR'])if($('stock-state-'+k))$('stock-state-'+k).textContent='等待天梯報價'}}refreshCommonStocks();setInterval(refreshCommonStocks,15000);async function refreshProducts(){
-   const targets=['JS5','SHAXY','TW10'];
-   try{
-    const r=await fetch('/api/products',{cache:'no-store'});if(!r.ok)throw Error('unavailable');
-    const d=await r.json();
-    for(const k of targets){
-     const p=d.products?.[k],e=$('stock-state-'+k);if(!e)continue;
-     e.textContent=!p?'暫無資料':!p.listing?(k==='TW10'?'第 '+marketSeasonFloor()+' 季台灣成分 '+(p.candidateCount??0)+'/10':'第 '+marketSeasonFloor()+' 季待上榜'):
-      p.status==='active'?'有效參考價｜'+fmt(p.price):p.status==='partial'?'部分觀測・待更新':'保留末價・待更新';
-    }
-   }catch{for(const k of targets)if($('stock-state-'+k))$('stock-state-'+k).textContent='行情更新失敗'}
-  }refreshProducts();setInterval(refreshProducts,15000)}if(data)render();new ResizeObserver(()=>{if(data)draw()}).observe($('chart'));if(!SNAPSHOT){refresh();setInterval(refresh,productMode||directoryMode?15000:60000)}
+  // The directory is a read-only view. Each quote owns its previous close and its chart.
+ const sessionDay=t=>Math.floor((t+28800000)/86400000);
+ const stamp=t=>new Date(t+28800000).toISOString().slice(11,19);
+ const recent=(at,now,ttl=720000)=>Number.isSafeInteger(at)&&at>0&&at<=now+10000&&now-at<=ttl&&sessionDay(at)===sessionDay(now);
+ const positive=x=>Number.isFinite(x)&&x>0;
+ const cut=n=>Math.abs(n)<.005?0:n;
+ const lastCards=new Map();
+ const core=['NAGI','NAGIR','NAGIL'],other=['JS5','SHAXY','TW10'];
+ function mini(id,samples,at,value,base,start=0){
+  const box=$('mini-'+id), pts=new Map();
+  for(const [t,v] of samples)if(Number.isSafeInteger(t)&&t>=start&&t<=at&&sessionDay(t)===sessionDay(at)&&positive(v))pts.set(t,v);
+  pts.set(at,value);
+  const list=[...pts].sort((a,b)=>a[0]-b[0]);
+  if(list.length<2){box.textContent='走勢累積中';return}
+  const values=list.map(p=>p[1]),hi=Math.max(base,...values),lo=Math.min(base,...values),span=Math.max(hi-lo,.01);
+  const x=t=>+(4+192*(t-list[0][0])/(at-list[0][0])).toFixed(2);
+  const y=v=>+(32-49*(v-(hi+lo)/2)/span).toFixed(2);
+  const flat=y(base),runs=[];
+  // A gap is not a flat quote. Keep min/max/last within each horizontal pixel.
+  let bucket=-1,group=[],prev=0,run=[];
+  function flush(){
+   if(group.length){
+    const keep=new Set([group[0],group.at(-1),group.reduce((a,b)=>a[1]<b[1]?a:b),group.reduce((a,b)=>a[1]>b[1]?a:b)]);
+    for(const pair of group)if(keep.has(pair))run.push([x(pair[0]),y(pair[1])]);
+   }
+   group=[];
+  }
+  for(const pair of list){
+   const b=Math.floor(x(pair[0]));
+   if(prev&&pair[0]-prev>390000){flush();runs.push(run);run=[]}
+   if(bucket!==b)flush();
+   group.push(pair);prev=pair[0];bucket=b;
+  }
+  flush();runs.push(run);
+  let ink='<defs><linearGradient id="tint-'+id+'" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".36"/><stop offset="1" stop-color="currentColor" stop-opacity=".03"/></linearGradient></defs>';
+  ink+='<path d="M1 '+flat+'H199" stroke="#a6bace" stroke-opacity=".62" stroke-dasharray="4 4" stroke-width="1" fill="none"/>';
+  for(const r of runs){
+   if(!r.length)continue;
+   if(r.length===1){ink+='<circle cx="'+r[0][0]+'" cy="'+r[0][1]+'" r="1.8" fill="currentColor"/>';continue}
+   const path='M'+r.map(v=>v.join(',')).join('L');
+   ink+='<path d="'+path+'L'+r.at(-1)[0]+','+flat+'H'+r[0][0]+'Z" fill="url(#tint-'+id+')"/><path d="'+path+'" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.8" stroke-linejoin="round" fill="none"/>';
+  }
+  ink+='<circle cx="196" cy="'+y(value)+'" r="3" fill="currentColor"/>';
+  box.innerHTML='<svg viewBox="0 0 200 64" preserveAspectRatio="none" role="img" aria-label="當日走勢，基準 '+fmt(base)+'，高 '+fmt(Math.max(...values))+'，低 '+fmt(Math.min(...values))+'">'+ink+'</svg>';
+ }
+ function waiting(id,label,note,keep=false){
+  const last=lastCards.get(id),ok=keep&&last&&recent(last.at,Date.now(),id==='NAGIL'?480000:720000);
+  $('snap-'+id).dataset.mode='waiting';
+  $('price-'+id).textContent=ok?fmt(last.value):'—';
+  $('move-'+id).textContent=ok?'末筆 · 待更新':label;
+  $('mini-'+id).textContent=ok?'暫停更新':note;
+  $('stock-state-'+id).textContent=ok?'末筆 '+stamp(last.at):label==='待上市'?'尚無日漲跌':'等待有效報價';
+  if(!ok)lastCards.delete(id);
+ }
+ function showCard(id,value,rate,at,points,base=null,start=0,note=''){
+  if(!positive(value)||!Number.isFinite(rate)||rate<=-100||!Number.isSafeInteger(at))return waiting(id,'報價待更新','資料不足',true);
+  base=base??value/(1+rate/100);
+  if(!positive(base))return waiting(id,'報價待更新','暫無基準',true);
+  const last=lastCards.get(id);
+  if(last&&last.at>at&&recent(last.at,Date.now()))return;
+  lastCards.set(id,{at,value});
+  const pctChange=cut(rate),diff=cut(value-base),dir=pctChange||diff;
+  $('snap-'+id).dataset.mode=dir>0?'rise':dir<0?'fall':'flat';
+  $('price-'+id).textContent=fmt(value);
+  $('move-'+id).textContent=(dir>0?'▲ ':dir<0?'▼ ':'')+sign(diff)+' ('+pct(pctChange)+')';
+  $('stock-state-'+id).textContent=(note||'參考價')+' '+stamp(at);
+  mini(id,points,at,value,base,start);
+ }
+ const directoryGet=async path=>{
+  const r=await fetch(path,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9500)});
+  if(!r.ok)throw Error('quote');
+  return r.json();
+ };
+ let histAt=0,leverRows=[],mainPending=false,productsPending=false;
+ async function refreshCommonStocks(){
+  if(mainPending||document.hidden)return;
+  mainPending=true;
+  try{
+   const v=await directoryGet('/api/market'),f=v.feed,now=Date.now(),at=f?.quoteAt;
+   if(v.source!=='official-ladder-v1'||f?.fresh!==true||f.season!==marketSeasonFloor()||
+     !recent(at,now)||!recent(f.observedAt,now)||f.observedAt>at)throw Error('stale');
+   $('timestamp').textContent='行情 '+stamp(at)+'　天梯 '+stamp(f.observedAt);
+   const rows=Array.isArray(f.intraday)?f.intraday:[];
+   for(const [k,p,i] of [['NAGI',f.long,1],['NAGIR',f.inverse,2]]){
+    showCard(k,p?.price,p?.change,at,rows.map(row=>[row?.[0],row?.[i]]));
+   }
+   const a=v.leveragedSummary,l=a?.linked,b=l?.listing;
+   if(!b&&l?.phase==='pre-ipo'){waiting('NAGIL','待上市','等待正式報價');return}
+   if(!positive(f.long?.price)||!l||a.storage!=='connected'||a.collector!=='recent'||!recent(a.ladderAt,now,480000)||a.ladderAt>at||
+      l.at!==at||l.underlying!==f.long.price||l.phase!=='listed'||l.status!=='active'||l.quoteSeason!==f.season||
+      b?.seriesId!=='NAGI2-IPO-2027'||b.shareExposure!==2||b.indexExposure!==0||!Number.isSafeInteger(b.at)||b.at>at||
+      l.symbol!=='NAGIL'||!recent(at,now,480000)){
+    waiting('NAGIL','報價待更新','待同步',true);return
+   }
+   const paint=()=>showCard('NAGIL',l.price,l.pct,l.at,leverRows,null,b.at);
+   paint();
+   if(histAt!==at){
+    try{
+     const h=await directoryGet('/api/history?range=1');
+     if(!Array.isArray(h.points))return;
+     const valid=h.points.filter(p=>p?.leveraged?.phase==='listed'&&p.leveraged.seriesId===b.seriesId&&p.leveraged.status==='active'&&p.at>=b.at&&p.at<=at&&sessionDay(p.at)===sessionDay(at)&&positive(p.leveraged.v));
+     if(valid.length&&recent(a.ladderAt,Date.now(),480000)){leverRows=valid.map(p=>[p.at,p.leveraged.v]);histAt=at;paint()}
+    }catch{/* A missing history panel cannot invalidate the verified current quote. */}
+   }
+  }catch{
+   $('timestamp').textContent='行情待更新';
+   for(const id of core)waiting(id,'報價待更新','等待報價',true);
+  }finally{mainPending=false}
+ }
+ function productCard(k,d,now){
+  const p=d?.products?.[k],l=p?.listing,t=d?.ladderAt;
+  if(!p||p.symbol!==k||!recent(t,now)||p.ladderAt!==t||!recent(d.asOf,now)||t>d.asOf)throw Error();
+  if(p.phase==='pre-ipo'&&p.status==='pending'&&!l&&p.price===null){
+   const count=p.candidatesCurrent===true&&p.candidateSeason===marketSeasonFloor()&&Number.isInteger(p.candidateCount)&&p.candidateCount>=0&&p.candidateCount<10;
+   return waiting(k,'待上市',k==='TW10'?(count?'台灣成分 '+p.candidateCount+'/10':'成分待核對'):'第 '+marketSeasonFloor()+' 季待上榜')
+  }
+  if(p.phase!=='listed'||!['active','partial'].includes(p.status)||!Number.isSafeInteger(l?.at)||l.at>p.at||
+     l.seriesId!==k+':'+l.at||p.at!==p.asOf||p.quoteSeason!==marketSeasonFloor()||
+     !recent(p.at,now)||p.at<t||p.at>d.asOf||!positive(p.prevClose)||!positive(p.price))throw Error();
+  const history=Array.isArray(p.history)?p.history:[];
+  showCard(k,p.price,(p.price/p.prevClose-1)*100,p.at,history.map(x=>[x?.at,x?.v]),p.prevClose,l.at,p.status==='partial'?'部分觀測':'');
+ }
+ async function refreshProducts(){
+  if(productsPending||document.hidden)return;
+  productsPending=true;
+  try{
+   const d=await directoryGet('/api/products'),now=Date.now();
+   for(const k of other)try{productCard(k,d,now)}catch{waiting(k,'報價待更新','暫無有效報價',true)}
+  }catch{for(const k of other)waiting(k,'更新失敗','等待報價',true)}
+  finally{productsPending=false}
+ }
+ function readCards(){refreshCommonStocks();refreshProducts()}
+ readCards();setInterval(readCards,15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){readCards();refreshDirectoryCapital()}});
+
+}if(data)render();new ResizeObserver(()=>{if(data)draw()}).observe($('chart'));if(productMode&&new URLSearchParams(location.search).get('view')==='kline'){view='kline';$('chart-title').textContent='K線走勢分析';$('chart-legend').hidden=true;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('quote-controls').hidden=true;$('k-controls').hidden=false;$('ma-controls').hidden=false}
+if(!SNAPSHOT&&!directoryMode){refresh();setInterval(refresh,productMode?15000:60000)}
 
 /*__PUBLIC_BOOK_JS__*/
 /*__SUPPORT_JS__*/
