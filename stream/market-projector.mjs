@@ -4,6 +4,7 @@ import {projectBreadth,priceBreadth} from "./breadth.mjs";
 import {prepareSeasonMarket,finishSeasonBridge} from "./season-bridge.mjs";
 import {continuityView} from "./continuity-schema.mjs";
 import {modelSpec} from "./model-registry.mjs";
+import {sentimentAccounts} from "./sentiment-model.mjs";
 import {isQuoteUnchanged,buildQuotePayload} from "./quote-diff.mjs";
 
 function attachCycleMetadata(market,inverseState,spec,model,now){
@@ -41,11 +42,11 @@ function commitBreadth(state,market,breadth,prior){
 // Project the exact quote pair that will be published, without touching live state.
 export function projectMarket(ledger,raw,previous,inverseState,{event=false,now=Date.now(),model="v9"}={}){
  if(!freshQuote(raw,now))return null;
- const spec=modelSpec(model),projection=spec.project(ledger,raw,inverseState,now);
+ const spec=modelSpec(model),view=spec.cycle?sentimentAccounts(ledger,now):null,projection=spec.project(ledger,raw,inverseState,now,view);
  const carry=spec.bridge?prepareSeasonMarket({continuity:inverseState.continuity,lastPoint:inverseState.points?.at(-1)},projection.market,raw.season,now):null;
  if(spec.bridge&&!carry)return null;
  const {market,transitionAt,epochChanged}=attachCycleMetadata(carry?carry.market:projection.market,inverseState,spec,model,now);
- const breadth=spec.cycle?projectBreadth(ledger,inverseState,now):null;
+ const breadth=spec.cycle?projectBreadth(ledger,inverseState,now,view):null;
  if(breadth)market.breadth=breadth.summary;
  if(isQuoteUnchanged(previous,raw,market,model,{epochChanged,breadthChanged:breadth?.changed})){
   // Update counts without inventing a new chart point.

@@ -1,6 +1,6 @@
 import {quoteForInstrument} from "./quote.mjs";
 import {entryInstrument} from "./ledger-core.mjs";
-import {sentimentEpoch} from "./sentiment.mjs";
+import {sentimentEpoch} from "./sentiment-ledger.mjs";
 import {eventImpact} from "./market-tape.mjs";
 import {projectMarket} from "./market-projector.mjs";
 import {modelSpec} from "./model-registry.mjs";

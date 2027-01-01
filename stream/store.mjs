@@ -4,7 +4,7 @@ import {randomBytes} from "node:crypto";
 import {newLedger} from "./ledger-core.mjs";
 import {newInverse} from "./inverse.mjs";
 import {newRegions,validateRegionState} from "./regions.mjs";
-import {appendReset} from "./sentiment.mjs";
+import {appendReset} from "./sentiment-ledger.mjs";
 import {validateLedger} from "./migration.mjs";
 import {mergeLegacy} from "./twitch-rewards.mjs";
 

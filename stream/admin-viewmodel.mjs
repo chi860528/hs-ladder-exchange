@@ -1,6 +1,6 @@
 import {adminRows} from "./account-projection.mjs";
 import {portfolioTotals} from "./valuation.mjs";
-import {sentimentAccounts} from "./sentiment.mjs";
+import {sentimentAccounts} from "./sentiment-model.mjs";
 export {adminRows};
 export function buildAdminViewModel(ledger,q,now=Date.now()){
  const rows=adminRows(ledger,q,now),sentiment=sentimentAccounts(ledger,now),allPositions=rows.flatMap(a=>a.positions);

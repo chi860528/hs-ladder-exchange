@@ -6,7 +6,7 @@ import {ingest} from "./ledger-core.mjs";
 import {projectMarket,completeClaim,executeSwitch} from "./execution.mjs";
 import {validateLedger} from "./migration.mjs";
 import {planSwitch,SWITCH_COOLDOWN} from "./switch-planner.mjs";
-import {appendReset,confirmStance} from "./sentiment.mjs";
+import {appendReset,confirmStance} from "./sentiment-ledger.mjs";
 import {REGIONS,processRegional,composeRegional} from "./regions.mjs";
 
 export function createMarketEngine({store,initial,worker,origin,clock=Date.now,schedule=setTimeout,search=searchRegional}){

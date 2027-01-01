@@ -1,4 +1,4 @@
-import {validateSentiment} from "./sentiment.mjs";
+import {validateSentiment} from "./sentiment-ledger.mjs";
 import {activeLots} from "./lots.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {newLedger,entryInstrument} from "./ledger-core.mjs";

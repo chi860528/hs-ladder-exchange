@@ -1,6 +1,7 @@
 // Pure market quote and reference rules; no dependency on the ledger or holdings.
 export const price = rank => 100 * Math.pow(100 / rank, 0.25);
-export const zeroNoise=n=>Math.abs(n)<1e-10?0:n;
+export const EPS=1e-10;
+export const zeroNoise=n=>Math.abs(n)<EPS?0:n;
 const rankOk = r => Number.isSafeInteger(r) && r > 0;
 export function freshQuote(q, now=Date.now()){
  return Boolean(q && (q.region==="AP"||(q.region==="GLOBAL"&&Number.isFinite(q.fundamentalPrice)&&q.fundamentalPrice>0)) && q.player==="Nagitololz" && !q.isFallback && rankOk(q.rank) && Number.isSafeInteger(q.season) && q.season>0 && Number.isFinite(q.observedAt) && now-q.observedAt>=-2000 && now-q.observedAt<=120000);

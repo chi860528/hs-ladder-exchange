@@ -1,4 +1,5 @@
-import {marketQuoteV10,sentimentEpoch} from "./sentiment.mjs";
+import {marketQuoteV10} from "./sentiment-model.mjs";
+import {sentimentEpoch} from "./sentiment-ledger.mjs";
 import {entryInstrument,entryUnits} from "./ledger-core.mjs";
 import {computeFlowPressure,halfLifeDecay,MARKET_BUFFER} from "./flow-pricing.mjs";
 export const BUY_FLOW_HALF_LIFE=12*60*60*1000;
@@ -18,8 +19,8 @@ export function purchaseFlow(ledger,now=Date.now(),epochId=sentimentEpoch(ledger
  const adjustment=BUY_WEIGHT*net/(MARKET_BUFFER+gross);
  return {decayedLong,decayedInverse,net,gross,accounts:accounts.size,claims,adjustment,halfLifeMs:BUY_FLOW_HALF_LIFE};
 }
-export function marketQuoteV11(ledger,q,now=Date.now()){
- const base=marketQuoteV10(ledger,q,now),flow=purchaseFlow(ledger,now,base.crowd.epochId);
+export function marketQuoteV11(ledger,q,now=Date.now(),view){
+ const base=marketQuoteV10(ledger,q,now,view),flow=purchaseFlow(ledger,now,base.crowd.epochId);
  const stanceAdjustment=base.crowd.adjustment*0.8,adjustment=stanceAdjustment+flow.adjustment;
  return {...base,model:"v11",price:base.fundamental*(1+adjustment),crowd:{...base.crowd,adjustment,stanceAdjustment,flowAdjustment:flow.adjustment,flow}};
 }
@@ -34,8 +35,8 @@ export function switchFlow(ledger,now=Date.now(),epochId=sentimentEpoch(ledger,n
  const {net,gross}=computeFlowPressure(accounts);
  return {movedLong,movedInverse,net,gross,accounts:accounts.size,operations,adjustment:SWITCH_WEIGHT*net/(MARKET_BUFFER+gross)};
 }
-export function marketQuoteV12(ledger,q,now=Date.now()){
- const base=marketQuoteV10(ledger,q,now),flow=purchaseFlow(ledger,now,base.crowd.epochId),sw=switchFlow(ledger,now,base.crowd.epochId);
+export function marketQuoteV12(ledger,q,now=Date.now(),view){
+ const base=marketQuoteV10(ledger,q,now,view),flow=purchaseFlow(ledger,now,base.crowd.epochId),sw=switchFlow(ledger,now,base.crowd.epochId);
  const stanceAdjustment=base.crowd.adjustment*0.7,adjustment=stanceAdjustment+flow.adjustment+sw.adjustment;
  return {...base,model:"v12",price:base.fundamental*(1+adjustment),crowd:{...base.crowd,adjustment,stanceAdjustment,flowAdjustment:flow.adjustment,switchAdjustment:sw.adjustment,flow,switchFlow:sw}};
 }

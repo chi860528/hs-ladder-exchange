@@ -1,5 +1,6 @@
 import {entryInstrument} from "./ledger-core.mjs";
-import {marketQuoteV10,sentimentEpoch} from "./sentiment.mjs";
+import {marketQuoteV10} from "./sentiment-model.mjs";
+import {sentimentEpoch} from "./sentiment-ledger.mjs";
 import {MAX_PREMIUM,computeFlowPressure,calibratedPremium} from "./flow-pricing.mjs";
 export {MAX_PREMIUM,ACCOUNT_SCALE,MARKET_BUFFER,calibratedPremium} from "./flow-pricing.mjs";
 
@@ -24,16 +25,16 @@ export function collectEpochFlow(ledger,epochId,now){
  return {buyLong,buyInverse,moveLong,moveInverse,claims,switches,accounts};
 }
 
-export function directionalFlow(ledger,now=Date.now()){
- const epoch=sentimentEpoch(ledger,now),{accounts,...counts}=collectEpochFlow(ledger,epoch.id,now);
+export function directionalFlow(ledger,now=Date.now(),epochId=sentimentEpoch(ledger,now).id){
+ const {accounts,...counts}=collectEpochFlow(ledger,epochId,now);
  const {buyLong,buyInverse,moveLong,moveInverse}=counts;
- return {epochId:epoch.id,...counts,accounts:accounts.size,buyNet:buyLong-buyInverse,switchNet:2*(moveLong-moveInverse),...computeFlowPressure(accounts)};
+ return {epochId,...counts,accounts:accounts.size,buyNet:buyLong-buyInverse,switchNet:2*(moveLong-moveInverse),...computeFlowPressure(accounts)};
 }
 
 // Keep positional calibration compatible; the projector may supply the flow it
 // just computed for this exact ledger and time. No cross-event cache.
-export function marketQuoteV22(ledger,q,now=Date.now(),cal=null,flow=directionalFlow(ledger,now)){
- const base=marketQuoteV10(ledger,q,now),adjustment=calibratedPremium(flow,cal);
+export function marketQuoteV22(ledger,q,now=Date.now(),cal=null,flow=directionalFlow(ledger,now),view){
+ const base=marketQuoteV10(ledger,q,now,view),adjustment=calibratedPremium(flow,cal);
  return {...base,model:"v22",price:base.fundamental*(1+adjustment),crowd:{...base.crowd,adjustment,flow,pressure:flow.pressure,calibrated:cal?.epochId===flow.epochId}};
 }
 
