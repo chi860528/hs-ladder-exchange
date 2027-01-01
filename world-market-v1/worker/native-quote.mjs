@@ -31,14 +31,14 @@ function readRanks(previous,raw,at,season){
 
 // Only readSupport's authenticated, validated server-side snapshot is an input.
 // No other product, order volume or prior heartbeat contributes a premium.
-function adjustment(s,at,priorAt){
- const v=s?.symbols?.NAGI;
- if(s?.fresh!==true||s.enabled!==true||s.listening===false||!s.configured?.includes('NAGI')||
-    (s.monitoring&&!s.monitoring.includes('NAGI'))||!positiveInteger(s.at)||
+function adjustment(s,at,priorAt,symbol){
+ const v=s?.symbols?.[symbol],rate=v?.priceAdjustment??v?.adjustment;
+ if(s?.fresh!==true||s.enabled!==true||s.listening===false||!s.configured?.includes(symbol)||
+    (s.monitoring&&!s.monitoring.includes(symbol))||!positiveInteger(s.at)||
     s.at<priorAt||s.at>at||at-s.at>120000||minimumSeason(s.at)!==minimumSeason(at)||
-    !Number.isFinite(v?.adjustment)||at>=supportCutoff(s.at)||
+    !Number.isFinite(rate)||at>=supportCutoff(s.at)||
     (v.expiresAt!=null&&(!positiveInteger(v.expiresAt)||v.expiresAt<=at)))return null;
- return Math.max(-.02,Math.min(.02,v.adjustment));
+ return Math.max(-.02,Math.min(.02,rate));
 }
 
 function dailyBars(previous,point,season,seriesId){
@@ -88,14 +88,20 @@ export function advanceNative(previous,raw,at,support=null){
  const observedAt=Math.max(...observed.map(s=>observations[s].at));
  const base=reset||dayStart(prior.quoteAt)!==dayStart(at)
   ?{long:prior?.long.price??100,inverse:prior?.inverse.price??100,
+    inverseTracking:previous?.inverseTracking??prior?.inverse.price??100,
     fundamental:reset?fair.value:previous.fair.value}
   :previous.base;
- const premium=reset?null:adjustment(support,at,previous.supportAt??0);
+ const own=symbol=>reset?null:adjustment(support,at,previous.supportAt??0,symbol);
+ const premium=own('NAGI'),inverseRate=own('NAGIR'),leverRate=own('NAGIL');
  // Carry the actual close once. An expired premium never becomes part of
  // the ranking fundamental and never gets applied a second time.
  const price=transition?prior.long.price:fair.value*(1+(premium??0));
  const change=pct(price,base.long),rank=pct(fair.value,base.fundamental),crowd=change-rank;
- const inverse=base.inverse*(1-change/100);
+ // Track the underlying first. Apply the instrument's own support once,
+ // after inversion. A daily reset must not bake yesterday's premium into NAV.
+ const inverseTracking=(base.inverseTracking??base.inverse)*(1-change/100);
+ const inverse=transition?prior.inverse.price:inverseTracking*(1+(inverseRate??0));
+ const inverseChange=pct(inverse,base.inverse);
  if(![price,inverse].every(v=>Number.isFinite(v)&&v>0))return stale(previous);
  const inverseSeriesId=reset?season+':'+at:prior.inverseSeriesId;
  const point={t:at,long:price,inverse};
@@ -112,12 +118,13 @@ export function advanceNative(previous,raw,at,support=null){
  const intraday=reset||dayStart(prior.quoteAt)!==dayStart(at)?[]:prior.intraday;
  const feed=cleanPublicFeed({
   season,observedAt,quoteAt:at,fresh:true,inverseSeriesId,regions,settlement,
-  long:{price,change,rankContribution:rank,crowdContribution:crowd},
-  inverse:{price:inverse,change:-change,rankContribution:-rank,crowdContribution:-crowd},
+  long:{price,change,rankContribution:rank,crowdContribution:crowd,supportAdjustment:transition?(prior.long.supportAdjustment??0):(premium??0)},
+  inverse:{price:inverse,change:inverseChange,rankContribution:-rank,crowdContribution:inverseChange+rank,supportAdjustment:transition?(prior.inverse.supportAdjustment??0):(inverseRate??0)},
   points:[...points,point],daily:dailyBars(prior,point,season,inverseSeriesId),
   intraday:[...intraday,[at,price,inverse,null,null]]
  });
  const ranks=Object.fromEntries(observed.map(s=>[s,observations[s].rank]));
- return {feed,linked:{price,at,season,fresh:true,ranks},fair,base,
-  supportAt:premium===null?(previous?.supportAt??0):support.at};
+ const leveragedRate=transition?(previous.linked.leveragedRate??0):(leverRate??0);
+ return {feed,linked:{price,at,season,fresh:true,ranks,...(leveragedRate?{leveragedRate}:{})},fair,base,inverseTracking,
+  supportAt:[premium,inverseRate,leverRate].some(v=>v!==null)?support.at:(previous?.supportAt??0)};
 }

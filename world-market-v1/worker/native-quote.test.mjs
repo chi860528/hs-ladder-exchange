@@ -151,3 +151,74 @@ test('public price trace distinguishes the first AP #1 from a subsequent change 
  assert.equal(still.feed.long.price,100);assert.ok(loss.feed.long.price<100);assert.ok(loss.feed.inverse.price>100);
  near(out.feed.long.price,100);near(out.feed.inverse.price,100);
 });
+
+import {sanitizeSupport} from './support-publish.mjs';
+import {overlaySnapshot} from './overlay.mjs';
+import {historyPoint} from './engine.mjs';
+const allSymbols=['NAGI','NAGIL','NAGIR','JS5','SHAXY','TW10'];
+function votes(at,boosted,legacy=false){
+ const symbols=Object.fromEntries(allSymbols.map(k=>{
+  const up=boosted.includes(k)?2:0, pressure=up/(2+up);
+  return [k,{up,down:0,accounts:up,weightedUp:up,weightedDown:0,pressure,
+   adjustment:legacy&&['NAGIL','NAGIR'].includes(k)?0:pressure*.02}];
+ }));
+ return {at,enabled:true,listening:true,configured:allSymbols,monitoring:allSymbols,symbols};
+}
+function run(prev,at,payload,rank=1){
+ const support=payload?{...sanitizeSupport(payload,at),fresh:true}:null;
+ const raw=ap(at,rank),n=advanceNative(prev?.nativeQuote,raw,at,support);
+ return {...advance(SEED,prev??INITIAL,raw,n.linked,at,{fairness:true,formalOpen:true}),nativeQuote:n};
+}
+test('derivative rates come from verified weights, including legacy zero echoes, never arbitrary premiums',()=>{
+ for(const symbol of ['NAGIR','NAGIL']){
+  const q=votes(t,[symbol],true);
+  q.symbols[symbol].priceAdjustment=.019;
+  const row=sanitizeSupport(q,t).symbols[symbol];
+  assert.equal(row.priceAdjustment,.01);
+  assert.equal(row.adjustment,0);
+  for(const bad of [-.01,.001,.015,.03]){
+   q.symbols[symbol].adjustment=bad;
+   assert.throws(()=>sanitizeSupport(q,t),/contribution/);
+  }
+ }
+});
+test('own support lifts only the chosen product, after leverage or inversion. Bars and overlay agree',()=>{
+ const a=run(null,t),at=t+tick;
+ for(const legacy of [false,true])for(const symbols of [['NAGIR'],['NAGIL'],['NAGI','NAGIL','NAGIR']]){
+  const s=run(a,at,votes(at,symbols,legacy)),feed=s.nativeQuote.feed;
+  const lever=publicSummary(SEED,s).linked,overlay=overlaySnapshot(s,at);
+  const own=k=>symbols.includes(k)?.01:0;
+  const expected=54.08*(1+2*own('NAGI'))*(1+own('NAGIL'));
+  near(feed.long.price,100*(1+own('NAGI')));
+  near(feed.inverse.price,100*(1-own('NAGI'))*(1+own('NAGIR')));
+  near(feed.inverse.change,feed.inverse.crowdContribution+feed.inverse.rankContribution);
+  near(feed.inverse.supportAdjustment,own('NAGIR'));
+  near(lever.price,expected);near(lever.supportAdjustment,own('NAGIL'));
+  near(overlay.nagi2.price,expected);near(overlay.quote.inverse.price,feed.inverse.price);
+  near(historyPoint(SEED,s).leveraged.v,expected);
+  near(feed.daily.find(r=>r.side==='inverse').c,feed.inverse.price);
+  near(feed.points.at(-1).inverse,feed.inverse.price);near(feed.intraday.at(-1)[2],feed.inverse.price);
+  assert.equal(feed.inverse.volume,null);
+ }
+});
+test('own premiums do not compound at midnight or after restart, and expire without changing the tracking NAV',()=>{
+ const a=run(null,t),both=['NAGIL','NAGIR'];
+ let state=a,baseline=a;
+ for(const [at,rank] of [[t+tick,2],[t+tick*2,2],[t+day,2],[t+day+tick,3]]){
+  baseline=run(baseline,at,null,rank);
+  state=run(JSON.parse(JSON.stringify(state)),at,votes(at,both),rank);
+  near(state.leveraged.price,baseline.leveraged.price*1.01);
+  near(state.nativeQuote.feed.inverse.price,baseline.nativeQuote.feed.inverse.price*1.01);
+ }
+ const now=t+day+tick*2;
+ for(const mode of ['absent','unmonitored','stale','expired','paused']){
+  let payload=votes(mode==='stale'?now-120001:now-1,both);
+  if(mode==='absent')payload=null;
+  if(mode==='unmonitored')payload.monitoring=['NAGI'];
+  if(mode==='paused')payload.listening=false;
+  if(mode==='expired')for(const k of both)payload.symbols[k].expiresAt=now;
+  const c=run(state,now,payload,3);
+  near(c.leveraged.price,baseline.leveraged.price);
+  near(c.nativeQuote.feed.inverse.price,baseline.nativeQuote.feed.inverse.price);
+ }
+});

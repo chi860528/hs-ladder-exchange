@@ -4,7 +4,7 @@ import {supportCutoff} from './season.mjs';
 import {authenticated} from './stock-publish.mjs';
 import {boundedBody} from './linked-public.mjs';
 const tickers=['NAGI','NAGIL','NAGIR','JS5','SHAXY','TW10'];
-const pricing=new Set(['NAGI','JS5','SHAXY','TW10']);
+const legacyZero=new Set(['NAGIL','NAGIR']);
 const finite=x=>typeof x==='number'&&Number.isFinite(x);
 const nonnegative=x=>Number.isSafeInteger(x)&&x>=0;
 const CREATE='CREATE TABLE IF NOT EXISTS gx_support_feed(id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL)';
@@ -14,10 +14,13 @@ export function sanitizeSupport(s,now=Date.now(),maxAge=86400000){
  if(!Array.isArray(monitored)||monitored.some(k=>!s.configured.includes(k))||new Set(monitored).size!==monitored.length)throw Error('invalid monitored symbols');
  const symbols={};
  for(const k of tickers){const v=s.symbols?.[k];if(!v||![v.up,v.down,v.accounts].every(nonnegative)||v.accounts!==v.up+v.down||![v.weightedUp,v.weightedDown,v.pressure,v.adjustment].every(finite)||v.weightedUp<0||v.weightedDown<0||v.weightedUp>v.up+1e-9||v.weightedDown>v.down+1e-9)throw Error('invalid popularity row');
-  const pressure=(v.weightedUp-v.weightedDown)/(2+v.weightedUp+v.weightedDown),adjustment=pricing.has(k)?.02*pressure:0;
+  const pressure=(v.weightedUp-v.weightedDown)/(2+v.weightedUp+v.weightedDown),priceAdjustment=.02*pressure;
+  // V33.10 broadcasters send and verify a zero for both derivatives. Keep
+  // that echo, but only recomputed, authenticated weights drive pricing.
+  const adjustment=legacyZero.has(k)&&v.adjustment===0?0:priceAdjustment;
   if(Math.abs(v.pressure-pressure)>1e-8||Math.abs(v.adjustment-adjustment)>1e-8)throw Error('invalid contribution');
   if(v.expiresAt!=null&&(!v.accounts||!Number.isSafeInteger(v.expiresAt)||v.expiresAt<=s.at||v.expiresAt>supportCutoff(s.at)))throw Error('invalid popularity expiry');
-  symbols[k]={...(v.expiresAt!=null?{expiresAt:v.expiresAt}:{}),up:v.up,down:v.down,accounts:v.accounts,weightedUp:v.weightedUp,weightedDown:v.weightedDown,pressure,adjustment};
+  symbols[k]={...(v.expiresAt!=null?{expiresAt:v.expiresAt}:{}),up:v.up,down:v.down,accounts:v.accounts,weightedUp:v.weightedUp,weightedDown:v.weightedDown,pressure,adjustment,priceAdjustment};
  }
  const out={enabled:s.enabled,listening:s.listening,at:s.at,monitoring:[...monitored],configured:s.configured.filter(k=>tickers.includes(k)),symbols};
  if(s.audit!=null){

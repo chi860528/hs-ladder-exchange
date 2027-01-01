@@ -35,6 +35,40 @@ test('V32.8 six pages show fresh per-product votes without a quote, suppress exp
   heartbeat=null;await refresh();assert.equal(nodes.supportUp.textContent,'—');
  }
 });
+test('NAGIL and NAGIR separate the pending estimate from the last quoted own premium, including legacy votes',async()=>{
+ for(const route of ['NAGIL','NAGI2','NAGIR']){
+  const symbol=route==='NAGI2'?'NAGIL':route;
+  const nodes=elements(source('support-view.html')),item={up:2,down:0,accounts:2,pressure:.5,priceAdjustment:.01,adjustment:0};
+  const heartbeat={configured:tickers,monitoring:tickers,listening:true,enabled:true,at:Date.now(),fresh:true,symbols:{[symbol]:item}};
+  let repaint,refresh;
+  const context={location:{pathname:'/stock/'+route},document:{getElementById:id=>nodes[id],addEventListener:(k,fn)=>{
+   assert.equal(k,'product-quote');repaint=fn;
+  }},AbortSignal,fetch:async()=>Response.json({support:heartbeat}),setInterval:fn=>refresh=fn};
+  runInNewContext(source('support-view.js'),context);
+  await next();
+  assert.equal(nodes.supportUp.textContent,2);
+  assert.equal(nodes.supportEffect.textContent,'+1.00%');
+  assert.equal(nodes.svValue.textContent,'—');
+  assert.match(nodes.supportNote.textContent,symbol==='NAGIR'?/看好反1會調高反1參考價/:/應援加成不加倍/);
+  const quote={supportAdjustment:.005};
+  if(symbol==='NAGIR')context.raw={feed:{long:{supportAdjustment:-.01},inverse:quote}};
+  else{
+   context.data={linked:quote};repaint();
+   assert.equal(nodes.svValue.textContent,'—');
+   quote.listing={at:Date.now()};
+  }
+  repaint();
+  assert.equal(nodes.svValue.textContent,'+0.50%');
+  delete item.priceAdjustment;item.adjustment=.00666667;await refresh();
+  assert.equal(nodes.supportEffect.textContent,'+0.67%');
+  assert.equal(nodes.svValue.textContent,'+0.50%');
+  heartbeat.fresh=false;await refresh();
+  assert.equal(nodes.supportEffect.textContent,'—');
+  assert.equal(nodes.svValue.textContent,'+0.50%');
+  quote.supportAdjustment=0;repaint();
+  assert.equal(nodes.svValue.textContent,'0.00%');
+ }
+});
 test('V32.8 book fallback is a fixed anonymous GET, accepts NAGI2 and suppresses a wrong response',async()=>{
  const nodes=elements(source('public-book-panel.html'));let refresh,wrong=false,requests=[];
  runInNewContext(source('public-book-panel.js'),{location:{pathname:'/stock/NAGIL'},document:{getElementById:id=>nodes[id],createElement:()=>new Element()},setInterval:fn=>refresh=fn,AbortSignal,

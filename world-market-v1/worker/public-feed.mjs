@@ -21,7 +21,7 @@ function cleanDaily(daily,quoteAt){
   return row;
  });
 }
-const side=(x)=>({price:pos(x?.price),change:num(x?.change),rankContribution:num(x?.rankContribution),crowdContribution:num(x?.crowdContribution),volume:int(x?.volume),buy:int(x?.buy),sell:int(x?.sell)});
+const side=(x)=>({price:pos(x?.price),change:num(x?.change),rankContribution:num(x?.rankContribution),crowdContribution:num(x?.crowdContribution),...(finite(x?.supportAdjustment)&&Math.abs(x.supportAdjustment)<=.02?{supportAdjustment:x.supportAdjustment}:{}),volume:int(x?.volume),buy:int(x?.buy),sell:int(x?.sell)});
 // Only aggregate nonfinancial Twitch cheering data; never accept IDs or rewards.
 export function cleanSupport(x) {
  if(!x||typeof x.enabled!=="boolean"||typeof x.listening!=="boolean"||!Number.isSafeInteger(x.at)||x.at<=0||!Number.isSafeInteger(x.week)||x.week>x.at||!Number.isSafeInteger(x.nextReset)||x.nextReset-x.week!==7*day||x.at>=x.nextReset)return null;
