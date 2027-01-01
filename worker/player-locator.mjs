@@ -1,23 +1,45 @@
 import {result} from "./http.mjs";
-import {validRegion,validSeason,validPage,verifiedPage,playerMatches} from "./leaderboard-page.mjs";
-export async function locatePlayer(url,fetchLeaderboard){
- const season=url.searchParams.get("season")||"",region=url.searchParams.get("region")||"AP",scan=url.searchParams.get("scan")==="1",hint=Number(url.searchParams.get("hint")||"2");
- return locatePlayerByQuery({season,region,scan,hint},fetchLeaderboard);
+import {validRegion, validSeason, validPage} from "./leaderboard-page.mjs";
+import {openLeaderboard, locatedPlayer} from "./leaderboard-query.mjs";
+
+export async function locatePlayer(url, fetchLeaderboard) {
+  const params = url.searchParams;
+  return locatePlayerByQuery({
+    season: params.get("season") || "", region: params.get("region") || "AP",
+    scan: params.get("scan") === "1", hint: Number(params.get("hint") || "2")
+  }, fetchLeaderboard);
 }
-// Structured query for Node callers; URL parsing belongs to the Worker route.
-export async function locatePlayerByQuery({season="",region="AP",scan=false,hint=2},fetchLeaderboard){
- if(!validRegion(region)||!validSeason(season)||!validPage(hint))return result({error:"無效的賽季或頁碼"},400);
- const get=async page=>{const query={region,page,season},d=verifiedPage(await fetchLeaderboard(query),query);return {d,page,matches:d?playerMatches(d):[]}};
- const find=x=>x.matches.length===1?{...x.d,rows:x.matches,foundPage:x.page}:null;
- const conflict=()=>result({error:"跨頁資料暫時不一致，未採用任何名次"},503);
- const unavailable=()=>result({region,error:"官方連線失敗"},503);
- try{
-  const first=await get(hint),found=find(first);if(first.matches.length>1)return conflict();if(found)return result(found);
-  const nextPages=(scan?[hint+1,hint+2]:[hint-1,hint+1,1,2,3]).filter((p,i,a)=>validPage(p)&&p!==hint&&a.indexOf(p)===i).slice(0,4);
-  const rest=await Promise.all(nextPages.map(get)),matches=rest.map(find).filter(Boolean);
-  if(matches.length>1||rest.some(x=>x.matches.length>1))return conflict();
-  if(matches.length===1)return result(matches[0]);
-  const checked=[first,...rest].filter(x=>x.d);if(!checked.length)return unavailable();
-  const d=checked[0].d;return result({region,seasonId:d.seasonId,totalPages:d.totalPages,observedAt:d.observedAt,checkedPages:checked.map(x=>x.page),error:"未在已核對的排行榜頁面找到 Nagitololz；不以其他選手或推算排名替代。"},404);
- }catch{return unavailable()}
+
+// Keep the public lookup bounded to three pages in scan mode, five otherwise.
+// The season probe is part of that budget, and is never downloaded twice.
+export async function locatePlayerByQuery({season = "", region = "AP", scan = false, hint = 2}, provider) {
+  if (!validRegion(region) || !validSeason(season) || !validPage(hint)) {
+    return result({error: "無效的賽季或頁碼"}, 400);
+  }
+  const board = await openLeaderboard(provider, region, {season});
+  if (!board) return result({region, error: "官方首頁季別尚未確認"}, 503);
+  const nearby = scan ? [hint, hint + 1, hint + 2] : [hint, hint - 1, hint + 1, 1, 2, 3];
+  const order = season ? nearby : [1, ...nearby];
+  const pages = [...new Set(order)].filter(p => validPage(p) && p <= board.maxPages)
+    .slice(0, scan ? 3 : 5);
+  const checked = [];
+  // Avoid speculative reads after a verified hint. Check simultaneous matches
+  // for ambiguity, and never report an unverified batch as a clean miss.
+  const priority = new Set(season ? [hint] : [1, hint]);
+  const batches = pages.filter(p => priority.has(p)).map(p => [p]);
+  batches.push(pages.filter(p => !priority.has(p)));
+  for (const batch of batches) {
+    if (!batch.length) continue;
+    const {rows, found, conflict, incomplete} = await board.group(batch);
+    if (conflict || incomplete) {
+      return result({region, error: "跨頁資料不完整或有重名，未採用任何名次"}, 503);
+    }
+    if (found) return result(locatedPlayer(found));
+    checked.push(...rows);
+  }
+  const {d} = checked[0];
+  return result({
+    region, seasonId: d.seasonId, totalPages: d.totalPages, observedAt: d.observedAt,
+    checkedPages: checked.map(x => x.p), error: "未在已核對的排行榜頁面找到 Nagitololz。"
+  }, 404);
 }

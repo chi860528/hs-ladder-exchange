@@ -1,8 +1,8 @@
 # 皓賢 NAGI｜爐石天梯交易所
 
-**V34.1.0**　[正式站](https://hs-global-indices.chi860528.workers.dev/) · [正式站版本](https://hs-global-indices.chi860528.workers.dev/api/release) · [六檔 OBS 雙欄 490 × 183](https://hs-global-indices.chi860528.workers.dev/overlay?layout=grid) · [發布與驗收](docs/release.md)
+**V34.1.1**　[正式站](https://hs-global-indices.chi860528.workers.dev/) · [正式站版本](https://hs-global-indices.chi860528.workers.dev/api/release) · [六檔 OBS 雙欄 490 × 183](https://hs-global-indices.chi860528.workers.dev/overlay?layout=grid) · [發布與驗收](docs/release.md)
 
-主線為 `main`。Cloudflare 從 `world-market-v1` 分支發布 [全球站](world-market-v1/)。以 V33.14.0 為基礎整合 [lamb-liver 的重構](docs/v34-integration.md)。Node.js 24 可執行 `npm run verify:integration`。
+主線為 `main`。Cloudflare 從 `world-market-v1` 分支發布 [全球站](world-market-v1/)。[PR #1 原始設計](docs/refactor-handoff.md) · [lamb-liver 重構的整合與現行模組](docs/pr1-integration.md)。Node.js 24 可執行 `npm run verify:integration`。
 
 Windows 主播端與全球站共用[六檔 OBS 模板](world-market-v1/worker/ticker.html)。Windows 安裝包另行交付。根目錄的 [行情核心](stream/market-core.mjs) 與主播版共用，開發預覽的帳本和舊版看板只供測試，使用獨立的 `.nagi-local-v34-preview`，勿指向主播資料。
 

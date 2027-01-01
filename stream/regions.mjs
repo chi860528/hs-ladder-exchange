@@ -13,8 +13,10 @@ export function processRegional(state,region,res,now=Date.now()){
  if(res?.status===404&&d?.region===region&&Array.isArray(d.checkedPages)&&d.checkedPages.length&&Number.isSafeInteger(d.totalPages)){
   t.status="notFound";t.scanSeason=d.seasonId;t.checkedPages=d.checkedPages;t.totalPages=d.totalPages;
   // Progressively examine a bounded set rather than pretend a few pages imply absence from the whole region.
-  if(t.scanning){const max=Math.max(...d.checkedPages);t.hint=max+1>d.totalPages?1:max+1}
-  else {t.scanning=true;t.hint=1}
+  const swept = t.scanning || d.sweepStarted === true;
+  const lastChecked = swept ? Math.max(...d.checkedPages) : 0;
+  t.scanning = true;
+  t.hint = lastChecked < d.totalPages ? lastChecked + 1 : 1;
  }else{t.status="unavailable";t.checkedPages=[]}
  return null;
 }
