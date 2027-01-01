@@ -11,6 +11,18 @@
  function unavailable(){find('pbMetrics').hidden=true;find('pbDetails').hidden=true;for(const id of ['pbLast','pbVolume','pbBid','pbAsk','pbBidQty','pbAskQty'])write(id,'—');write('pbLastTime','未取得');write('pbCount','未取得');write('pbTime','暫時無法讀取撮合簿');write('pbNote','公開撮合暫不可用，不將缺值當成零成交。天梯與應援參考行情仍獨立顯示。');empty('pbDepth','未取得委託資料',4);empty('pbTape','未取得成交資料',3)}
  // Only whitelisted, anonymous market data may cross the two public sites.
  const activeSymbol=sym==='NAGIL'?'NAGI2':sym;
+ const referenceAge=sym==='NAGIL'?480000:720000;
+ let referenceTimer;
+ function cancelReferenceTimer(){
+  if(referenceTimer!==undefined){clearTimeout(referenceTimer);referenceTimer=undefined}
+ }
+ // Expire only the quote message. Orders and trades have their own timestamps.
+ function showReference(q){
+  const remaining=q?q.at+referenceAge+1-Date.now():0;
+  const note=remaining>0?'正式委託參考價 '+cash(q.priceCents)+'（'+clock(q.at)+'）':'暫停新增委託，未成交部分可撤單。';
+  write('pbNote',note+'　成交、天梯、應援互相獨立，成交量不代表爐石場次。');
+  if(remaining>0&&typeof setTimeout==='function')referenceTimer=setTimeout(()=>showReference(null),remaining);
+ }
  const day=stamp=>new Date(stamp+28800000).toISOString().slice(0,10);
  const integer=(x,min=0)=>Number.isSafeInteger(x)&&x>=min;
  function readTrial(x,now){
@@ -37,7 +49,7 @@
   const d=x.daily;
   const daily=d&&integer(d.volume)&&integer(d.count)&&(!direct||d.day===day(x.asOf))&&day(x.asOf)===day(now)?{volume:d.volume,count:d.count}:null;
   const q=x.reference;
-  const reference=integer(q?.priceCents,1)&&onTime(q.at)&&now-q.at<=720000?{priceCents:q.priceCents,at:q.at}:null;
+  const reference=integer(q?.priceCents,1)&&onTime(q.at)&&now-q.at<=referenceAge?{priceCents:q.priceCents,at:q.at}:null;
   return {bids,asks,trades,daily,reference,trial:readTrial(x,now),asOf:x.asOf,lastTrade:trades[0]||null};
  }
  async function refreshBook(){
@@ -50,17 +62,18 @@
    write('pbVolume',qty(b.daily?.volume));write('pbCount',b.daily?qty(b.daily.count)+' 筆・台北日界':'今日統計待取得');
    write('pbBid',cash(bid?.priceCents));write('pbBidQty',bid?qty(bid.quantity)+' 股':'無買單');
    write('pbAsk',cash(ask?.priceCents));write('pbAskQty',ask?qty(ask.quantity)+' 股':'無賣單');
+   cancelReferenceTimer();
    const trial=b.trial;
    if(trial){
     write('pbNote','開放試撮 ｜ IPO 基準 '+cash(trial.priceCents)+' ｜ 限價範圍 '+cash(trial.minPriceCents)+' 至 '+cash(trial.maxPriceCents)+'。'+
      (ask?'':'目前沒有賣單，買單須等對手掛賣。')+'不同帳戶的買價達到或高於賣價才會成交，並更新部位與符文石餘額。未成交部分可撤單。');
    }else{
-    write('pbNote',(b.reference?'正式委託參考價 '+cash(b.reference.priceCents)+'（'+clock(b.reference.at)+'）':'暫停新增委託，未成交部分可撤單。')+'　成交、天梯、應援互相獨立，成交量不代表爐石場次。');
+    showReference(b.reference);
    }
    const d=find('pbDepth'),t=find('pbTape');d.replaceChildren();t.replaceChildren();
    for(let i=0;i<5;i++){const x=b.bids[i],y=b.asks[i];d.append(row([qty(x?.quantity),cash(x?.priceCents),cash(y?.priceCents),qty(y?.quantity)]))}
    for(const x of b.trades.slice(0,8))t.append(row([clock(x.at),cash(x.priceCents),qty(x.quantity)]));if(!b.trades.length)empty('pbTape','尚無成交',3);
-  }catch{unavailable()}finally{inFlight=false}
+  }catch{cancelReferenceTimer();unavailable()}finally{inFlight=false}
  }
  find('pbDirect').href='https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol='+sym;find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,30000);
 })();

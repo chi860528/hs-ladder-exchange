@@ -9,7 +9,11 @@ export function nativePublication(state,now=Date.now()){
  const feed=cleanPublicFeed(n.feed);
  const m=state.members?.find(x=>x.id==='H037');
  const valid=t=>Number.isSafeInteger(t)&&t<=now&&now-t<=720000&&minimumSeason(t)===minimumSeason(now);
- feed.fresh=feed.fresh&&n.linked?.fresh===true&&n.linked.at===feed.quoteAt&&
+ const found=feed.regions.filter(r=>r.status==='found');
+ // The trading engine checks every contributing observation, including earlier pages.
+ const current=found.some(r=>r.weight>0)&&found.every(r=>valid(r.observedAt)&&r.observedAt<=feed.quoteAt)&&
+  Math.max(...found.map(r=>r.observedAt))===feed.observedAt;
+ feed.fresh=feed.fresh&&current&&n.linked?.fresh===true&&n.linked.at===feed.quoteAt&&
   feed.season===minimumSeason(now)&&m?.status==='active'&&m.linkedPrice===feed.long.price&&
   m.linkedSeason===feed.season&&m.linkedAt===feed.quoteAt&&valid(feed.quoteAt)&&valid(feed.observedAt)&&
   feed.observedAt<=feed.quoteAt&&feed.quoteAt<=state.lastAt;

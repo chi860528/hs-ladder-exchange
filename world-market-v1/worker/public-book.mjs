@@ -8,6 +8,7 @@ const day=t=>new Date(t+28800000).toISOString().slice(0,10);
 const int=(v,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const time=(v,now)=>int(v,1,now+10000);
 const price=v=>int(v,1,100000000);
+const referenceAge=symbol=>symbol==='NAGIL'?480000:720000;
 const level=v=>price(v?.priceCents)&&int(v.quantity,1)?{priceCents:v.priceCents,quantity:v.quantity}:null;
 const trade=(v,now)=>price(v?.priceCents)&&int(v.quantity,1)&&time(v.at,now)?{priceCents:v.priceCents,quantity:v.quantity,at:v.at}:null;
 // Never infer trading permission from an empty or stale reference alone.
@@ -26,17 +27,28 @@ export function sanitizePublicBook(v,symbol,now=Date.now()){
  const lastTrade=trades[0]??null;
  const daily=v.daily&&v.daily.day===day(v.asOf)&&day(now)===day(v.asOf)&&int(v.daily.volume)&&int(v.daily.count)?{day:v.daily.day,volume:v.daily.volume,count:v.daily.count}:null;
  const trial=trialFor(v,symbol,now);
- return {symbol,asOf:v.asOf,bids,asks,trades,lastTrade,daily,...(trial?{trial}:{}),reference:price(v.reference?.priceCents)&&time(v.reference.at,now)&&now-v.reference.at<=720000?{priceCents:v.reference.priceCents,at:v.reference.at}:null};
+ const q=v.reference;
+ const reference=price(q?.priceCents)&&time(q.at,now)&&now-q.at<=referenceAge(symbol)
+  ?{priceCents:q.priceCents,at:q.at}:null;
+ return {symbol,asOf:v.asOf,bids,asks,trades,lastTrade,daily,...(trial?{trial}:{}),reference};
 }
-const encode=(v,status)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json;charset=utf-8','cache-control':status===200?'public,max-age=20':'no-store','x-content-type-options':'nosniff'}});
-export async function publicBookRoute(url,ctx,{fetcher=fetch,cache=globalThis.caches?.default,now=Date.now()}={}){
+// Only the Worker may reuse a book. Every read rechecks the reference clock
+// after I/O, including cache hits written by an older version of the Worker.
+const encode=(v,status,ttl=0)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json;charset=utf-8','cache-control':ttl>0?'public,max-age='+ttl:'no-store','x-content-type-options':'nosniff'}});
+export async function publicBookRoute(url,ctx,{fetcher=fetch,cache=globalThis.caches?.default,now}={}){
  const symbol=url.searchParams.get('symbol');if(!symbols.has(symbol))return encode({error:'invalid symbol'},400);
  const key=new Request(url.origin+'/api/public-book?symbol='+symbol);
- try{const cached=cache&&await cache.match(key);if(cached){const value=await cached.json();const x=sanitizePublicBook({...value,symbol:symbol==='NAGIL'?'NAGI2':symbol},symbol,now);return encode(x,200)}}catch{}
+ try{const cached=cache&&await cache.match(key);if(cached){const value=await cached.json();const x=sanitizePublicBook({...value,symbol:symbol==='NAGIL'?'NAGI2':symbol},symbol,now??Date.now());return encode(x,200)}}catch{}
  try{
   const r=await fetcher(SITE+symbol,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
   if(!r.ok)throw Error('unavailable');
-  const x=sanitizePublicBook(await boundedBody(r),symbol,now),res=encode(x,200);
-  if(cache&&ctx?.waitUntil)ctx.waitUntil(cache.put(key,res.clone()).catch(()=>{}));return res;
+  const data=await boundedBody(r),stamp=now??Date.now();
+  const x=sanitizePublicBook(data,symbol,stamp);
+  if(cache&&ctx?.waitUntil){
+   const until=Math.min(stamp+20000,x.asOf+90000,x.reference?x.reference.at+referenceAge(symbol):Infinity);
+   const ttl=Math.floor((until-stamp)/1000);
+   if(ttl>0)ctx.waitUntil(cache.put(key,encode(x,200,ttl)).catch(()=>{}));
+  }
+  return encode(x,200);
  }catch{return encode({symbol,status:'unavailable',asOf:null},503)}
 }

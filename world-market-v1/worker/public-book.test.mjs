@@ -96,3 +96,70 @@ test('an open short or buy-to-cover never identifies its owner or position type 
  assert.equal(nodes.pbBidQty.textContent,'10 股');assert.equal(nodes.pbAskQty.textContent,'3 股');
  assert.equal(nodes.pbLast.textContent,'54.08');assert.doesNotMatch(JSON.stringify(nodes),/short|cover|private|317|99111/i);
 });
+
+test('a book keeps depth and prints when only its reference expires, without activating a trial',()=>{
+ for(const symbol of ['NAGIL','NAGI','NAGIR','JS5','SHAXY','TW10']){
+  const lev=symbol==='NAGIL',at=now-(lev?480000:720000);
+  const input={...payload,symbol:lev?'NAGI2':symbol,reference:{priceCents:99,at},trial:trial(lev)};
+  const valid=sanitizePublicBook(input,symbol,now);
+  assert.deepEqual(valid.reference,input.reference);assert.equal(valid.trial,undefined);
+  assert.deepEqual(sanitizePublicBook(input,symbol,now+1),{...valid,reference:null});
+  assert.deepEqual(sanitizePublicBook({...input,reference:null},symbol,now+1).trial,trial(lev));
+ }
+});
+
+test('NAGIL rechecks late cache hits and D1 mirrors at read time and limits the internal cache lifetime',async t=>{
+ const {readMirroredBook}=await import('./receiver.mjs');
+ const url=new URL('https://example.invalid/api/public-book?symbol=NAGIL');
+ let stamp=now,cached;
+ t.mock.method(Date,'now',()=>stamp);
+ const data={...payload,reference:{priceCents:5408,at:now-478000}};
+ const env={DB:{prepare:()=>({bind:()=>({first:async()=>({as_of:now,payload:JSON.stringify(data)})})})}};
+ const cache={match:async()=>cached?.clone(),put:async(key,res)=>{cached=res}};
+ const ctx={waitUntil(){}};
+ const first=await publicBookRoute(url,ctx,{cache,fetcher:async()=>Response.json(data)});
+ assert.equal(first.headers.get('cache-control'),'no-store');
+ assert.equal(cached.headers.get('cache-control'),'public,max-age=2');
+ const initial=await first.json();assert.deepEqual(initial.reference,data.reference);
+ const fetcher=async()=>{throw Error('unexpected cache miss')};
+ for(const offset of [2000,2001]){
+  stamp=now+offset;
+  const expected={...initial,reference:offset===2000?data.reference:null};
+  for(const r of [await publicBookRoute(url,ctx,{cache,fetcher}),await readMirroredBook(url,env)]){
+   assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');
+   assert.deepEqual(await r.json(),expected);
+  }
+ }
+ stamp=now+2000;cached=null;
+ const late=await publicBookRoute(url,ctx,{cache,fetcher:async()=>{stamp++;return Response.json(data)}});
+ assert.deepEqual(await late.json(),{...initial,reference:null});
+ stamp=now+2000;cached=null;
+ const edge=await publicBookRoute(url,ctx,{cache,fetcher:async()=>Response.json(data)});
+ assert.deepEqual(await edge.json(),initial);assert.equal(cached,null);
+});
+
+test('NAGIL and NAGI2 drop the official reference at 8m + 1ms between panel polls, on proxy and direct reads',async()=>{
+ const fs=await import('node:fs'),vm=await import('node:vm');
+ const script=fs.readFileSync('worker/public-book-panel.js','utf8'),html=fs.readFileSync('worker/public-book-panel.html','utf8');
+ class E{constructor(){this.children=[]}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}get firstChild(){return this.children[0]}}
+ for(const ticker of ['NAGIL','NAGI2','NAGI'])for(const direct of [false,true]){
+  let stamp=now,timer,refresh;
+  const lev=ticker!=='NAGI',symbol=lev?'NAGIL':ticker;
+  const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()]));
+  let data={...payload,symbol:direct&&lev?'NAGI2':symbol,reference:{priceCents:5408,at:now-(lev?480000:720000)},trial:trial(lev)};
+  vm.runInNewContext(script,{Date:class extends Date{static now(){return stamp}},location:{pathname:'/stock/'+ticker},
+   document:{getElementById:id=>nodes[id],createElement:()=>new E()},setInterval:fn=>refresh=fn,
+   setTimeout:(fn,delay)=>timer={fn,delay},clearTimeout:id=>{if(timer===id)timer=undefined},
+   fetch:async url=>direct&&url.startsWith('/')?{ok:false}:{ok:true,json:async()=>data}});
+  await new Promise(r=>setImmediate(r));
+  assert.match(nodes.pbNote.textContent,/正式委託參考價 54\.08/);assert.equal(timer.delay,1);
+  stamp++;timer.fn();
+  assert.match(nodes.pbNote.textContent,/暫停新增委託/);assert.doesNotMatch(nodes.pbNote.textContent,/試撮/);
+  assert.equal(nodes.pbLast.textContent,'1.00');assert.equal(nodes.pbBid.textContent,'1.00');
+  await refresh();assert.match(nodes.pbNote.textContent,/暫停新增委託/);
+  data={...data,reference:{priceCents:5410,at:stamp}};await refresh();
+  assert.match(nodes.pbNote.textContent,/正式委託參考價 54\.10/);assert.ok(timer);
+  data={...data,reference:null};await refresh();assert.equal(timer,undefined);
+  assert.match(nodes.pbNote.textContent,/開放試撮/);
+ }
+});

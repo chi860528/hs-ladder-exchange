@@ -128,3 +128,16 @@ test('month rollover keeps the last valid close once and starts a new inverse se
  assert.equal(d.feed.long.price,100);
  assert.ok(next(d,feb+2*tick,90).feed.long.price>100);
 });
+
+test('spot expires with the earliest reported region, absent regions never create a false timeout',async()=>{
+ const {nativePublication}=await import('./native-public.mjs');
+ for(const multi of [true,false]){
+  const raw={AP:snap(t),NA:snap(t+5000,null),EU:snap(t+15000,multi?6:null)};
+  const n=advanceNative(null,raw,t+16000);
+  const state={...advance(SEED,INITIAL,raw,n.linked,t+16000,{formalOpen:true,fairness:true}),nativeQuote:n};
+  assert.equal(nativePublication(state,t+720000).feed.fresh,true);
+  assert.equal(nativePublication(state,t+720001).feed.fresh,false);
+  assert.equal(nativePublication(state,t+720001).feed.quoteAt,t+16000);
+  assert.equal(n.feed.fresh,true);
+ }
+});
