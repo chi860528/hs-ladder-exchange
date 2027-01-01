@@ -17,9 +17,10 @@ export function assertPreviewLedger(value){
 }
 export function assertPreviewMarket({inverseState:s,regions}={}){
  // continuity.closes records season boundaries, not stock closures.
- if(s?.marketModel==="v29"||s?.modelV29At!=null||s?.marketV29Calibration!=null||
-    s?.marketV29DailyBase!=null||regions?.fairPricing!=null||
-    (Array.isArray(s?.points)&&s.points.some(p=>p?.marketModel==="v29")))throw incompatible();
+ if(s?.previewVersion!==34&&(s?.marketModel==="v29"||s?.modelV29At!=null||s?.marketV29Calibration!=null||
+    s?.marketV29DailyBase!=null||
+    (Array.isArray(s?.points)&&s.points.some(p=>p?.marketModel==="v29"))))throw incompatible();
+ if(regions?.fairPricing!=null&&regions.previewVersion!==34)throw incompatible();
 }
 export function validateLedger(l){
  assertPreviewLedger(l);

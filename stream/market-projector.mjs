@@ -3,7 +3,7 @@ import {advanceInverse,taipeiDay} from "./inverse.mjs";
 import {projectBreadth,priceBreadth} from "./breadth.mjs";
 import {prepareSeasonMarket,finishSeasonBridge} from "./season-bridge.mjs";
 import {continuityView} from "./continuity-schema.mjs";
-import {modelSpec} from "./model-registry.mjs";
+import {modelSpec,quoteTimestamp} from "./model-registry.mjs";
 import {sentimentAccounts} from "./sentiment-model.mjs";
 import {isQuoteUnchanged,buildQuotePayload} from "./quote-diff.mjs";
 
@@ -24,11 +24,12 @@ function attachCycleMetadata(market,inverseState,spec,model,now){
 
 // Only the private draft receives persisted projection metadata; breadth
 // metadata is attached after the inverse point exists.
-function commitStateSnapshot(inverseState,{carry,model,spec,calibration,transitionAt,market}){
+function commitStateSnapshot(inverseState,{carry,model,spec,calibration,limited,transitionAt,market}){
  const state=structuredClone(inverseState);
  if(carry)state.continuity=carry.continuity;
  state.marketModel=model;
  if(spec.calibrationField)state[spec.calibrationField]=calibration;
+ if(spec.dailyBaseField)state[spec.dailyBaseField]=limited.dailyBase;
  if(Number.isFinite(transitionAt))state[spec.marker]=transitionAt;
  if(spec.cycle){state.marketEpochId=market.crowd.epochId;state.marketEpochObservedAt=market.resetObservedAt}
  return state;
@@ -40,21 +41,27 @@ function commitBreadth(state,market,breadth,prior){
 }
 
 // Project the exact quote pair that will be published, without touching live state.
-export function projectMarket(ledger,raw,previous,inverseState,{event=false,now=Date.now(),model="v9"}={}){
+export function projectMarket(ledger,raw,previous,inverseState,{event=false,now=Date.now(),model="v9",support=null}={}){
  if(!freshQuote(raw,now))return null;
- const spec=modelSpec(model),view=spec.cycle?sentimentAccounts(ledger,now):null,projection=spec.project(ledger,raw,inverseState,now,view);
+ const spec=modelSpec(model),view=spec.cycle?sentimentAccounts(ledger,now):null,projection=spec.project(ledger,raw,inverseState,now,view,support);
  const carry=spec.bridge?prepareSeasonMarket({continuity:inverseState.continuity,lastPoint:inverseState.points?.at(-1)},projection.market,raw.season,now):null;
  if(spec.bridge&&!carry)return null;
- const {market,transitionAt,epochChanged}=attachCycleMetadata(carry?carry.market:projection.market,inverseState,spec,model,now);
+ const quoteAt=quoteTimestamp(inverseState,raw,event,now);
+ const scaled=carry?carry.market:projection.market;
+ const limited=spec.limit?.(scaled,inverseState,raw.season,quoteAt,raw);
+ const {market,transitionAt,epochChanged}=attachCycleMetadata(limited?.market??scaled,inverseState,spec,model,now);
  const breadth=spec.cycle?projectBreadth(ledger,inverseState,now,view):null;
  if(breadth)market.breadth=breadth.summary;
  if(isQuoteUnchanged(previous,raw,market,model,{epochChanged,breadthChanged:breadth?.changed})){
   // Update counts without inventing a new chart point.
   if(breadth)market.priceBreadth=previous.market?.priceBreadth;
+  // Without a new quote at midnight the displayed cap belongs to the retained day.
+  if(limited&&taipeiDay(previous.quoteAt??previous.observedAt)!==taipeiDay(quoteAt)&&previous.market?.crowd?.popularityLimit){
+   market.crowd.popularityLimit=previous.market.crowd.popularityLimit;
+  }
   return {quote:{...previous,market},state:inverseState,changed:false};
  }
- const state=commitStateSnapshot(inverseState,{carry,model,spec,calibration:projection.calibration,transitionAt,market});
- const last=state.series?.lastAt??0,quoteAt=event?Math.max(now,last+1):Math.max(raw.observedAt,last+1);
+ const state=commitStateSnapshot(inverseState,{carry,model,spec,calibration:projection.calibration,limited,transitionAt,market});
  const quote=buildQuotePayload(raw,market,quoteAt),prior=state.points.at(-1);
  quote.inverse=advanceInverse(state,quote,now,carry?.bridge);
  if(carry){

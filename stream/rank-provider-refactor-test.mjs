@@ -21,15 +21,15 @@ function httpMock(provider){
   return new Response(JSON.stringify(r.data),{status:r.status});
  }};
 }
-const anchored={hint:17,scanning:false,last:{rank:413,foundPage:17,season:158}};
-const sweeping={hint:45,scanning:true,last:{rank:413,foundPage:17,season:158}};
+const anchored={hint:17,scanning:false,last:{rank:413,foundPage:17,season:159}};
+const sweeping={hint:45,scanning:true,last:{rank:413,foundPage:17,season:159}};
 const cases=[
- {tracker:anchored,answer:q=>ok(payload(q,q.page===14?[row(q.page,"Nagitololz",10)]:undefined)),status:200,trace:[17,16,18,15,19,14,20,13,21]},
+ {tracker:anchored,answer:q=>ok(payload(q,q.page===14?[row(q.page,"Nagitololz",10)]:undefined)),status:200,trace:[1,17,16,18,15,19,14,20,13,21]},
  {tracker:{hint:1,scanning:true,last:null},answer:q=>ok(payload(q)),status:404,trace:[1,2,3]},
- {tracker:{hint:5000,scanning:true,last:null},answer:q=>ok(payload(q)),status:404,trace:[5000]},
- {tracker:sweeping,answer:q=>q.page<=3?ok(payload(q,undefined,{totalPages:3})):ok({},503),status:404,trace:[17,16,18,15,19,14,20,13,21,12,22,11,23,45,46,47,1]},
- {tracker:anchored,answer:q=>ok(payload(q,undefined,{isFallback:true})),status:503,trace:[17,16,18,15,19,14,20,13,21,12,22,11,23,1,2,3]},
- {tracker:anchored,answer:q=>ok(payload(q,[16,18].includes(q.page)?[row(q.page,"Nagitololz")]:undefined)),status:503,trace:[17,16,18,15,19]}
+ {tracker:{hint:5000,scanning:true,last:null},answer:q=>ok(payload(q)),status:404,trace:[1,5000]},
+ {tracker:sweeping,answer:q=>q.page<=3?ok(payload(q,undefined,{totalPages:3})):ok({},503),status:404,trace:[1,2,3]},
+ {tracker:anchored,answer:q=>ok(payload(q,undefined,{isFallback:true})),status:503,trace:[1,1]},
+ {tracker:anchored,answer:q=>ok(payload(q,[16,18].includes(q.page)?[row(q.page,"Nagitololz")]:undefined)),status:503,trace:[1,17,16,18,15,19]}
 ];
 for(const c of cases){
  const directCalls=[],httpCalls=[];
@@ -38,14 +38,14 @@ for(const c of cases){
  assert.deepEqual(direct,compatible);
  assert.deepEqual(directCalls,httpCalls);
  assert.deepEqual(directCalls.map(q=>q.page),c.trace);
- assert(directCalls.every(q=>q.region===region&&q.season===""));
+ assert(directCalls.every((q,i)=>q.region===region&&q.season===(i?"159":"")));
  assert.equal(direct.status,c.status);
  if(c===cases[3]){
   assert.equal(direct.data.seasonId,159);
-  assert.deepEqual(direct.data.checkedPages,[1]);
+  assert.deepEqual(direct.data.checkedPages,[1,2,3]);
   const state=newRegions();state.trackers.US={...sweeping};
   processRegional(state,region,direct,now);
-  assert.equal(state.trackers.US.hint,2,"season reset re-anchors progressive search");
+  assert.equal(state.trackers.US.hint,1,"season reset re-anchors progressive search");
  }
 }
 const freshness=await searchRegional(providerFor(q=>ok(payload(q,[row(q.page,"Nagitololz")],{observedAt:now-120001})),[]),origin,region,anchored);
@@ -88,5 +88,5 @@ const official=await service({region,page:2,season:"159"});
 const officialSearch=await locatePlayerByQuery({region,hint:2,season:"159"},service);
 assert.deepEqual(officialSearch.data,{...official.data,foundPage:2});assert.equal(fetches,1,"provider/cache can serve direct and public calls");
 const localSearch=await searchRegionalFromProvider(service,region,{hint:2,scanning:false,last:null});
-assert.equal(localSearch.data.foundPage,2);assert.equal(localSearch.data.rows[0].rank,26);
+assert.equal(localSearch.data.foundPage,1);assert.equal(localSearch.data.rows[0].rank,1);assert.equal(fetches,2,"the current first page is authoritative before any hint");
 console.log("PASS shared leaderboard provider, identical direct/HTTP traces, bounded public vs local search, exact-name conflicts, fallback/stale and season reset");

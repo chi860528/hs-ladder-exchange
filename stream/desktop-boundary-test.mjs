@@ -72,3 +72,25 @@ try{
  assert.throws(()=>store.saveInverse(newer),err);
  console.log("PASS desktop boundary: separate defaults, explicit overrides, V26 compatibility, V33 ledgers, companion files and journal guarded before writes");
 }finally{rmSync(dir,{recursive:true,force:true})}
+
+// Preview projections must reopen after V29 activates while foreign, unmarked
+// desktop images above remain blocked before the first write.
+{
+ const {createMarketEngine}=await import("./market-engine.mjs");
+ const tmp=mkdtempSync(join(tmpdir(),"v34-reopen-"));
+ try{
+  const clock=()=>Date.parse("2027-01-08T15:00:00+08:00");
+  const store=createStore(tmp,{clock});
+  const engine=createMarketEngine({store,initial:store.readInitialState(),clock,
+   search:async(_w,_o,region)=>({ok:true,data:{region,seasonId:159,totalPages:1,
+    observedAt:clock(),rows:[{rank:7,accountid:"Nagitololz"}]}})});
+  await engine.poll();
+  const live=engine.getSnapshot();
+  assert.equal(live.inverseState.marketModel,"v29");
+  assert.equal(live.q.season,159);
+  const restart=createStore(tmp,{clock}).readInitialState();
+  assert.deepEqual(restart.regions,JSON.parse(JSON.stringify(live.regions)));
+  assert.deepEqual(restart.inverseState,JSON.parse(JSON.stringify(live.inverseState)));
+  console.log("PASS current preview engine V29 restart, including fixed monthly weights");
+ }finally{rmSync(tmp,{recursive:true,force:true})}
+}

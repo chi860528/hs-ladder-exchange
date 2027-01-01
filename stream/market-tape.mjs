@@ -50,8 +50,10 @@ export function attribution(q,points){
  const inv=q?.inverse,F=q?.market?.fundamental,P=q?.market?.price,B=inv?.baseLong;
  if(!positive(F)||!positive(P)||!positive(B))return null;
  const base=points.find(x=>x.t===inv.baseAt&&x.season===q.season&&positive(x.fundamental));
+ const retained=q.market?.crowd?.popularityLimit;
+ const retainedFundamental=retained?.baseAt===inv.baseAt&&retained.season===q.season&&positive(retained.baseFundamental)&&positive(retained.basePrice)&&Math.abs(retained.basePrice-B)<=1e-9*Math.max(1,B)?retained.baseFundamental:null;
  // The historical seed is a known pure rank-price baseline, not a fabricated quote.
- const F0=base?.fundamental??(inv.baseAt===Date.parse("2026-12-29T23:50:17+08:00")&&q.season===158&&inv.baseRank===21?B:null);
+ const F0=base?.fundamental??retainedFundamental??(inv.baseAt===Date.parse("2026-12-29T23:50:17+08:00")&&q.season===158&&inv.baseRank===21?B:null);
  if(!positive(F0))return null;
  const rank=(F/F0-1)*100,total=(P/B-1)*100,crowd=total-rank;
  // For additive contributions, hold baseline crowd premium fixed when varying rank.

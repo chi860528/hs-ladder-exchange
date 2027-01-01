@@ -43,7 +43,7 @@ export function evaluate(ops,{end,marks,continuity,policy}){
    continue;
   }
   if(op.at>end)break;
-  if(op.kind==="switch"){
+  if(op.kind==="switch"||op.kind==="close"){
    const count=Number.isSafeInteger(op.units)&&op.units>0?op.units:0;
    let consumed=0;
    const seen=new Set();

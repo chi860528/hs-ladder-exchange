@@ -2,11 +2,11 @@
 
 **V34.0.0 整合測試分支**　以 V33.14.0 的 `world-market-v1` 分支為基礎移植 [lamb-liver 的 PR #1](https://github.com/chi860528/hs-ladder-exchange/pull/1)。請先看 [變更清單與驗收方式](docs/v34-integration.md)。可用 Node.js 24 執行 `npm run verify:integration`。
 
-根目錄是舊版行情模型的開發預覽，預設使用獨立的 `.nagi-local-v34-preview`。勿將 `NAGI_DATA_DIR` 指向主播資料。六檔全球行情程式在 [world-market-v1](world-market-v1/)。Windows 主播安裝包另外交付。
+根目錄與 Windows 主播端使用同一份 [六檔行情核心](stream/market-core.mjs)。根目錄的開發預覽只接入精簡帳本，預設使用獨立的 `.nagi-local-v34-preview`。勿將 `NAGI_DATA_DIR` 指向主播資料。六檔全球行情程式在 [world-market-v1](world-market-v1/)。Windows 主播安裝包另外交付。
 
 本版預覽用 HS 字樣，沒有附加個人頭像及 PR 的歷史榜單樣本。未取得官方資料且沒有同頁快取時回傳 503。原有市場資料仍依原權限管理。
 
-以下記錄根目錄預覽工具的歷史使用方式，與全球站分開。非官方、無金錢交易。
+以下保留根目錄工具的歷史使用方式。舊版指令、路徑與歷史測試資料僅供追溯，現行操作以 V34 交接文件為準。非官方、無金錢交易。
 
 ## 本機
 Node.js 22+，不需要相依套件即可執行或測試：

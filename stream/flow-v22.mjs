@@ -1,7 +1,7 @@
 import {entryInstrument} from "./ledger-core.mjs";
 import {marketQuoteV10} from "./sentiment-model.mjs";
 import {sentimentEpoch} from "./sentiment-ledger.mjs";
-import {MAX_PREMIUM,computeFlowPressure,calibratedPremium} from "./flow-pricing.mjs";
+import {calibrationAtClose,computeFlowPressure,calibratedPremium} from "./flow-pricing.mjs";
 export {MAX_PREMIUM,ACCOUNT_SCALE,MARKET_BUFFER,calibratedPremium} from "./flow-pricing.mjs";
 
 // A claim contributes once; a switch changes exposure by twice its quantity.
@@ -40,10 +40,7 @@ export function marketQuoteV22(ledger,q,now=Date.now(),cal=null,flow=directional
 
 export function computeMigrationCalibration(flow,{lastPoint:last,currentModel,currentEpochId,existingCalibration}){
  if(currentModel==="v22")return existingCalibration??null;
- if(!last||currentEpochId!==flow.epochId||!(last.long>0)||!(last.fundamental>0))return null;
- const adjustment=last.long/last.fundamental-1;
- if(!Number.isFinite(adjustment)||Math.abs(adjustment)>=MAX_PREMIUM)return null;
- return {epochId:flow.epochId,pressure:flow.pressure,adjustment};
+ return calibrationAtClose(flow,last,currentEpochId);
 }
 export function migrationCalibration(ledger,state,now){
  if(state.marketModel==="v22")return state.marketV22Calibration??null;

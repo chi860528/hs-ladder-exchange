@@ -17,6 +17,7 @@ export function ingest(ledger,data,config,q,now=Date.now()){
  const entry=existing||{uid,rewardId,units,instrument,alias,seenAt:now,reference:null,state:"pending"};
  // User names are not retained unless broadcaster has enabled opt-in display and disclosed it in the reward.
  if(config.showNames && typeof data.user?.name==="string")entry.alias=data.user.name.slice(0,40);
+ if(Number.isFinite(data.redeemedEventAt)&&data.redeemedEventAt<=now+2000&&!Number.isFinite(entry.redeemedEventAt))entry.redeemedEventAt=Math.min(now,data.redeemedEventAt);
  if(!entry.reference)entry.reference=quoteForInstrument(q,instrument,now);
  if(status==="CANCELED"){entry.state="canceled";ledger.events[key]=entry;return{result:"canceled"}}
  if(status==="FULFILLED"){entry.state=entry.reference?"granted":"awaiting_quote";entry.fulfilledAt=now;if(Number.isFinite(data.fulfilledEventAt)&&data.fulfilledEventAt<=now+2000)entry.fulfilledEventAt=Math.min(now,data.fulfilledEventAt);if(config.sentiment===true)entry.sentimentEligible=true;}

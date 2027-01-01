@@ -4,9 +4,11 @@ const TTL=20000,MAX_ENTRIES=100;
 
 export function validateBlizzardPayload(d,{region,page,season,age,now}){
  const lb=d.leaderboard;
- if(d.region!==region||!Number.isSafeInteger(d.seasonId)||(season&&d.seasonId!==Number(season))||!Array.isArray(lb?.rows)||!lb.rows.length)throw Error("官方回傳的區域、賽季或名單未通過檢查");
+ if(d.region!==region||!Number.isSafeInteger(d.seasonId)||(season&&d.seasonId!==Number(season))||!Array.isArray(lb?.rows))throw Error("官方回傳的區域、賽季或名單未通過檢查");
  const rows=lb.rows.filter(r=>Number.isSafeInteger(r.rank)&&r.rank>0&&typeof r.accountid==="string").map(r=>({rank:r.rank,accountid:r.accountid}));
- if(!rows.length||!Number.isSafeInteger(lb.pagination?.totalPages)||!Number.isSafeInteger(lb.pagination?.totalSize))throw Error("排行榜欄位異常");
+ const {totalPages,totalSize}=lb.pagination??{};
+ const validEmpty=page===1&&lb.rows.length===0&&totalSize===0&&[0,1].includes(totalPages);
+ if((!rows.length&&!validEmpty)||!Number.isSafeInteger(totalPages)||totalPages<0||!Number.isSafeInteger(totalSize)||totalSize<0)throw Error("排行榜欄位異常");
  if(rows.some(r=>!rankInPage(r.rank,page)))throw Error("頁碼與排名不一致");
  if(age!=null&&age>300)throw Error("來源回傳過期快取（"+age+" 秒）");
  return {region,seasonId:d.seasonId,rows,totalPages:lb.pagination.totalPages,totalSize:lb.pagination.totalSize,observedAt:now,age:isNaN(age)?null:age,isFallback:false};
