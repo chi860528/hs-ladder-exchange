@@ -80,21 +80,18 @@ function capStrip(getSymbol){
  const root=document.getElementById('pbCapital');
  if(!root?.querySelector)return ()=>{};
  const base=['issued','treasury','outstanding','circulating'];
- const fields=['issued', 'treasury', 'outstanding', 'circulating', 'available', 'reserved', 'shortDebt', 'netShares', 'longHoldings', 'sellReserved', 'coverReserved', 'pendingShort', 'tradeVolume', 'shortSold', 'covered', 'preIssueVolume', 'difference', 'shortDifference', 'financed', 'marginShort', 'borrowed', 'borrowShort', 'daytradeShort'];
  const put=(name,value)=>root.querySelector('[data-cap="'+name+'"]').textContent=value;
  let rows=[],asOf=0,last=0,busy=false;
  function draw(){
   const sym=getSymbol(),e=rows.find(x=>x.symbol===(sym==='NAGIL'?'NAGI2':sym));
   const stamp=e?.asOf??asOf;
   const validTime=Number.isSafeInteger(stamp)&&stamp>0&&stamp<=Date.now()+10000&&Date.now()-stamp<=120000;
-  const ok=e&&(!stamp||validTime)&&base.every(k=>Number.isSafeInteger(e[k])&&e[k]>=0&&e[k]<=100000000)
+  const ok=e&&validTime&&base.every(k=>Number.isSafeInteger(e[k])&&e[k]>=0&&e[k]<=100000000)
    &&e.issued===e.outstanding+e.treasury&&e.circulating<=e.outstanding;
-  const detailed=ok&&validTime&&typeof e.reconciled==='boolean';
-  for(const k of fields)put(k,ok&&(detailed||base.includes(k))&&Number.isSafeInteger(e[k])?e[k].toLocaleString('zh-TW')+' 股':'—');
-  put('time',ok&&validTime?'股本更新 '+new Date(stamp).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})+'（台北）':ok?'來源未提供更新時間':'股本資料暫時無法取得');
+  for(const k of base)put(k,ok?e[k].toLocaleString('zh-TW')+' 股':'—');
+  put('time',ok?'股本更新 '+new Date(stamp).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})+'（台北）':'股本資料暫時無法取得');
   put('issue',ok?(e.issued?'發行完成':'尚未發行'):'發行待確認');
-  put('stage',detailed&&e.listingStatus==='listed'?'天梯正式上市':detailed&&e.listingStatus==='trial'?'試撮中':'天梯狀態待確認');
-  put('status',detailed?(e.reconciled?'帳務相符':'帳務有差異'):'待核對');
+  put('stage',ok&&e.listingStatus==='listed'?'天梯正式上市':ok&&e.listingStatus==='trial'?'試撮中':'天梯狀態待確認');
  }
  return async function update(force=false){
   draw();
@@ -106,8 +103,9 @@ function capStrip(getSymbol){
    const r=await fetch('/api/exchange/capital',options);
    if(!r.ok)throw Error();
    const data=await r.json();
-   if(!['V33.2','V33.3'].includes(data.version)||!Array.isArray(data.products))throw Error();
-   rows=data.products.filter(p=>p&&typeof p.symbol==='string');asOf=data.asOf??0;
+   if(data.version!=='V33.7'||!Array.isArray(data.products))throw Error();
+   rows=data.products.filter(p=>p&&typeof p.symbol==='string').map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}));
+   asOf=data.asOf??0;
   }catch{rows=[];asOf=0}finally{last=Date.now();busy=false;draw()}
  };
 }

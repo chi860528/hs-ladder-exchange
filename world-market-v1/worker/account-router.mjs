@@ -1,3 +1,4 @@
+import {splitBroker,brokerStatus} from './broker-split.mjs';
 import {fundedAt,fundLegacy} from './book-margin.mjs';
 import {readMirroredCapital,cleanCapital} from './receiver.mjs';
 import {boundedBody} from './linked-public.mjs';
@@ -5,7 +6,7 @@ import {actionPath} from './channel.mjs';
 import {destinationState,verificationPage,handleTransfer} from './destination.mjs';
 // Account operations always have one ledger. No proxy, data import or
 // account creation is performed by this router. Staging fails closed.
-import trading from './account-runtime.mjs';
+import trading,{verifyInstitutionReads} from './account-runtime.mjs';
 import {publicBookRoute} from './public-book.mjs';
 const origin='https://hs-global-indices.chi860528.workers.dev';
 const original='https://nagi-market-live.bloomycocoa1024.chatgpt.site';
@@ -29,6 +30,15 @@ export async function scheduledMargin(env){
  const active=env.TRADE_SWITCH??('active:'+state.id);
  if(active!=='active:'+state.id||!await ready({...env,TRADE_SWITCH:active}))return;
  await fundLegacy(env.TRADE_DB,state.id,Date.now());
+ const split=await splitBroker(env.TRADE_DB,Date.now());
+ if(!split.checked){
+  const valid=await verifyInstitutionReads(env.TRADE_DB,split.owner);
+  if(valid)await env.TRADE_DB.prepare('UPDATE exchange_broker_split SET checked=1 WHERE id=1 AND owner=? AND at=?').bind(split.owner,split.at).run();
+ }
+}
+// Even an older cached mirror is re-projected through the same four counters.
+function minimalCapital({products,asOf}){
+ return {version:'V33.7',asOf,products:products.map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}))};
 }
 const pages=/^\/(?:stocks|stock\/[A-Z0-9]+)?$/;
 const allowed=new Set(['/api/market','/api/summary','/api/products']);
@@ -53,28 +63,33 @@ export async function routeAccounts(req,env,ctx,market){
  if(p==='/api/public-book'&&env.TRADE_SWITCH&&!active)return unavailable();
  const needMargin=active&&(p==='/api/account-status'||p==='/api/public-book'||p.startsWith('/api/exchange/')||p.startsWith('/api/paper/'));
  const marginAt=needMargin?await fundedAt(env.TRADE_DB):null;
+ const split=needMargin?await brokerStatus(env.TRADE_DB):null;
  if(p==='/api/account-status')return Response.json({mode:active?'native':env.TRADE_SWITCH?'maintenance':'original',
-  access:active,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
- const go=async request=>trading.fetch(request,{DB:env.TRADE_DB,BOOK_MARGIN:marginAt?'active':'pending',PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
+  access:active,version:'V33.7',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
+ const go=async request=>trading.fetch(request,{DB:env.TRADE_DB,BROKER_OWNER:split?.owner,BOOK_MARGIN:marginAt?'active':'pending',PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
   MARKET_FETCH:async target=>{
    const u=new URL(target);
    if(u.origin!==origin||!allowed.has(u.pathname)||u.search||u.hash||u.username||u.password)throw Error('bad market read');
    return market.fetch(new Request(origin+u.pathname),env,ctx);
   }});
  if(accountPath(p)){
-  if(active)return go(req);
+  if(active){
+   if(!split&&marginAt&&(/^\/api\/exchange\/(?:order|cancel|issuer|capital)$/.test(p)||p==='/api/paper/portfolio/broker'))
+    return Response.json({error:'券商分帳待核對，請稍後再試',code:'BROKER_SPLIT_PENDING'},{status:503,headers:{'cache-control':'no-store'}});
+   return go(req);
+  }
   if(!env.TRADE_SWITCH&&p==='/api/exchange/capital'&&req.method==='GET'){
    // Fetch only public totals, never a visitor's query, credentials or private positions.
    try{
     const mirrored=await readMirroredCapital(env,true);
-    if(mirrored)return Response.json(mirrored,{headers:{'cache-control':'no-store'}});
+    if(mirrored)return Response.json(minimalCapital(mirrored),{headers:{'cache-control':'no-store'}});
     const source=await fetch(original+'/api/exchange/capital',{redirect:'manual',signal:AbortSignal.timeout(6500),headers:{accept:'application/json'}});
     if(!source.ok||!source.headers.get('content-type')?.includes('application/json'))throw Error();
     const data=await boundedBody(source);
     if(!['V33.2','V33.3'].includes(data.version))throw Error();
     const products=cleanCapital(data.products,{strict:false,extended:data.version==='V33.3'});
     if(!products)throw Error();
-    return Response.json({version:data.version,...(data.version==='V33.3'?{asOf:products[0].asOf}:{}),products},{headers:{'cache-control':'no-store'}});
+    return Response.json(minimalCapital({products,asOf:products[0].asOf}),{headers:{'cache-control':'no-store'}});
    }catch{return Response.json({error:'股本資料暫時無法讀取'},{status:503,headers:{'cache-control':'no-store'}})}
   }
   if(!env.TRADE_SWITCH&&req.method==='GET'&&(p==='/holders'||p==='/book')){

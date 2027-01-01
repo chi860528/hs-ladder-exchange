@@ -1,13 +1,13 @@
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHmac,randomUUID} from 'node:crypto';
+import {createHash,createHmac,randomUUID} from 'node:crypto';
 import {scheduledMargin,routeAccounts} from './account-router.mjs';
 import {fundedAt,fundLegacy} from './book-margin.mjs';
 import {checkKey,target} from './channel.mjs';
 import {DDL} from './ddl.mjs';
 const now=Date.parse('2027-01-01T16:10:00+08:00'),at=1798787059533,ipo=1798788508607;
-const A='a'.repeat(64),B='b'.repeat(64),key='c'.repeat(64),source='hs159-'+'1'.repeat(32);
+const A='a'.repeat(64),B='b'.repeat(64),key=createHash('sha256').update('C'.repeat(43)).digest('hex'),source='hs159-'+'1'.repeat(32);
 async function setup(t){
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());t.mock.method(Date,'now',()=>now);
  for(const s of DDL)db.exec(s);
@@ -27,11 +27,17 @@ async function setup(t){
  run('INSERT INTO exchange_cutover VALUES(1,?,?,2,1,?)',source,await checkKey(source,key),ipo+1000);
  run("INSERT INTO holder_feed VALUES(1,?,?)",now,JSON.stringify({clientId:'x'.repeat(30)}));
  const holdings=(quantity,costCents)=>JSON.stringify({TW10:{quantity,costCents,lots:[{quantity,costCents,day:'2027-01-01'}]}});
- run("INSERT INTO paper_accounts VALUES(?,8,20000000,?,0,'initial',?)",A,holdings(100000,1000000000),at);
+ const inventory={};
+ for(const symbol of ['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10']){
+  const quantity=100000,price=symbol==='NAGI2'?5408:10000,costCents=quantity*price;
+  inventory[symbol]={quantity,costCents,lots:[{quantity,costCents,day:'2027-01-01',source:'issuance'}]};
+  run("INSERT INTO exchange_issuance VALUES(?,?,?,100000,?,?,?,?,?,8,'linheng0310')",symbol,randomUUID(),A,price,costCents,price,ipo,ipo);
+ }
+ run("INSERT INTO paper_accounts VALUES(?,8,20000000,?,0,'initial',?)",A,JSON.stringify(inventory),at);
+ run("INSERT INTO paper_identity VALUES(?,'linheng0310',?)",A,now-1);
  run("INSERT INTO paper_accounts VALUES(?,1,10509500,?,0,'initial',?)",B,holdings(999,9490500),at);
  // The transfer verification reads only the count of preserved historical conversions.
  run('INSERT INTO paper_legacy_receipts(account_id,plan_hash,long_shares,inverse_shares,amount_cents) VALUES(?,?,1,0,10000)',B,'d'.repeat(64));
- run("INSERT INTO exchange_issuance VALUES('TW10',?,?,100000,10000,1000000000,10000,?,?,8,'linheng0310')",randomUUID(),A,ipo,ipo);
  const sell=randomUUID(),buy=randomUUID();
  for(const [id,k,side,seq] of [[sell,A,'sell',2],[buy,B,'buy',3]])run("INSERT INTO exchange_orders VALUES(?,?,'TW10',?,999,0,9500,'filled',0,'[]',?,?,?)",id,k,side,at,seq,at);
  run("INSERT INTO exchange_short_orders VALUES(?,'short',0)",sell);
@@ -41,7 +47,7 @@ async function setup(t){
  const market={fetch:async request=>Response.json(new URL(request.url).pathname==='/api/products'?{asOf:now,products:{TW10:{symbol:'TW10',phase:'pre-ipo',status:'pending',asOf:now,at:null,listing:null,price:null,size:10,candidateSeason:159,selectionWaiting:true,coverage:0,candidateCount:3}}}:{})};
  async function request(path,k,body,code=200){
   const headers={origin:target,'content-type':'application/json'};
-  if(k){
+  if(k==='broker')headers.authorization='Bearer '+'C'.repeat(43);else if(k){
    const data=Buffer.from(JSON.stringify({v:1,account:k,iat:now-1000,exp:now+899000,nonce:'local'})).toString('base64url');
    headers.authorization='Bearer '+data+'.'+createHmac('sha256',key).update('paper-v1:session:'+data).digest('base64url');
   }
@@ -54,8 +60,8 @@ async function setup(t){
 test('verified native transition charges only issuer collateral and partial fill + cancel releases only the filled amount',async t=>{
  const {env,ledger,read,acct,request,order}=await setup(t);
  const before=acct(),tape=read('SELECT * FROM exchange_trades'),position=read('SELECT * FROM exchange_short_positions');
- const state=async()=>request('/api/account-status'),product=async()=>(await request('/api/exchange/capital')).products.find(p=>p.symbol==='TW10');
- assert.equal((await state()).shortMarginPct,null);assert.equal((await product()).shortCollateralCents,0);
+ const state=async()=>request('/api/account-status'),product=async()=>(await request('/api/exchange/issuer','broker')).products.find(p=>p.symbol==='TW10').capital;
+ assert.equal((await state()).shortMarginPct,null);assert.equal((await state()).brokerSeparated,false);
  await order(A,'cover',999,409);
  assert.deepEqual(acct(),before);
  await Promise.all([scheduledMargin(env),scheduledMargin(env)]);
@@ -63,8 +69,23 @@ test('verified native transition charges only issuer collateral and partial fill
  assert.equal((await state()).shortMarginPct,100);
  assert.deepEqual(read('SELECT * FROM exchange_trades'),tape);
  assert.deepEqual(read('SELECT * FROM exchange_short_positions'),position);
- assert.equal(acct().balance_cents,10509500);assert.equal(acct().revision,before.revision+1);
- assert.equal(acct().positions_json,before.positions_json);assert.equal(acct().realized_cents,0);
+ assert.equal(acct().balance_cents,10509500);assert.equal(acct().revision,before.revision+2);
+ assert.equal(acct().positions_json,'{}');
+ assert.equal((await state()).brokerSeparated,true);
+ assert.equal((await state()).brokerReadCheck,true);
+ const w=read('SELECT * FROM paper_accounts WHERE account_id=?','0'.repeat(64));
+ assert.equal(w.balance_cents,0);assert.deepEqual(JSON.parse(w.positions_json),JSON.parse(before.positions_json));
+ const pub=await request('/api/exchange/capital');assert.equal(pub.version,'V33.7');
+ for(const p of pub.products){
+  assert.deepEqual(Object.keys(p).sort(),['asOf','circulating','issued','listingStatus','outstanding','symbol','treasury']);
+  assert.equal(p.issued,100000);assert.equal(p.circulating,0);
+ }
+ const holdings=await request('/api/paper/account',A);
+ assert.equal(holdings.brokerSeparated,true);assert.ok(holdings.positions.every(p=>!p.quantity));
+ await order(A,'sell',1,409);
+ assert.equal((await request('/api/paper/portfolio/broker','broker')).items.length,2);
+ assert.equal((await request('/api/paper/credits/broker','broker')).accounts.length,2);
+ assert.equal(acct().realized_cents,0);
  assert.equal(read('SELECT count(*) n FROM exchange_short_margin_events').n,1);
  const snapshot=await product();
  assert.equal(snapshot.shortCollateralCents,9490500);assert.equal(snapshot.shortProceedsCents,9490500);
@@ -102,4 +123,27 @@ test('different seller funds, trade details, unfunded positions and conflicting 
  run("CREATE TRIGGER stop_event BEFORE INSERT ON exchange_short_margin_events BEGIN SELECT RAISE(ABORT,'fixture'); END");
  await assert.rejects(fundLegacy(ledger,source,now));assert.deepEqual(acct(),unchanged);assert.equal(await fundedAt(ledger),null);
  assert.equal((await ledger.prepare('SELECT revision FROM exchange_state').first()).revision,4);
+});
+
+test('A migration failure preserves all holdings, and a retry can never run twice',async t=>{
+ const {env,ledger,run,read,acct,request}=await setup(t);
+ await fundLegacy(ledger,source,now);
+ const before=acct(),book=read("SELECT * FROM exchange_state");
+ run("CREATE TRIGGER stop_move BEFORE UPDATE OF positions_json ON paper_accounts BEGIN SELECT RAISE(ABORT,'fixture'); END");
+ await assert.rejects(scheduledMargin(env));assert.deepEqual(acct(),before);
+ assert.deepEqual(read('SELECT * FROM exchange_state'),book);
+ assert.equal(read('SELECT COUNT(*) n FROM exchange_broker_split').n,0);
+ assert.equal(read('SELECT COUNT(*) n FROM paper_accounts').n,2);
+ await request('/api/paper/account',A,undefined,503);
+ run('DROP TRIGGER stop_move');
+ await scheduledMargin(env);const after=acct();await scheduledMargin(env);
+ assert.deepEqual(acct(),after);
+ assert.equal(read('SELECT COUNT(*) n FROM exchange_broker_split').n,1);
+ assert.equal(read('SELECT COUNT(*) n FROM paper_accounts').n,3);
+ assert.equal(read('SELECT prior_positions FROM exchange_broker_split').prior_positions,before.positions_json);
+});
+test('Mixed or unconfirmed old inventory is never guessed',async t=>{
+ const {env,ledger,run,acct}=await setup(t);await fundLegacy(ledger,source,now);
+ run("UPDATE paper_accounts SET positions_json=json_remove(positions_json,'$.TW10.lots[0].source') WHERE account_id=?",A);
+ const before=acct();await assert.rejects(scheduledMargin(env));assert.deepEqual(acct(),before);
 });

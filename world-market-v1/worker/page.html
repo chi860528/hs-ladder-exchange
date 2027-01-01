@@ -126,7 +126,11 @@ async function refresh(){try{const r=await fetch('/api/summary');if(!r.ok)throw 
    const r=await fetch('/api/exchange/capital',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error();
    const data=await r.json();
-   if(['V33.2','V33.3'].includes(data.version)&&Array.isArray(data.products))rows=data.products;
+   if(data.version==='V33.7'&&Array.isArray(data.products)){
+    const now=Date.now();
+    rows=data.products.filter(p=>Number.isSafeInteger(p?.asOf)&&p.asOf>=now-120000&&p.asOf<=now+10000)
+     .map(({symbol,issued,listingStatus})=>({symbol,issued,listingStatus}));
+   }
   }catch{}finally{capitalBusy=false}
   for(const {symbol} of stockDirectory){
    const c=rows.find(x=>x?.symbol===(symbol==='NAGIL'?'NAGI2':symbol)),stage=$('stage-'+symbol);

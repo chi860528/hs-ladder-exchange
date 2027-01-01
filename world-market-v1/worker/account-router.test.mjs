@@ -96,7 +96,7 @@ test('V33.3 all directory, holder, buy, sell and book links use Workers for HK a
  }
 });
 
-test('V33.3 public mirrors and fallback use only fresh validated counters, disclosing matched longs and shorts separately',async t=>{
+test('V33.7 legacy mirrors and fallback expose only the four public share counters',async t=>{
  const {cleanCapital,readMirroredCapital}=await import('./receiver.mjs');
  const asOf=Date.now(),products=['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'].map(symbol=>{
   const qty=symbol==='TW10'?999:0;
@@ -108,7 +108,7 @@ test('V33.3 public mirrors and fallback use only fresh validated counters, discl
  const env={DB:{prepare(){return {first:async()=>({as_of:asOf,payload:JSON.stringify(products)})}}}};
  assert.deepEqual(await readMirroredCapital(env),products);
  const response=await request('/api/exchange/capital',env),snapshot=await response.json();
- assert.deepEqual(snapshot,{version:'V33.3',asOf,products});
+ assert.deepEqual(snapshot,{version:'V33.7',asOf,products:products.map(({symbol,asOf,issued,treasury,outstanding,circulating,listingStatus})=>({symbol,asOf,issued,treasury,outstanding,circulating,listingStatus}))});
  for(const bad of [{accountId:'private'},{netShares:100999},{inventory:500},{asOf:asOf-100000},{shortSold:12},{listingStatus:'other'},{shortDebt:'999'}]){
   const corrupted=structuredClone(products);Object.assign(corrupted.at(-1),bad);assert.equal(cleanCapital(corrupted),null);
  }
@@ -122,10 +122,10 @@ test('V33.3 public mirrors and fallback use only fresh validated counters, discl
  const render=runInNewContext(js+';capStrip(getSymbol)',{document:{getElementById:()=>root},getSymbol:()=>key,fetch:async()=>Response.json(data)});
  await render(true);
  assert.equal(cells.issue.textContent,'發行完成');assert.equal(cells.stage.textContent,'試撮中');assert.match(cells.time.textContent,/股本更新.*台北/);
- assert.equal(cells.longHoldings.textContent,'99,999 股');assert.equal(cells.shortDebt.textContent,'999 股');assert.equal(cells.netShares.textContent,'100,000 股');
- assert.equal(cells.available.textContent,'99,000 股');assert.equal(cells.reserved.textContent,'1,000 股');assert.equal(cells.status.textContent,'帳務相符');
- key='NAGIL';await render(true);assert.equal(cells.shortDebt.textContent,'0 股');assert.equal(cells.stage.textContent,'天梯正式上市');
+ assert.equal(cells.issued.textContent,'100,000 股');assert.equal(cells.circulating.textContent,'0 股');
+ for(const field of ['longHoldings','shortDebt','netShares','available','reserved','shortCollateralCents'])assert.equal(cells[field],undefined);
+ key='NAGIL';await render(true);assert.equal(cells.stage.textContent,'天梯正式上市');
  data={version:'V33.2',products:[{symbol:'NAGI2',issued:100000,outstanding:100000,circulating:0,treasury:0}]};
- await render(true);assert.equal(cells.available.textContent,'—');assert.equal(cells.status.textContent,'待核對');assert.equal(cells.time.textContent,'來源未提供更新時間');
+ await render(true);assert.equal(cells.issued.textContent,'—');
  data=null;await render(true);assert.equal(cells.issued.textContent,'—');
 });
