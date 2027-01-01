@@ -1,3 +1,6 @@
+import {minimumSeason} from './season.mjs';
+import {marketByCountry,norm} from './classification.mjs';
+import {discoveryView} from './discovery.mjs';
 import {reconcileRoster,readIndices} from './engine.mjs';
 import {loadMarketContext,commitRoster,listRosterAudit} from './roster-storage.mjs';
 import {STUDIO_PAGE} from './generated.mjs';
@@ -18,15 +21,6 @@ async function authorized(req,env){
  return diff===0;
 }
 
-// Explicit nationality/region policy for the six markets, independent of rank server.
-// User must select the intended market; invalid combinations are never inferred.
-const marketByCountry=new Map();
-for(const [market,countries] of Object.entries({
- THMI:'TW HK MO',KRMI:'KR',JPMI:'JP',CNMI:'CN',
- EUMI:'AD AE AL AO AM AT AZ BA BE BF BG BH BI BJ BW BY CD CF CG CH CI CM CV CY CZ DE DJ DK DZ EE EG EH ER ES ET FI FR GA GB GE GH GI GM GN GQ GR GW HR HU IE IL IQ IR IS IT JO KE KG KM KW KZ LB LI LR LS LT LU LV LY MA MC MD ME MG MK ML MR MT MU MW MZ NA NE NG NL NO OM PL PS PT QA RE RO RS RU RW SA SC SD SE SI SK SL SM SN SO SS ST SY SZ TD TG TN TR TZ UA UG VA XK YE ZA ZM ZW',
- USMI:'AG AI AR AW BB BL BM BO BQ BR BS BZ CA CL CO CR CU CW DM DO EC FK GD GF GL GP GT GY HN HT JM KN KY LC MF MQ MS MX NI PA PE PM PR PY SR SV SX TC TT US UY VC VE VG VI'
-}))for(const c of countries.split(' ')){marketByCountry.set(c,market)}
-const norm=x=>String(x).normalize('NFKC').toLowerCase().trim();
 const idOk=id=>typeof id==='string'&&/^[A-Za-z][A-Za-z0-9_-]{1,39}$/.test(id)&&!['constructor','prototype','__proto__'].includes(id);
 function text(x,label,max=80){
  if(typeof x!=='string'||!x.trim()||Array.from(x.trim()).length>max||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(x))fail(label+' 不符格式');
@@ -40,7 +34,7 @@ function classification(x,markets){
  if(!expected||expected!==market)fail('國旗／地區及指數歸屬不一致，請選擇正確組合');
  return {market,country:regionMarker?null:country,regionMarker,classificationSource:'工作室人工核定'};
 }
-const safeMember=m=>({id:m.id,name:m.name,lookup:m.lookup,market:m.market,country:m.country??null,regionMarker:m.regionMarker??null,type:m.type});
+const safeMember=m=>({classificationSource:m.classificationSource??null,id:m.id,name:m.name,lookup:m.lookup,market:m.market,country:m.country??null,regionMarker:m.regionMarker??null,type:m.type});
 const canonical=x=>JSON.stringify(x);
 function parseOperation(x,base){
  if(!x||typeof x!=='object'||Array.isArray(x))fail('缺少異動內容');
@@ -75,7 +69,7 @@ function parseOperation(x,base){
 }
 export function evaluateOperation(input,base,at){
  const operation=parseOperation(input,base);
- const roster={members:base.roster.members.map(m=>structuredClone(m)),retired:structuredClone(base.roster.retired)};
+ const roster={...base.roster,members:base.roster.members.map(m=>structuredClone(m)),retired:structuredClone(base.roster.retired)};
  const i=roster.members.findIndex(m=>m.id===operation.id),old=i>=0?roster.members[i]:null;
  let result=null;
  if(operation.op==='remove'){
@@ -104,7 +98,7 @@ export function evaluateOperation(input,base,at){
  for(const m of impact)if(Math.abs(m.before.level-m.after.level)>1e-7*Math.max(1,m.before.level))throw Error('roster adjustment would alter index level');
  return {seed,roster,state,operation,impact,memberBefore:old?safeMember(old):null,memberAfter:result?safeMember(result):null};
 }
-const snapshotView=base=>({revision:base.revision,stateAt:base.stateAt,asOf:base.state.lastAt,phase:base.state.indexListing?'listed':'pre-open',
+const snapshotView=base=>({discovery:discoveryView(base.state.discovery,base.roster),revision:base.revision,stateAt:base.stateAt,asOf:base.state.lastAt,phase:base.state.indexListing?'listed':'pre-open',
  members:base.roster.members.map(safeMember),retired:Object.values(base.roster.retired).map(x=>({...safeMember(x.member),removedAt:x.removedAt})),
  markets:Object.values(readIndices(base.seed,base.state)).map(x=>({symbol:x.symbol,name:x.name,count:x.count,marketCap:x.marketCap,level:x.level,openingBasePoint:base.state.indexListing?(base.state.indexListing.bases?.[x.symbol]??null):x.count*100})),
  countryMarkets:Object.fromEntries(marketByCountry)});
@@ -115,6 +109,20 @@ async function bodyJson(req){
  const reader=req.body?.getReader(),decoder=new TextDecoder();let length=0,b='';
  if(reader){try{for(;;){const q=await reader.read();if(q.done)break;length+=q.value.byteLength;if(length>8192){await reader.cancel();fail('請求過大')}b+=decoder.decode(q.value,{stream:true})}b+=decoder.decode()}finally{reader.releaseLock()}}
  try{return JSON.parse(b)}catch{fail('JSON 格式不符')}
+}
+// A verified flag is queued for the next complete three-realm observation.
+// Recheck each name against the current private scan on both preview and commit.
+function flagBatch(base,items,now){
+ if(!Array.isArray(items)||!items.length||items.length>50)fail('每次請提供 1 到 50 筆旗幟');
+ const scan=discoveryView(base.state.discovery,base.roster,now),seen=new Set();
+ return items.map((item,i)=>{
+  const server=item?.server,name=text(item?.name,'官方名稱'),country=text(item?.country,'國別代碼',2).toUpperCase();
+  const found=scan.rows.filter(r=>r.fresh&&r.name===name&&r.server===server&&r.status==='pending');
+  const market=marketByCountry.get(country);
+  if(found.length!==1||!market||seen.has(norm(name)))fail('第 '+(i+1)+' 列無法加入。請核對伺服器、待核對名單、國旗與重複名稱。');
+  seen.add(norm(name));
+  return {server,name,country,market,season:found[0].season};
+ });
 }
 export async function handleStudio(req,env,ctx){
  const url=new URL(req.url),path=url.pathname;
@@ -131,6 +139,20 @@ export async function handleStudio(req,env,ctx){
   if(path==='/api/studio/roster'&&req.method==='GET'){
    return response({...snapshotView(await loadMarketContext(env)),audit:await listRosterAudit(env)});
   }
+  if(path==='/api/studio/flags'&&req.method==='POST'){
+   const b=await bodyJson(req),base=await loadMarketContext(env),at=Date.now();
+   if(!b||b.revision!==base.revision||b.stateAt!==base.stateAt)return response({error:'名冊或天梯已更新，請重新讀取後預覽'},409);
+   const items=flagBatch(base,b.items,at),data={revision:base.revision,stateAt:base.stateAt,items};
+   const previewToken=await hash(canonical(data));
+   if(b.confirm!==true)return response({...data,previewToken});
+   if(b.previewToken!==previewToken||b.identityConfirmed!==true)fail('請先核對並預覽本批旗幟');
+   const retained=(base.roster.flagEvidence||[]).filter(f=>f.season>=minimumSeason(at)&&!base.roster.members.some(m=>m.lookup===f.name));
+   if(retained.length+items.length>600)fail('等待核對的旗幟已達上限');
+   const roster={...base.roster,flagEvidence:[...retained,...items.map(i=>({...i,manual:true,at}))]};
+   const audit={operation:{op:'flags',id:items.length+' 筆',reason:items.map(i=>i.server+' '+i.name+' '+i.country).join('、')},items,stateAt:base.stateAt};
+   if(!await commitRoster(env,base,{state:base.state,roster},audit,at,crypto.randomUUID()))return response({error:'行情已更新，請重試'},409);
+   return response({saved:true,count:items.length});
+  }
   if((path==='/api/studio/preview'||path==='/api/studio/commit')&&req.method==='POST'){
    const b=await bodyJson(req),base=await loadMarketContext(env),at=Date.now();
    if(!b||b.revision!==base.revision||b.stateAt!==base.stateAt)return response({error:'名冊或最近行情已更新；請重新整理後預覽'},409);
@@ -140,7 +162,7 @@ export async function handleStudio(req,env,ctx){
    const audit={operation:next.operation,memberBefore:next.memberBefore,memberAfter:next.memberAfter,impact:next.impact,stateAt:base.stateAt};
    const ok=await commitRoster(env,base,next,audit,at,crypto.randomUUID());
    if(!ok)return response({error:'已有其他異動或行情更新；請重新整理及預覽'},409);
-   if(globalThis.caches?.default&&ctx)ctx.waitUntil(globalThis.caches.default.delete(new Request(url.origin+'/api/summary')).catch(()=>{}));
+   if(globalThis.caches?.default&&ctx)ctx.waitUntil(globalThis.caches.default.delete(new Request(url.origin+'/api/summary?month='+minimumSeason(at))).catch(()=>{}));
    let auditRows=[];try{auditRows=await listRosterAudit(env)}catch{}
    return response({...snapshotView({...base,...next,revision:base.revision+1,stateAt:next.state.lastAt}),audit:auditRows,saved:true});
   }

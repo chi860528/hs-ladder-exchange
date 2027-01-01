@@ -19,7 +19,7 @@ async function getPage(server,page,season,fetcher){
  if(rows.length&&pg.totalPages<page)throw Error('page exceeds total');
  if(!rows.length&&(page!==1||pg.totalSize!==0||![0,1].includes(pg.totalPages)))throw Error('unverified empty page');
  if(rows.some(x=>x.rank<1+(page-1)*25||x.rank>page*25)||new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('unreliable rank page');
- return {season:d.seasonId,rows,totalPages:pg.totalPages};
+ return {season:d.seasonId,rows,totalPages:pg.totalPages,totalSize:pg.totalSize};
 }
 export async function collectRegion(server,fetcher=fetch,{minSeason=null}={}){
  try{
@@ -40,7 +40,7 @@ export async function collectRegion(server,fetcher=fetch,{minSeason=null}={}){
  let rows=pages.flatMap(x=>x.rows);
  if(new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('cross-page rank conflicts');
  // A mutable board can overlap by name as actual same-name accounts. Engine handles duplicates conservatively.
- return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages,oldSeasonProbe:oldSeason,explicitSeasonProbe};
+ return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages,totalSize:first.totalSize,oldSeasonProbe:oldSeason,explicitSeasonProbe};
  }catch(e){return {error:String(e.message).slice(0,100)}}
 }
 export async function collectLinked(fetcher=fetch,env){

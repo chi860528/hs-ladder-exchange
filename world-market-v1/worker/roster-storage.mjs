@@ -23,9 +23,11 @@ export async function loadMarketContext(env){
 }
 
 export const revisionGuard='COALESCE((SELECT revision FROM gx_roster WHERE id=1),0)=?';
-export async function commitRoster(env,base,next,audit,at,commitId){
+// The scheduled batch can include these same guarded statements alongside
+// its history writes. A manual edit or a newer observation wins the race.
+export function rosterStatements(env,base,next,audit,at,commitId){
  const revision=base.revision+1;
- const result=await env.DB.batch([
+ return [
   env.DB.prepare(`INSERT INTO gx_roster(id,revision,at,payload,commit_id)
    SELECT 1,?,?,?,? WHERE ${revisionGuard}
    AND COALESCE((SELECT at FROM gx_state WHERE id=1),-1)=?
@@ -36,7 +38,10 @@ export async function commitRoster(env,base,next,audit,at,commitId){
    ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload`).bind(next.state.lastAt,JSON.stringify(next.state),commitId),
   env.DB.prepare(`INSERT INTO gx_roster_audit(revision,at,commit_id,payload)
    SELECT ?,?,?,? WHERE (SELECT commit_id FROM gx_roster WHERE id=1)=?`).bind(revision,at,commitId,JSON.stringify(audit),commitId)
- ]);
+ ];
+}
+export async function commitRoster(env,base,next,audit,at,commitId){
+ const result=await env.DB.batch(rosterStatements(env,base,next,audit,at,commitId));
  return result[0]?.meta?.changes===1;
 }
 export async function listRosterAudit(env){

@@ -1,6 +1,7 @@
 import {minimumSeason} from './season.mjs';
 import {advance,publicSummary,historyPoint} from './engine.mjs';
-import {loadMarketContext,revisionGuard} from './roster-storage.mjs';
+import {discover,discoveryHealth} from './discovery.mjs';
+import {loadMarketContext,revisionGuard,rosterStatements} from './roster-storage.mjs';
 import {handleStudio} from './studio-admin.mjs';
 import {PRODUCTS,readProducts,pollProducts,publicProduct} from './products.mjs';
 import {collectAll,collectProductTargets} from './collector.mjs';
@@ -33,26 +34,40 @@ function mergeDay(old,p){const d=old||{};for(const [k,x] of Object.entries({...p
  else{d[k].h=Math.max(d[k].h,v);d[k].l=Math.min(d[k].l,v);d[k].c=v}
  }return d}
 export async function persist(env,context,next){
- const prev=context.state,revision=context.revision,point=historyPoint(context.seed,next);const day=dkey(next.lastAt),oldDaily=await env.DB.prepare('SELECT payload FROM gx_daily WHERE day=?').bind(day).first();
+ if(next.lastAt<=context.state.lastAt)return false;
+ const prev=context.state,revision=context.revision+(context.audit?1:0),point=historyPoint(context.seed,next);const day=dkey(next.lastAt),oldDaily=await env.DB.prepare('SELECT payload FROM gx_daily WHERE day=?').bind(day).first();
  let base=oldDaily?JSON.parse(oldDaily.payload):null;
  if(!base){for(const p of INITIAL_HISTORY)if(dkey(p.at)===day)base=mergeDay(base,p)}
  const daily=mergeDay(base,point);
  // state compare-and-swap: stale scheduled runs must not overwrite newer state. Use single atomic batch,
  // each history/day write conditional on matching current state marker after the first statement.
- const payload=JSON.stringify(next);
- const result=await env.DB.batch([
- env.DB.prepare(`INSERT INTO gx_state(id,at,payload) SELECT 1,?,? WHERE ${revisionGuard} AND COALESCE((SELECT at FROM gx_state WHERE id=1),-1)=? ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload WHERE gx_state.at=? AND excluded.at>gx_state.at`).bind(next.lastAt,payload,revision,context.stateAt??-1,prev.lastAt),
- env.DB.prepare(`INSERT OR IGNORE INTO gx_history(at,day,payload) SELECT ?,?,? WHERE (SELECT at FROM gx_state WHERE id=1)=? AND ${revisionGuard}`).bind(next.lastAt,day,JSON.stringify(point),next.lastAt,revision),
- env.DB.prepare(`INSERT INTO gx_daily(day,last_at,payload) SELECT ?,?,? WHERE (SELECT at FROM gx_state WHERE id=1)=? AND ${revisionGuard} ON CONFLICT(day) DO UPDATE SET last_at=excluded.last_at,payload=excluded.payload WHERE excluded.last_at>gx_daily.last_at`).bind(day,next.lastAt,JSON.stringify(daily),next.lastAt,revision)
+ // Only one CAS winner can publish a new roster, market state and audit.
+ // Check the same commit marker on the history inserts when adding members.
+ const commitId=context.audit?crypto.randomUUID():null;
+ const guard=commitId?'(SELECT commit_id FROM gx_roster WHERE id=1)=?':revisionGuard;
+ const writes=commitId?rosterStatements(env,context,{roster:context.roster,state:next},context.audit,next.lastAt,commitId):[
+ env.DB.prepare(`INSERT INTO gx_state(id,at,payload) SELECT 1,?,? WHERE ${revisionGuard} AND COALESCE((SELECT at FROM gx_state WHERE id=1),-1)=? ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload WHERE gx_state.at=? AND excluded.at>gx_state.at`).bind(next.lastAt,JSON.stringify(next),revision,context.stateAt??-1,prev.lastAt)];
+ const result=await env.DB.batch([...writes,
+ env.DB.prepare(`INSERT OR IGNORE INTO gx_history(at,day,payload) SELECT ?,?,? WHERE (SELECT at FROM gx_state WHERE id=1)=? AND ${guard}`).bind(next.lastAt,day,JSON.stringify(point),next.lastAt,commitId??revision),
+ env.DB.prepare(`INSERT INTO gx_daily(day,last_at,payload) SELECT ?,?,? WHERE (SELECT at FROM gx_state WHERE id=1)=? AND ${guard} ON CONFLICT(day) DO UPDATE SET last_at=excluded.last_at,payload=excluded.payload WHERE excluded.last_at>gx_daily.last_at`).bind(day,next.lastAt,JSON.stringify(daily),next.lastAt,commitId??revision)
  ]);
  return result[0]?.meta?.changes>0;
 }
-async function poll(env){
- const context=await loadMarketContext(env),prev=context.state;
+export async function poll(env){
+ const base=await loadMarketContext(env),prev=base.state;
  const live=await collectAll(fetch,env,{minSeason:minimumSeason(Date.now()),previousSeasons:prev.regionSeasons});
  if(live.at<=prev.lastAt)return false;
+ // No third-party calls or credentials on the pricing path. A failure in
+ // discovery never stops the market feed or deletes a manual decision.
+ let context;
+ try{context=discover(base,live.raw,live.at)}catch(e){
+  console.error('discovery',err(e));
+  const boards=Object.fromEntries(Object.entries(prev.discovery?.boards||{}).map(([k,v])=>[k,{...v,valid:false}]));
+  context={...base,discovery:{at:live.at,boards,added:0}};
+ }
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
- const next=advance(context.seed,prev,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
+ const next=advance(context.seed,context.state,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
+ next.discovery=context.discovery;
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error||x.oldSeasonProbe).map(([s,x])=>[s,x.error||'current season unavailable']));
  const health=sourceStatus(next,live.at);
  if(health.ok)next.lastSuccessAt=live.at;
@@ -147,7 +162,7 @@ export default {
    const products=Object.fromEntries(Object.keys(PRODUCTS).map(k=>{
     const x=publicProduct(p,k,now);return [k,{status:x.status,at:x.at,season:x.quoteSeason??null}];
    }));
-   return json({...health,service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
+   return json({...health,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
     productsAt:p.at||null,products},health.ok?200:503,false);
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}
