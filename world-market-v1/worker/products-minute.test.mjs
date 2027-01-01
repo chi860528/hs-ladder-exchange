@@ -157,18 +157,21 @@ test('ladder commits preserve an intervening minute candle and reject delayed po
  await collect(t+5*min+5000);
  assert.deepEqual(row(),before);
 });
-test('a complete 24 hours of minute candles fits in the existing bounded product row',async test=>{
+test('minute quotes preserve 24 hours in full and retain the five-day chart in a bounded product row',async test=>{
  const {collect,update,read,row,replace}=store(test);
  await collect(t);
  const x=read();
  for(const p of Object.values(x.products)){
-  p.history=Array.from({length:1728},(_,i)=>({at:t-(1727-i)*min,v:100.23456789123456}));
+  p.history=Array.from({length:6*1440},(_,i)=>({at:t-(6*1440-1-i)*min,v:100.23456789123456}));
  }
  replace(x);
  assert.equal(await update(t+min),true);
  assert.ok(Buffer.byteLength(row().payload)<500000);
  for(const p of Object.values(read().products)){
-  assert.equal(p.history.length,1728);
+  assert.ok(p.history.length<=2880);
+  assert.ok(p.history[0].at<=t-5*1440*min);
+  assert.equal(p.history.filter(h=>h.at>t+min-1440*min).length,1440);
+  assert.ok(p.history.every((h,i)=>!i||h.at>p.history[i-1].at&&h.at-p.history[i-1].at<=5*min));
   assert.ok(p.history.at(-1).at-p.history[0].at>=24*60*min);
  }
 });

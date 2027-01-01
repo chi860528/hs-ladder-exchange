@@ -16,8 +16,21 @@ const copy=x=>structuredClone(x),good=(x,at)=>x&&!x.error&&!x.oldSeasonProbe&&Nu
  &&x.at<=at+10000&&at-x.at<=marketRules.ttl.normal&&Array.isArray(x.rows);
 const CREATE='CREATE TABLE IF NOT EXISTS gx_products(id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL)';
 const minute=t=>Math.floor(t/60000),windowId=t=>Math.floor(t/300000);
-// 28h48m at one point per minute. Keep the existing row bounded even on busy days.
-const HISTORY_LIMIT=1728;
+// Six days of coverage: one day of actual minute quotes plus the last
+// observation of each older 5-minute interval. Never fill a missing interval.
+const HISTORY_LIMIT=1440+5*288;
+function appendHistory(prior,point){
+ const recent=point.at-86400000,oldest=point.at-6*86400000;
+ const next=[];
+ for(const p of prior){
+  if(p.at<oldest)continue;
+  const last=next.at(-1);
+  if(p.at<recent&&last&&windowId(last.at)===windowId(p.at))next[next.length-1]=p;
+  else next.push(p);
+ }
+ next.push(point);
+ return next.slice(-HISTORY_LIMIT);
+}
 const prior=(seed,raw,k)=>{
  let rows={};const cfg=PRODUCTS[k];if(!cfg.lookup)return rows;
  for(const s of servers){const r=raw[s];const found=r?.rows?.filter(v=>v.name===cfg.lookup)||[];if(found.length===1)rows[s]={rank:found[0].rank,season:r.season,at:r.at,source:'official snapshot'};}
@@ -43,7 +56,7 @@ function observations(raw,lookup,at,extra={}){
 }
 function append(p,at){
  if(!Number.isFinite(p.price)||p.status==='stale'||p.status==='pending-season')return;
- p.history=[...p.history,{at,v:p.price}].slice(-HISTORY_LIMIT);
+ p.history=appendHistory(p.history,{at,v:p.price});
  const d=day(at),bars=p.daily,prev=bars.at(-1);
  if(prev?.day===d){prev.h=Math.max(prev.h,p.price);prev.l=Math.min(prev.l,p.price);prev.c=p.price}else bars.push({day:d,at,o:p.price,h:p.price,l:p.price,c:p.price});
  p.daily=bars.slice(-60);

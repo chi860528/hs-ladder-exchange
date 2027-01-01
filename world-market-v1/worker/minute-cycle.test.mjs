@@ -63,7 +63,9 @@ test('six prices advance every minute, actual AP US EU collection stays on the f
   return Response.json({region,seasonId:159,leaderboard:{rows,pagination:{totalPages:rows.length?1:0,totalSize:rows.length}}});
  };
  async function call(path,options){
-  const response=await worker.fetch(new Request('https://cycle.invalid/api/'+path,options),env);
+  const tasks=[];
+  const response=await worker.fetch(new Request('https://cycle.invalid/api/'+path,options),env,{waitUntil:p=>tasks.push(p)});
+  for(const job of tasks)await job;
   assert.equal(response.status,200,path);
   return response.json();
  }
@@ -83,13 +85,24 @@ test('six prices advance every minute, actual AP US EU collection stays on the f
  for(const k of symbols.slice(3))assert.equal(initial[3].products[k].price,100);
  const prices=[54.08];
  for(let i=1;i<=4;i++){
-  now=start+i*minute;
+  now=start+i*minute+(i===2?13000:0);
   const support=heartbeat(now,i);
   const receipt=await call('support-publish',{method:'POST',headers:{
    Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(support)});
   assert.equal(receipt.ok,true);
   assert.deepEqual((await call('support')).verified,symbols);
-  await run();
+  if(i===2){
+   // Missing cron. The signed heartbeat repairs exactly one quote; a late
+   // scheduled invocation and the next real heartbeat cannot price it again.
+   assert.equal((await call('market')).feed.quoteAt,now);
+   const later=now+18000;
+   now=later;
+   await run();
+   const repeat=await call('support-publish',{method:'POST',headers:{
+    Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(heartbeat(now,9))});
+   assert.equal(repeat.ok,true);
+   now-=18000;
+  }else await run();
   const [m,s,ticker,p]=await snapshot();
   const a=.02*i/(2+i);
   const long=100*(1+a),inverse=100*(1-a)*(1+a),lever=54.08*(1+2*a)*(1-a);
@@ -131,7 +144,7 @@ test('six prices advance every minute, actual AP US EU collection stays on the f
  assert.deepEqual(five.points.filter(x=>x.at>=start).map(p=>p.at),[start,last]);
  const history=await call('history?range=1');
  const ticks=history.points.filter(x=>x.at>=start);
- assert.deepEqual(ticks.map(p=>p.at),prices.map((_,i)=>start+i*minute));
+ assert.deepEqual(ticks.map(p=>p.at),prices.map((_,i)=>start+i*minute+(i===2?13000:0)));
  for(const [i,point] of ticks.entries())near(point.leveraged.v,prices[i]);
  // A real rank change is applied only on the next full collection.
  [names[0],names[1]]=[names[1],names[0]];

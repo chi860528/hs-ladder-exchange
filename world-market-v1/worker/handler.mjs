@@ -108,6 +108,7 @@ export async function poll(env,scheduledAt=null){
  const next=advance(context.seed,context.state,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
  next.nativeQuote=native;
  next.ladderAt=live.at;
+ next.quoteTrigger='ladder';
  next.discovery=context.discovery;
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error||x.oldSeasonProbe).map(([s,x])=>[s,x.error||'current season unavailable']));
  const health=sourceStatus(next,live.at);
@@ -122,7 +123,7 @@ export async function poll(env,scheduledAt=null){
 }
 // Between collections, use only the persisted rank observations and a
 // single, validated popularity snapshot. No ladder, discovery or IPO calls.
-export async function refreshMinute(env,scheduledAt=Date.now()){
+export async function refreshMinute(env,scheduledAt=Date.now(),trigger='cron'){
  const [context,support]=await Promise.all([loadMarketContext(env),readSupport(env)]);
  const at=Date.now(),state=context.state;
  if(Math.floor(at/60000)!==Math.floor(scheduledAt/60000)||Math.floor(at/60000)%5===0)return false;
@@ -132,7 +133,9 @@ export async function refreshMinute(env,scheduledAt=Date.now()){
   const native=repriceNative(previous,at,support);
   if(native===previous)return false;
   const next=withMinuteQuote(context.seed,state,native,at);
-  return next!==state&&await persist(env,context,next);
+  if(next===state)return false;
+  next.quoteTrigger=trigger;
+  return persist(env,context,next);
  };
  const results=await Promise.allSettled([updateNative(),refreshProductQuotes(env,at,support)]);
  for(const r of results)if(r.status==='rejected')console.error('minute quote',err(r.reason));
@@ -143,13 +146,26 @@ async function runCycle(event,env,ctx){
  const scheduledAt=Number.isSafeInteger(event?.scheduledTime)?event.scheduledTime:null;
  const slot=Math.floor((scheduledAt??Date.now())/60000);
  if(slot!==Math.floor(Date.now()/60000))return;
- const collect=scheduledAt===null||slot%5===0;
+ const collect=slot%5===0;
  const prices=collect?poll(env,scheduledAt):refreshMinute(env,scheduledAt);
  // Credit maintenance stays on the old cadence. Wait for both price groups
  // before repricing the real book, including unchanged pre-listing trials.
- await Promise.all([prices.catch(e=>console.error('market update',err(e))),
+ const [changed]=await Promise.all([prices.catch(e=>console.error('market update',err(e))),
   collect&&env.TRADE_DB?scheduledMargin(env).catch(e=>console.error('ledger maintenance',err(e))):null]);
- if(env.TRADE_DB)await scheduledMaker(env,ctx,marketWorker);
+ // If the retry already published this minute it also checked the book.
+ if(env.TRADE_DB&&(changed||!await alreadyPriced(env,slot)))await scheduledMaker(env,ctx,marketWorker);
+}
+async function alreadyPriced(env,slot){
+ const row=await env.DB.prepare('SELECT at FROM gx_state WHERE id=1').first();
+ return Number.isSafeInteger(row?.at)&&Math.floor(row.at/60000)>=slot;
+}
+// Only an authenticated publisher may rescue a missing non-collection tick.
+// A pending request, an ordinary read, or a replay cannot trigger pricing.
+// CAS in both stores is the last line of defence against delayed deliveries.
+async function recoverMinute(env,ctx,now){
+ const slot=Math.floor(now/60000);
+ if(slot%5===0||now%60000<12000||await alreadyPriced(env,slot))return;
+ if(await refreshMinute(env,now,'support-retry')&&env.TRADE_DB)await scheduledMaker(env,ctx,marketWorker);
 }
 
 function liveLinked(state,linked,now){
@@ -296,7 +312,7 @@ const marketWorker={
    const listing={leveragedMaxAgeMs:LEVERAGED_MAX_AGE,source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
     spot:publication.feed?.fresh?'active':publication.feed?'stale':'pending',
     leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt&&currentLeveraged(s,now)?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
-   return json({...health,version:releaseVersion,listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.ladderAt??s.lastAt,quoteAt:s.lastAt,ladderIntervalSec:300,quoteIntervalSec:60,lastSuccessAt:s.lastSuccessAt??null,
+   return json({...health,version:releaseVersion,listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.ladderAt??s.lastAt,quoteAt:publication.feed?.quoteAt??null,quoteTrigger:s.quoteTrigger??null,ladderIntervalSec:300,quoteIntervalSec:60,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
     productsAt:p.at||null,productsQuoteAt:p.quoteAt??(p.at||null),products},health.ok?200:503,false);
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}
@@ -309,8 +325,12 @@ export default {
   ctx.waitUntil(runCycle(event,env,ctx).catch(e=>console.error('scheduled market cycle',err(e))));
  },
  async fetch(req,env,ctx){
-  // Heartbeats only report confirmed support. Orders and cancellations
-  // still trigger immediate matching and refill through the account router.
-  return routeAccounts(req,env,ctx,marketWorker);
+  const response=await routeAccounts(req,env,ctx,marketWorker);
+  if(req.method==='POST'&&new URL(req.url).pathname==='/api/support-publish'&&response.ok&&ctx?.waitUntil){
+   const receipt=await response.clone().json();
+   if(receipt.ok&&!receipt.duplicate)
+    ctx.waitUntil(recoverMinute(env,ctx,Date.now()).catch(e=>console.error('minute retry',err(e))));
+  }
+  return response;
  }
 };
