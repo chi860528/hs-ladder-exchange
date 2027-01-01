@@ -78,3 +78,13 @@ test('missing price data does not undo a listing or report an IPO indication',()
  const empty=overlaySnapshot({leveraged:{listing:{seriesId:'NAGI2-IPO-2027'}}},t0);
  assert.equal(empty.nagi2.phase,'unknown');assert.equal(empty.nagi2.price,null);assert.equal(empty.fresh,false);
 });
+
+test('daily title has space below the tabs for spot and inverse without moving the quote view',async()=>{
+ for (const symbol of ['NAGI','NAGIR']){
+  const page=await worker.fetch(new Request('https://example.invalid/stock/'+symbol),{});
+  const html=await page.text();
+  assert.ok(html.includes('#klineView{padding-top:16px}'));
+  assert.ok(html.includes('@media(max-width:640px){#klineView{padding-top:12px}}'));
+  assert.ok(html.includes('id="klineView" role="tabpanel" hidden><div class="row"><h2 id="chartTitle"'));
+ }
+});
