@@ -59,15 +59,18 @@ export async function collectAll(fetcher=fetch,env,options={}){
   const minSeason=Math.max(options.minSeason??0,options.previousSeasons?.[s]??0,minimumSeason(Date.now()));
   raw[s]=await collectRegion(s,fetcher,{minSeason});
  }
- const linked=await collectLinked(fetcher,env);return {raw,linked,at:Date.now()};
+ // Formal quotes use only the official observations. Broker uploads can
+ // still report activity separately, but cannot replace a missing rank.
+ return {raw,at:Date.now()};
 }
 
-// Search the two named listed candidates below the normal top 250. A
+// Search the named listed candidates below the normal top 250. A
 // four-page per region budget includes nearby known rank pages and a durable
-// rotating scan; every fetched page serves both names. No full-board absence
+// rotating scan; every fetched page serves all names. No full-board absence
 // claim, no querying old seasons, no fabricated ranks.
 export async function collectProductTargets(raw,products,fetcher=fetch){
- const names={JS5:'js5',SHAXY:'Shaxy'},extras={JS5:{},SHAXY:{}},scan={...products.targetScan};
+ const names={JS5:'js5',SHAXY:'Shaxy',...(products.products?.NAGI?{NAGI:'Nagitololz'}:{})},
+ extras=Object.fromEntries(Object.keys(names).map(k=>[k,{}])),scan={...products.targetScan};
  for(const s of Object.keys(REGIONS)){
   const snap=raw[s];if(!snap||snap.error||snap.oldSeasonProbe||snap.season<Math.max(159,minimumSeason(snap.at),products.regionSeasons?.[s]??0)||snap.totalPages<=MAX_PAGE)continue;
   const pending=Object.keys(names).filter(k=>!snap.rows.some(r=>r.name===names[k]));
@@ -77,7 +80,7 @@ export async function collectProductTargets(raw,products,fetcher=fetch){
   const cycle=(previous?.season===snap.season?previous.cycle??0:0)+1,chosen=new Set();
   // First check every known page. A neighbouring page is a fallback for a
   // miss, never a replacement for the exact page. Keep a bounded shared sweep.
-  const rows={JS5:[],SHAXY:[]},times={},near=new Map();let failed=0;
+  const rows=Object.fromEntries(Object.keys(names).map(k=>[k,[]])),times={},near=new Map();let failed=0;
   async function probe(page){
    if(chosen.size>=4||chosen.has(page)||page<first||page>max)return;
    chosen.add(page);

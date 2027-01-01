@@ -7,7 +7,9 @@ import {PRODUCTS,readProducts,pollProducts,publicProduct} from './products.mjs';
 import {collectAll,collectProductTargets} from './collector.mjs';
 import {publishStock} from './stock-publish.mjs';
 import {publishSupport,readSupport,supportRoute} from './support-publish.mjs';
-import {linkedMarketRoute} from './linked-public.mjs';
+import {readDirectMarket} from './linked-public.mjs';
+import {advanceNative} from './native-quote.mjs';
+import {nativePublication} from './native-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIAL_RAW} from './generated.mjs';
 const json=(x,status=200,cacheable=true)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cacheable&&status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
@@ -65,8 +67,35 @@ export async function poll(env){
   const boards=Object.fromEntries(Object.entries(prev.discovery?.boards||{}).map(([k,v])=>[k,{...v,valid:false}]));
   context={...base,discovery:{at:live.at,boards,added:0}};
  }
+ // Reuse the bounded deep-page sweep for all three named stocks. Extra
+ // matches never count as top-250 constituents or discovery candidates.
+ const previous=prev.nativeQuote??null;
+ let targets={extras:{},scan:null};
+ try{
+  const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW);
+  targets=await collectProductTargets(live.raw,{...p,products:{...p.products,
+   NAGI:{regions:previous?.fair?.observations??{}}}});
+ }catch(e){console.error('target scan',err(e))}
+ const priced={...live.raw};
+ for(const [s,more] of Object.entries(targets.extras.NAGI??{})){
+  const snap=live.raw[s];
+  if(!snap||snap.error||snap.oldSeasonProbe||more.season!==snap.season)continue;
+  const main=snap.rows.filter(r=>r.name==='Nagitololz');
+  if(more.rows.length)priced[s]={...snap,at:Math.min(...[...(main.length?[snap.at]:[]),more.at]),rows:[...main,...more.rows]};
+ }
+ const support=await readSupport(env);
+ live.at=Date.now();
+ const native=advanceNative(previous,priced,live.at,support);
+ live.linked=native?.linked??null;
+ if(live.linked?.fresh){
+  const direct=await readDirectMarket(env,live.at,true);
+  if(direct?.feed?.season===live.linked.season&&direct.feed.fresh){
+   live.linked={...live.linked,nagi2:direct.feed.nagi2,support:direct.feed.support};
+  }
+ }
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
  const next=advance(context.seed,context.state,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
+ next.nativeQuote=native;
  next.discovery=context.discovery;
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error||x.oldSeasonProbe).map(([s,x])=>[s,x.error||'current season unavailable']));
  const health=sourceStatus(next,live.at);
@@ -75,9 +104,6 @@ export async function poll(env){
  // A rejected or superseded index snapshot cannot change product history.
  if(!persisted)return false;
  try{
-  const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW);
-  const targets=await collectProductTargets(live.raw,p);
-  const support=await readSupport(env);
   await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan,support);
  }catch(e){console.error('products poll',err(e))}
  return persisted;
@@ -135,12 +161,18 @@ export default {
    const one=symbol=>publicProduct(state,symbol,now,support);
    return json(k?one(k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(key=>[key,one(key)]))},200,false);
   }
-  if(path==='/api/market')return linkedMarketRoute(url,ctx,{env});
+  if(path==='/api/market'){
+   try{
+    const row=await env.DB.prepare('SELECT payload FROM gx_state WHERE id=1').first();
+    const state=row&&JSON.parse(row.payload);
+    return json(nativePublication(state,Date.now()),200,false);
+   }catch{return json({error:'market unavailable'},503,false)}
+  }
   if(path==='/api/public-book')return publicBookRoute(url,ctx);
   if(path==='/stock/NAGI'||path==='/stock/NAGIR')return pageResponse(STOCK_PAGE,path);
   if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return pageResponse(PAGE,path);
   if(path==='/api/summary'){
-   const cacheKey=new Request(url.origin+'/api/summary?month='+minimumSeason(Date.now()));const cache=globalThis.caches?.default;const hit=cache?await cache.match(cacheKey):null;if(hit)return hit;
+   // Account quotes and public prices must share the same committed snapshot.
    try{
     const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state),now=Date.now();
     const health=sourceStatus(state,now);
@@ -149,9 +181,7 @@ export default {
     if(!linkedLive)out.linked.status='stale';
     out.collector=health.collector!=='stale'||linkedLive?'recent':'stale';
     if(out.collector==='stale')markPublicStale(out);
-    const response=json(out);
-    if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));
-    return response;
+    return json(out,200,false);
    }
    catch(e){const out=publicSummary(SEED,INITIAL);out.storage='fallback';return json(markPublicStale(out))}
   }
@@ -162,7 +192,11 @@ export default {
    const products=Object.fromEntries(Object.keys(PRODUCTS).map(k=>{
     const x=publicProduct(p,k,now);return [k,{status:x.status,at:x.at,season:x.quoteSeason??null}];
    }));
-   return json({...health,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
+   const publication=nativePublication(s,now);
+   const listing={source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
+    spot:publication.feed?.fresh?'active':publication.feed?'stale':'pending',
+    leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
+   return json({...health,version:'V33.1',listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
     productsAt:p.at||null,products},health.ok?200:503,false);
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}
