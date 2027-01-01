@@ -60,7 +60,7 @@ const script=String.raw`function client(start){
   const out=await r.json();
   if(!r.ok||out.ok!==true)return fail(out.error||'尚未完成驗證，請重試。');
   get('heading').textContent='Twitch 登入驗證成功';
-  get('status').textContent='請通知主播核對驗證時間。你可以關閉這個頁面。';
+  get('status').textContent='已確認新站可以使用 Twitch 驗證。你可以關閉這個頁面。';
  })().catch(()=>fail('無法完成驗證，請檢查連線後重試。'));
 }
 `;
@@ -115,18 +115,24 @@ async function verify(req,db,clientId){
  if(used.has(session.state)||now>=session.at+ttl)return json(403,retry,true);
  if(used.size>=1024)return json(429,'驗證繁忙，請稍後再試。',true);
  used.set(session.state,session.at+ttl);
+ // Older Workers compatibility dates reject redirect:'error' before sending a request.
+ // Do not follow a redirect at either step. Only a 2xx can be consumed.
+ let step='取得 Twitch 授權';
  try{
-  const result=await fetch(provider+'token',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+  const result=await fetch(provider+'token',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded',accept:'application/json'},signal:AbortSignal.timeout(10000),
    body:new URLSearchParams({client_id:clientId,grant_type:'authorization_code',code:data.code,code_verifier:data.verifier,redirect_uri:redirect})});
+  if(result.status>=300&&result.status<400)return json(502,'Twitch 授權服務要求轉址，已停止驗證。',true);
   if(!result.ok)return json(401,'Twitch 授權未完成，請重新登入或通知主播確認回呼網址。',true);
   const token=(await result.json())?.access_token;
   if(typeof token!=='string'||!token||token.length>4096)return json(401,'Twitch 未提供有效的授權。',true);
-  const validation=await fetch(provider+'validate',{redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'OAuth '+token}});
+  step='核對 Twitch 身分';
+  const validation=await fetch(provider+'validate',{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{Authorization:'OAuth '+token}});
+  if(validation.status>=300&&validation.status<400)return json(502,'Twitch 身分服務要求轉址，已停止驗證。',true);
   if(!validation.ok)return json(401,'Twitch 無法確認登入，請重新開始。',true);
   const identity=await validation.json();
   if(identity?.client_id!==clientId||typeof identity?.user_id!=='string'||!/^\d{1,30}$/.test(identity.user_id)||
      !Number.isSafeInteger(identity.expires_in)||identity.expires_in<1)return json(401,'Twitch 登入資料不符或已過期。',true);
- }catch{return json(503,'目前無法連線至 Twitch，請稍後重試。',true)}
+ }catch{return json(503,step+'時連線失敗或回應異常，請重新開始。',true)}
  try{
   const created=await db.prepare('CREATE TABLE IF NOT EXISTS transfer_probe(id INTEGER PRIMARY KEY CHECK(id=1),client_id TEXT NOT NULL,verified_at INTEGER NOT NULL)').run();
   if(created?.success===false)throw Error();
