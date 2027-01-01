@@ -45,13 +45,17 @@ test('scheduled AP first-place alone lists all three on one clock. A drop-out pa
   now+=305000;
   const m=await get('/api/market'),s=await get('/api/summary'),p=await get('/api/products');
   assert.deepEqual([m.source,m.syncedAt,m.feed.fresh,m.feed.long.price,m.feed.inverse.price],['official-ladder-v1',t0,true,100,100]);
+  const ticker=await get('/api/ticker');
+  assert.deepEqual([ticker.source,ticker.quote.market.price,ticker.quote.inverse.price,ticker.nagi2.price,ticker.nagi2.observedAt,ticker.quote.quoteAt,ticker.fresh],['official-ladder-v1',100,100,54.08,t0,t0,true]);
+  const overlay=await worker.fetch(new Request('https://example.invalid/overlay'),env);
+  assert.equal(overlay.status,200);assert.match(await overlay.text(),/official-ladder-v1/);
   assert.equal(m.feed.regions[0].rank,1);assert.equal(m.feed.regions[1].rank,null);
   assert.deepEqual([s.linked.phase,s.linked.at,s.linked.price,s.linked.quoteSeason],['listed',t0,54.08,159]);
   assert.equal(s.members.find(x=>x.id==='H037').ranks.AP.rank,1);
   for(const item of Object.values(p.products))assert.equal(item.phase,'pre-ipo');
   assert.doesNotMatch(JSON.stringify(m),/appliedLogs|discovery|personal|fairPricing/);
   valid=false;assert.equal(await poll(env),true);
-  const no=await get('/api/market');assert.equal(no.feed.fresh,false);assert.equal(no.syncedAt,t0);
+  const no=await get('/api/market');assert.equal(no.feed.fresh,false);assert.equal(no.syncedAt,t0);assert.equal((await get('/api/ticker')).fresh,false);
   assert.equal((await get('/api/summary')).linked.status,'stale');
   now+=300000;valid=true;assert.equal(await poll(env),true);
   const back=await get('/api/summary');assert.deepEqual(back.linked.listing,s.linked.listing);

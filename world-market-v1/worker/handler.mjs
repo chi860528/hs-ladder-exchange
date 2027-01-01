@@ -11,6 +11,7 @@ import {publishStock} from './stock-publish.mjs';
 import {publishSupport,readSupport,supportRoute} from './support-publish.mjs';
 import {readDirectMarket} from './linked-public.mjs';
 import {advanceNative} from './native-quote.mjs';
+import {OVERLAY,overlaySnapshot} from './overlay.mjs';
 import {nativePublication} from './native-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PRODUCT_INITIAL_RAW} from './generated.mjs';
@@ -187,11 +188,13 @@ const marketWorker={
    const one=symbol=>publicProduct(state,symbol,now,support);
    return json(k?one(k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(key=>[key,one(key)]))},200,false);
   }
-  if(path==='/api/market'){
+  if(path==='/overlay')return new Response(OVERLAY,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff',
+    'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
+  if(path==='/api/market'||path==='/api/ticker'){
    try{
     const row=await env.DB.prepare('SELECT payload FROM gx_state WHERE id=1').first();
     const state=row&&JSON.parse(row.payload);
-    return json(nativePublication(state,Date.now()),200,false);
+    return json(path==='/api/ticker'?overlaySnapshot(state,Date.now()):nativePublication(state,Date.now()),200,false);
    }catch{return json({error:'market unavailable'},503,false)}
   }
   if(path==='/api/public-book')return await readMirroredBook(url,env)??publicBookRoute(url,ctx);
