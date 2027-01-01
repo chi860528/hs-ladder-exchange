@@ -46,7 +46,7 @@ export function describeHealth(readings, rules) {
   const scanOK = freshScan && discovery.status === 'recent'
   const stats = [
     ['scanned', '已掃描'], ['added', '本輪新增'], ['pending', '待納入'], ['skipped', '略過']
-  ].map(([key, name]) => ({name, value: freshScan && count(discovery[key]) ? discovery[key] : null}))
+  ].map(([key, name]) => ({key, name, value: freshScan && count(discovery[key]) ? discovery[key] : null}))
   const scan = { stats, ok: scanOK && stats.every(s => s.value !== null),
     memberCount: !down && count(h.memberCount) ? h.memberCount : null,
     minutes: count(discovery?.intervalMinutes) && discovery.intervalMinutes > 0 ? discovery.intervalMinutes : null }

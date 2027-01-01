@@ -2,6 +2,7 @@ import {SER,reconcileRoster,readIndices} from './engine.mjs';
 import {minimumSeason} from './season.mjs';
 import {marketByCountry,norm} from './classification.mjs';
 import {flags} from './flag-evidence.mjs';
+import {releaseVersion} from './version.mjs';
 
 const LIMIT=200, MAX_AGE=720000;
 const validName=x=>typeof x==='string'&&x.trim()===x&&x.length>0&&Array.from(x).length<=80&&!/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(x);
@@ -29,8 +30,8 @@ function matching(roster){
  for(const r of Object.values(roster.retired))register(retired,r.member);
  return {current,retired};
 }
-// Keep unclassified rows in memory only long enough to check cross-realm
-// ambiguity. Neither missing ranks nor skipped names can remove a member.
+// Keep one compact top-200 snapshot per realm. Names below the cutoff are
+// used only to detect collisions and never become review candidates.
 function observe(base,raw,at){
  const saved=base.state.discovery?.boards,boards={},counts=new Map();
  for(const s of SER){
@@ -58,51 +59,73 @@ function assess(row,book,sources,full,now){
  if(retired?.length)return result('retired','已封存，僅可由管理員恢復',null,null,retired[0].id);
  if(current){
   const m=current[0];
-  if(current.length!==1||m.lookup!==name||m.identityPolicy||m.verifiedServers&&!m.verifiedServers.includes(server))
-   return result('conflict','同名、不同服或已設個別身分規則，保留原核定',null,null,m.id);
+  if(current.length!==1)return result('conflict','與多個在冊成分同名，無法確認身分');
+  if(m.lookup!==name)return result('conflict','與在冊名稱相似，但官方 ID 不完全相符',null,null,m.id);
+  if(m.identityPolicy)return result('conflict','在冊成分已有個別身分辨識規則',null,null,m.id);
+  if(m.verifiedServers&&!m.verifiedServers.includes(server))
+   return result('conflict','同名成分僅核定於 '+m.verifiedServers.join('、')+'，未核定此服',null,null,m.id);
   const auto=m.classificationSource==='HSGuru 國旗自動匡列'||m.classificationSource==='工作室旗幟自動匡列';
   return result(auto?'auto':'member',m.classificationSource||'原核定名冊',m.country??m.regionMarker,m.market,m.id);
  }
  if(ambiguous)return result('conflict','榜單有同名或近似 ID，不自動合併');
  const matches=sources.filter(f=>f.season===season&&f.server===server&&f.name===name&&Number.isSafeInteger(f.at)&&f.at<=now);
- if(!matches.length)return result('pending','缺少可核對的旗幟');
+ if(!matches.length)return result('pending','本季此服沒有可核對的國旗紀錄');
  const countries=new Set(matches.map(f=>f.country));
- if(countries.size!==1)return result('conflict','旗幟來源不一致');
+ if(countries.size!==1)return result('conflict','國旗來源不一致（'+[...countries].join('、')+'）');
  const country=matches[0].country,market=marketByCountry.get(country);
  if(!market)return result('outside','旗幟不在六個指數範圍',country);
  if(full)return result('capacity','名冊已達 600 組，保留候選',country,market);
  return result('waiting','等待三服完整資料再核對',country,market);
 }
 
+// Manual review can resolve missing, unsupported or contradictory flags.
+// It cannot resolve an ambiguous identity by guessing which account to use.
+function reviewRow(row,result,book,full){
+ let blockedReason=null;
+ if(book.current.has(norm(row.name)))blockedReason='請先核對原有成分，無法重複加入';
+ else if(row.ambiguous)blockedReason='需先排除同名歧義';
+ else if(full)blockedReason='名冊已達 600 組';
+ return {...row,...result,canApprove:!blockedReason,blockedReason};
+}
+
 export function discoveryView(d,roster,now=Date.now(),evidence=flags){
- const book=matching(roster),regions={},rows=[];
+ const book=matching(roster),regions={},rows=[],skippedRows=[];
  const sources=evidence.concat(roster.flagEvidence||[]);
- let validCount=0,scanned=0,pending=0,skipped=0;
+ const full=roster.members.length>=600;
+ let validCount=0,scanned=0,pending=0,unavailableSkipped=0;
  for(const server of SER){
   const b=d?.boards?.[server],fresh=!!(b?.valid&&timely(b.at,now)&&b.season>=minimumSeason(now));
   const count=b?.count??b?.rows.length??0;
-  if(fresh){validCount++;scanned+=count;skipped+=count-b.rows.length}
+  // Legacy boards retained only the count of skipped ranks. Never infer IDs.
+  if(fresh){validCount++;scanned+=count;unavailableSkipped+=Math.max(0,count-b.rows.length)}
   regions[server]={valid:fresh,at:b?.at??null,season:b?.season??null,count:fresh?count:null};
   for(const [name,rank,firstAt,dup] of b?.rows||[]){
    const row={server,season:b.season,rank,name,firstAt,at:b.at,fresh,isNew:fresh&&firstAt===b.at,ambiguous:!!dup};
-   const result=assess(row,book,sources,roster.members.length>=600,now);
-   // Apply the same allowlist to legacy snapshots before the first new poll.
-   if(!['member','auto','retired','capacity','waiting'].includes(result.status)){if(fresh)skipped++;continue}
+   const result=assess(row,book,sources,full,now);
+   if(['pending','conflict','outside'].includes(result.status)){
+    if(fresh)skippedRows.push(reviewRow(row,result,book,full));
+    continue;
+   }
    if(fresh&&['capacity','waiting'].includes(result.status))pending++;
    rows.push({...row,...result});
   }
  }
- return {at:d?.at??null,status:validCount===3?'recent':validCount?'partial':'stale',scanned,added:d?.added||0,pending,skipped,regions,rows};
+ return {at:d?.at??null,status:validCount===3?'recent':validCount?'partial':'stale',
+  scanned,added:d?.added||0,pending,skipped:skippedRows.length+unavailableSkipped,regions,rows,skippedRows,unavailableSkipped};
 }
 export function discoveryHealth(state,roster,now){
- const {rows,...publicData}=discoveryView(state.discovery,roster,now);
- return {...publicData,version:'V33.0.1',intervalMinutes:5,limit:LIMIT};
+ // Only the authenticated studio may receive the two lists of names.
+ const {at,status,scanned,added,pending,skipped,regions}=discoveryView(state.discovery,roster,now);
+ return {at,status,scanned,added,pending,skipped,regions,version:releaseVersion,intervalMinutes:5,limit:LIMIT};
 }
 export function discover(base,raw,at,evidence=flags){
  const discovery=observe(base,raw,at),view=discoveryView(discovery,base.roster,at,evidence);
- // Compact fresh and stale boards alike, including old V33.0 snapshots.
+ // On failure keep last known roster rows for display only, never an
+ // unbounded queue of unresolved IDs or legacy historical observations.
  for(const server of SER){
-  const b=discovery.boards[server],keep=new Set(view.rows.filter(row=>row.server===server).map(row=>row.rank));
+  const b=discovery.boards[server];
+  if(b.valid)continue;
+  const keep=new Set(view.rows.filter(row=>row.server===server).map(row=>row.rank));
   b.count??=b.rows.length;
   b.rows=b.rows.filter(([,rank])=>keep.has(rank));
   delete b.past;

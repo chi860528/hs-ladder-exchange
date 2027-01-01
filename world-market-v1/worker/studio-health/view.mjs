@@ -1,4 +1,4 @@
-export function mountHealth({describe, createPoll, rules}) {
+export function mountHealth({describe, createPoll, rules, refreshReview}) {
   const byId = id => document.getElementById(id)
   const root = byId('studioHealth')
   const refresh = byId('healthRefresh')
@@ -61,7 +61,14 @@ export function mountHealth({describe, createPoll, rules}) {
     byId('hsRoster').textContent = '名冊 ' + number(s.scan.memberCount) + ' 組'
     byId('hsStats').replaceChildren(...s.scan.stats.map(stat => {
       const item = node('div')
-      item.append(node('small', stat.name), node('b', number(stat.value)))
+      const value = stat.key === 'skipped' ? node('button') : item
+      if (value !== item) {
+        value.id = 'hsReview'
+        value.type = 'button'
+        value.onclick = () => navigate('review')
+        item.append(value)
+      }
+      value.append(node('small', stat.name), node('b', number(stat.value)))
       return item
     }))
   }
@@ -85,31 +92,37 @@ export function mountHealth({describe, createPoll, rules}) {
   function update() {
     if (signedIn && !root.hidden && !document.hidden) return poll.refresh()
   }
-  function switchView(showHealth) {
+  function switchView() {
+    const showHealth = signedIn && location.hash === '#health'
+    const showReview = signedIn && location.hash === '#review'
+    if (showReview && !root.hidden) refreshReview()
     root.hidden = !showHealth
-    roster.hidden = showHealth
+    roster.hidden = showHealth || showReview
+    byId('studioReview').hidden = !showReview
     byId('notice').hidden = showHealth
     byId('healthView').setAttribute('aria-pressed', String(showHealth))
-    byId('rosterView').setAttribute('aria-pressed', String(!showHealth))
+    byId('reviewView').setAttribute('aria-pressed', String(showReview))
+    byId('rosterView').setAttribute('aria-pressed', String(!roster.hidden))
     if (showHealth) update()
     else { poll.stop(); clearPanel() }
   }
-  function navigate(showHealth) {
-    if (!signedIn) return
-    history.replaceState(null, '', showHealth ? '#health' : '#roster')
-    switchView(showHealth)
+  function navigate(view) {
+    if (!signedIn || byId(view + 'View').disabled) return
+    history.replaceState(null, '', '#' + view)
+    switchView()
+    byId(view + 'View').focus({preventScroll:true})
+    window.scrollTo(0, 0)
   }
-  byId('healthView').onclick = () => navigate(true)
-  byId('rosterView').onclick = () => navigate(false)
+  for (const view of ['roster','review','health']) byId(view + 'View').onclick = () => navigate(view)
   refresh.onclick = update
-  window.addEventListener('hashchange', () => { if (signedIn) switchView(location.hash === '#health') })
+  window.addEventListener('hashchange', () => { if (signedIn) switchView() })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { poll.stop(); clearPanel() }
     else update()
   })
   return {
-    enter() { signedIn = true; switchView(location.hash === '#health') },
-    leave() { signedIn = false; switchView(false) },
+    enter() { signedIn = true; switchView() },
+    leave() { signedIn = false; switchView() },
     update
   }
 }

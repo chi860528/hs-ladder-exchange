@@ -37,9 +37,19 @@ function classification(x,markets){
 }
 const safeMember=m=>({classificationSource:m.classificationSource??null,id:m.id,name:m.name,lookup:m.lookup,market:m.market,country:m.country??null,regionMarker:m.regionMarker??null,type:m.type});
 const canonical=x=>JSON.stringify(x);
-function parseOperation(x,base){
+// Re-evaluate on both preview and commit. Bind the official name and the
+// complete observation to the server's current snapshot, never to the client.
+function reviewObservation(x,base,at){
+ const scan=discoveryView(base.state.discovery,base.roster,at);
+ const row=scan.skippedRows.find(r=>r.name===x.lookup&&r.name===x.name&&
+  r.server===x.server&&r.season===x.season&&r.rank===x.rank&&r.at===x.at);
+ if(!row)fail('這筆 ID 已不在本輪略過清單，請重新讀取後再核對');
+ if(!row.canApprove)fail(row.blockedReason);
+ return {server:row.server,season:row.season,rank:row.rank,at:row.at,skippedReason:row.reason};
+}
+function parseOperation(x,base,at){
  if(!x||typeof x!=='object'||Array.isArray(x))fail('缺少異動內容');
- const {op,id}=x;if(!idOk(id)||!['add','remove','update','restore'].includes(op))fail('異動或成分代碼格式不符');
+ const {op,id}=x;if(!idOk(id)||!['add','approve','remove','update','restore'].includes(op))fail('異動或成分代碼格式不符');
  const reason=text(x.reason,'異動理由',140);
  const old=base.roster.members.find(m=>m.id===id),retired=base.roster.retired;
  const available=Object.hasOwn(retired,id)?retired[id]:null;
@@ -66,10 +76,12 @@ function parseOperation(x,base){
  if(base.roster.members.some(duplicate))fail('名稱與既有成分相撞；不猜測同名身分');
  if(Object.values(retired).some(r=>duplicate(r.member)))fail('曾有同名成分退場；請從封存清單恢復原代碼或另行核對身分');
  if(base.roster.members.length>=600)fail('目前工作室成分上限 600；請先擴充資料容量');
- return {op,id,reason,name,lookup,market:c.market,country:c.country??c.regionMarker,identityConfirmed:true};
+ if(op==='approve'&&!c.country)fail('請核定實際國旗，不能只指定地區');
+ const observation=op==='approve'?reviewObservation(x,base,at):{};
+ return {op,id,reason,name,lookup,market:c.market,country:c.country??c.regionMarker,identityConfirmed:true,...observation};
 }
 export function evaluateOperation(input,base,at){
- const operation=parseOperation(input,base);
+ const operation=parseOperation(input,base,at);
  const roster={...base.roster,members:base.roster.members.map(m=>structuredClone(m)),retired:structuredClone(base.roster.retired)};
  const i=roster.members.findIndex(m=>m.id===operation.id),old=i>=0?roster.members[i]:null;
  let result=null;
@@ -87,6 +99,11 @@ export function evaluateOperation(input,base,at){
  }else{
   const c=classification(operation,base.seed.markets);
   result={id:operation.id,name:operation.name,lookup:operation.lookup,...c,type:'rank',ranks:{},sourceAt:{},sourceFlags:c.country?[c.country]:[],identityPolicy:null};
+  if(operation.op==='approve'){
+   result.verifiedServers=[operation.server];
+   result.detectedAt=operation.at;
+   result.flagAt=at;
+  }
   roster.members.push(result);
  }
  const seed={...base.seed,members:roster.members},before=readIndices(base.seed,base.state);
@@ -112,7 +129,7 @@ async function bodyJson(req){
  try{return JSON.parse(b)}catch{fail('JSON 格式不符')}
 }
 // A verified flag is queued for the next complete three-realm observation.
-// Unknown scan IDs are discarded. Only explicit admin evidence can be staged.
+// The batch entry point stages evidence only. Individual review uses approve.
 // Admission still requires an exact, unique live match in the same season.
 function flagBatch(base,items,now){
  if(!Array.isArray(items)||!items.length||items.length>50)fail('每次請提供 1 到 50 筆旗幟');

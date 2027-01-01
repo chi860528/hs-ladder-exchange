@@ -1,0 +1,58 @@
+#hsReview,#scanReview{display:block;color:var(--gold);border:0;background:none;min-height:0;text-align:left;padding:0;font:inherit;border-radius:0}
+#scanReview{min-height:36px}
+#hsReview small,#scanReview strong{color:inherit}
+#hsReview small::after,#scanReview::after{content:' →'}
+#hsReview:hover,#scanReview:hover,#reviewReset:hover{text-decoration:underline}
+#studioReview{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#studioReview h2,#studioReview p{margin:0}
+#studioReview h2{font-size:23px;line-height:1.4}
+#reviewTotal{color:var(--gold);font-size:17px;white-space:nowrap}
+#reviewStamp,#studioReview .rv-info,.rv-summary{font-size:13px;color:var(--muted)}
+#studioReview #reviewStamp{margin-top:5px}
+.rv-top,.rv-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rv-top button{flex:none;font-size:14px;min-height:44px}
+.rv-card,#reviewDialog{padding:18px 22px;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text)}
+.rv-card{margin:15px 0}
+.rv-filters{display:grid;grid-template-columns:minmax(0,1fr) 165px 175px;gap:10px}
+.rv-filters>*{min-height:44px}
+.rv-summary{min-height:42px;flex-wrap:wrap;gap:4px 12px;padding:4px 0}
+#reviewReset{padding:3px;color:var(--gold);background:transparent;border:0;font-size:13px;min-height:34px}
+#studioReview #reviewSaved{margin:0 0 10px;font-size:14px}
+#reviewRows{max-height:max(340px,61vh);overflow:auto;scrollbar-gutter:stable;scroll-padding:8px;border-top:1px solid var(--line)}
+#reviewRows:focus-visible{outline:2px solid var(--gold)}
+.review-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(170px,1.65fr) 115px;align-items:center;gap:8px 16px;padding:13px 10px 13px 4px}
+.review-row+.review-row{border-top:1px solid var(--line)}
+.review-row:hover,.review-row:focus-within{background:#203347}
+.review-row bdi,#reviewName{font-weight:650;font-size:17px}
+.review-row small,#reviewRank,#reviewCause{display:block;font-size:13px;color:var(--muted)}
+.review-row .rv-reason{font-size:14px}
+.review-row .rv-reason small{color:#ffc7a3;margin-top:3px}
+.review-row button{font-size:14px;border-color:#846f45;color:var(--gold)}
+.review-row button:hover{background:#383630}
+.rv-blocked{font-size:13px;color:var(--muted);text-align:center}
+#studioReview .rv-warn{font-size:14px;color:#ffda9f;padding:10px 12px;background:#332c26;border-radius:7px;margin:0 0 12px;white-space:pre-line}
+#reviewDialog{width:min(460px,calc(100% - 20px));max-width:none;max-height:95dvh;overscroll-behavior:contain}
+#reviewDialog::backdrop{background:#070f1bcc}
+.rv-candidate{background:var(--bg);padding:12px;border-radius:8px;margin:14px 0}
+#studioReview #reviewCause{margin-top:4px;color:#ffda9f}
+#reviewDialog .formGrid{grid-template-columns:minmax(0,1fr);margin:14px 0}
+#reviewDialog input[type=checkbox]{flex:none}
+#reviewDialog button.primary{width:100%;min-height:44px}
+#reviewResult{border-top:1px solid var(--line);padding-top:12px}
+#studioReview #reviewImpact{white-space:pre-line;color:var(--text);margin-bottom:14px;font-size:14px;line-height:1.65}
+@media(max-width:740px){
+  .rv-card,#reviewDialog{padding:14px}
+  .rv-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #reviewSearch{grid-column:1/-1}
+  .review-row{grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:12px 4px}
+  .rv-reason{grid-column:1/-1;grid-row:2}
+  .review-row button{min-height:44px}
+  .rv-summary{font-size:12px}
+}
+@media(max-width:490px){
+  .studio-nav button{gap:4px;font-size:14px}
+  .studio-nav svg{display:none}
+  #studioReview h2{font-size:20px}
+  .rv-filters select,#reviewRefresh{font-size:14px;padding:6px}
+  .rv-top{gap:6px}
+}

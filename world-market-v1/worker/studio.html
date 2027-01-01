@@ -39,6 +39,7 @@
 #flagInput{width:100%;padding:10px;min-height:80px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;resize:vertical;font:14px/1.5 system-ui}
 #flagList{max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 /*__HEALTH_CSS__*/
+/*__REVIEW_CSS__*/
 </style>
 </head>
 <body><main>
@@ -50,6 +51,7 @@
 <div id="notice" class="banner" role="status">等待管理員登入。</div>
 <section id="dashboard" hidden>
 <!--__HEALTH_PANEL__-->
+<!--__REVIEW_PANEL__-->
 <div id="rosterPanel">
 <p class="row"><span id="revision" class="chip"></span><span id="asOf" class="muted"></span><button id="refresh" class="spacer" type="button">重新讀取名冊</button></p>
 <div id="cards" class="cards"></div>
@@ -66,7 +68,7 @@
 <input id="scanSearch" type="search" aria-label="搜尋匡列名單" placeholder="搜尋選手、國旗代碼或成分代碼" autocomplete="off">
 <span class="tiny muted" id="scanCount"></span></div>
 <div id="scanRows" class="scan-list" tabindex="0" role="region" aria-label="天梯匡列名單"></div>
-<p class="tiny">排名來自暴雪。歸屬依核定名冊與已核對的 HSGuru 榜單旗幟判定。無法辨識或身分有衝突的 ID 直接略過，僅統計筆數。原有名冊與封存設定不變。</p>
+<p class="tiny">排名來自暴雪。歸屬依核定名冊與已核對的 HSGuru 榜單旗幟判定。點選「已略過」查看本輪明細並手動核定。</p>
 <details id="flagBox"><summary>批次補上已確認的旗幟</summary>
 <p class="tiny">可補登本季已確認身分及國旗的選手。每行填入伺服器、官方名稱和國別代碼，以空格或 Tab 分隔，一次最多 50 筆。可從試算表貼上三欄。儲存後，三服資料完整且該服前 200 名有唯一、完全相符的 ID 時會自動納入。</p>
 <textarea rows="3" id="flagInput" aria-label="已確認的旗幟清單" placeholder="AP PlayerName TW&#10;EU PlayerTwo DE" autocomplete="off" spellcheck="false"></textarea>
@@ -111,15 +113,16 @@
 /*__HEALTH_JS__*/
 let key='',snapshot=null,mode='add',selected=null,previewData=null,busy=false;
 const $=id=>document.getElementById(id),fmt=(x,d=2)=>Number.isFinite(x)?x.toLocaleString('zh-TW',{maximumFractionDigits:d,minimumFractionDigits:d}):'—',when=t=>Number.isFinite(t)?new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';
-const labels={flags:'提供旗幟',add:'新增',remove:'移除',update:'調整',restore:'恢復',auto:'自動納入'};
+/*__REVIEW_JS__*/
+const labels={approve:'手動核定',flags:'提供旗幟',add:'新增',remove:'移除',update:'調整',restore:'恢復',auto:'自動納入'};
 let background=null;
 function el(tag,text='',className=''){const e=document.createElement(tag);e.textContent=text;if(className)e.className=className;return e}
 function notice(message,type=''){const n=$('notice');n.textContent=message;n.className='banner '+type}
 function invalidate(){previewData=null;$('previewChanged').hidden=true;$('previewPanel').hidden=true;$('commit').disabled=true;$('impactRows').replaceChildren();$('previewMember').textContent=''}
 async function api(path,body,signal){const options={method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+key},cache:'no-store',referrerPolicy:'no-referrer',signal};if(body!==undefined){options.headers['content-type']='application/json';options.body=JSON.stringify(body)}
- const r=await fetch('/api/studio/'+path,options);let b;try{b=await r.json()}catch{b={error:'回應格式異常'}}signal?.throwIfAborted();if(r.status===401){logout(false);notice('管理存取碼無效，請重新登入','error');throw Error('管理存取碼無效，請重新登入')}if(!r.ok||b.error)throw Error(b.error||'操作未完成');return b}
+ const r=await fetch('/api/studio/'+path,options);let b;try{b=await r.json()}catch{b={error:'回應格式異常'}}signal?.throwIfAborted();if(r.status===401){logout(false);notice('管理存取碼無效，請重新登入','error');throw Error('管理存取碼無效，請重新登入')}if(!r.ok||b.error)throw Object.assign(Error(b.error||'操作未完成'),{status:r.status});return b}
 function stopBackground(){background?.abort();background=null}
-function locked(on){if(on)stopBackground();busy=on;for(const id of ['login','logout','rosterView','healthView','refresh','preview','commit','newMember','cancel','discard','flagPreview','flagCommit','flagInput'])$(id).disabled=on||(id==='commit'&&(!previewData||!$('previewChanged').hidden));for(const e of document.querySelectorAll('input,select,#members button,#retired button,#scanRows button'))e.disabled=on}
+function locked(on){if(on)stopBackground();busy=on;for(const id of ['login','logout','rosterView','reviewView','healthView','refresh','preview','commit','newMember','cancel','discard','flagPreview','flagCommit','flagInput'])$(id).disabled=on||(id==='commit'&&(!previewData||!$('previewChanged').hidden));for(const e of document.querySelectorAll('input,select,#members button,#retired button,#scanRows button'))e.disabled=on;reviewPage.syncLocks()}
 let flagData=null;
 function resetFlags(clear=false){
  flagData=null;$('flagCommit').hidden=true;$('flagList').textContent='';
@@ -150,6 +153,7 @@ async function sendFlags(confirm){
 $('flagPreview').onclick=()=>sendFlags(false);$('flagCommit').onclick=()=>sendFlags(true);
 function logout(show=true){
  healthPage.leave();
+ reviewPage.clear();
  resetFlags(true);
  stopBackground();
  for(const id of ['scanRows','scanCount','scanStatus','scanTime','scanFacts','scanRegions','scanError','country','market','filter','editorHint'])$(id).replaceChildren();
@@ -186,7 +190,7 @@ function applySnapshot(b,preserve=false){
   const changed=previewData.revision!==b.revision||previewData.stateAt!==b.stateAt;
   $('previewChanged').hidden=!changed;$('commit').disabled=changed||busy;
  }
- renderMembers();renderRetired();renderAudit();renderDiscovery();
+ renderMembers();renderRetired();renderAudit();renderDiscovery();reviewPage.render(b);
 }
 const regionLabels={AP:'亞服 AP',NA:'美服 NA',EU:'歐服 EU'};
 const scanLabels={member:'已在冊',auto:'自動納入',retired:'已封存',capacity:'名冊已滿',waiting:'等待三服完整資料'};
@@ -199,9 +203,12 @@ function renderDiscovery(){
  status.className='chip'+(d?.status==='recent'?' safe':'');
  $('scanTime').textContent=d?.at?'最近掃描 '+when(d.at)+'（台北）':'';
  if(d){
-  for(const [title,n] of [['掃描名次',d.scanned],['本輪新增成分',d.added],['已略過',d.skipped??0]]){
+  for(const [title,n] of [['掃描名次',d.scanned],['本輪新增成分',d.added]]){
    const item=el('span',title);item.append(el('strong',fmt(n,0)));facts.append(item)
   }
+  const link=el('button','已略過');link.type='button';link.id='scanReview';
+  link.append(el('strong',d.at&&d.status!=='stale'?fmt(d.skipped,0):'—'));
+  link.onclick=()=>$('reviewView').click();facts.append(link);
   for(const [server,label] of Object.entries(regionLabels)){
    const r=d.regions?.[server],item=el('div','','scan-region');
    item.append(el('strong',label),el('span',r?.season?'S'+r.season:'—'));
@@ -252,6 +259,7 @@ async function autoRefresh(){
  }catch(e){
   
   if(background===task&&snapshot){
+   reviewPage.failed();
    $('scanError').textContent='名冊更新失敗，仍顯示上次讀取的資料。下一分鐘會再試。';$('scanError').hidden=false;
   }
  }finally{clearTimeout(expire);if(background===task)background=null}
@@ -267,7 +275,20 @@ function renderMembers(){
  for(const m of rows){const tr=el('tr'),td=el('td',m.name),sub=el('span',m.lookup,'badge');td.append(sub);if(m.classificationSource)td.append(el('small',m.classificationSource,'muted'));const actions=el('td');if(m.type==='linked')actions.append(el('span','連動正股・保護','muted'));else{const e=el('button','調整');e.type='button';e.onclick=()=>{if(!busy)choose('update',m)};const r=el('button','移除','danger');r.type='button';r.onclick=()=>{if(!busy)choose('remove',m)};actions.append(e,' ',r)}tr.append(el('td',m.id),td,el('td',m.country??m.regionMarker??'—'),el('td',marketName(m.market)),actions);tbody.append(tr)}
 }
 function renderRetired(){const t=$('retired');t.replaceChildren();for(const m of snapshot.retired){const tr=el('tr'),a=el('td'),b=el('button','恢復');b.type='button';b.onclick=()=>{if(!busy)choose('restore',m)};a.append(b);tr.append(el('td',m.id),el('td',m.name),el('td',marketName(m.market)),el('td',when(m.removedAt)),a);t.append(tr)}}
-function renderAudit(){const t=$('audit');t.replaceChildren();for(const a of snapshot.audit||[]){const tr=el('tr'),o=a.operation;tr.append(el('td',a.revision),el('td',when(a.at)),el('td',(labels[o.op]||o.op)+' '+[o.id,a.memberAfter?.name??a.memberBefore?.name].filter(Boolean).join(' · ')),el('td',o.reason,'auditSummary'));t.append(tr)}}
+function renderAudit(){
+ const table=$('audit');table.replaceChildren();
+ for(const entry of snapshot.audit||[]){
+  const row=el('tr'),op=entry.operation;
+  const summary=el('td',(labels[op.op]||op.op)+' '+[op.id,entry.memberAfter?.name??entry.memberBefore?.name].filter(Boolean).join(' · '));
+  const reason=el('td',op.reason,'auditSummary');
+  if(op.op==='approve'){
+   summary.textContent=labels.approve+' · ';
+   summary.append(el('bdi',op.name),el('span',op.server+' #'+op.rank+' · S'+op.season+'　'+op.country+' → '+marketName(op.market),'badge'));
+   if(op.skippedReason)reason.append(el('div','原略過原因 · '+op.skippedReason,'muted'));
+  }
+  row.append(el('td',entry.revision),el('td',when(entry.at)),summary,reason);table.append(row)
+ }
+}
 function syncMarket(){const c=$('country').value,m=c==='EMEA'?'EUMI':c==='AMER'?'USMI':snapshot?.countryMarkets[c];$('market').value=m||''}
 function resetEditor(){choose('add',null,false)}
 function choose(op,m,focus=true){
@@ -281,7 +302,7 @@ function choose(op,m,focus=true){
 }
 function operation(){const x={op:mode,id:$('memberId').value.trim(),reason:$('reason').value.trim()};if(mode==='add'||mode==='update')Object.assign(x,{name:$('memberName').value,lookup:$('lookup').value,country:$('country').value,market:$('market').value});if(mode==='add'||mode==='restore')x.identityConfirmed=$('identity').checked;return x}
 async function login(){if(busy)return;key=$('accessCode').value.trim();$('accessCode').value='';if(!key){notice('請輸入管理碼','error');return}locked(true);try{applySnapshot(await api('roster'));healthPage.enter();notice('授權確認。工作室已載入。','success')}catch(e){key='';notice(e.message,'error')}finally{locked(false)}}
-async function refresh(){if(busy)return;locked(true);try{applySnapshot(await api('roster'),true);notice('名冊已重新讀取。','success')}catch(e){notice(e.message,'error')}finally{locked(false)}}
+async function refresh(){if(busy)return;locked(true);try{applySnapshot(await api('roster'),true);notice('名冊已重新讀取。','success')}catch(e){reviewPage.failed();notice(e.message,'error')}finally{locked(false)}}
 async function preview(){if(busy||!snapshot)return;
  if((mode==='add'||mode==='update')&&!$('country').value){$('country').focus();notice('請先核對並選擇國旗或地區。','error');return}
  invalidate();locked(true);try{const b=await api('preview',{revision:snapshot.revision,stateAt:snapshot.stateAt,operation:operation()});previewData=b;$('impactBaseHeading').hidden=snapshot.phase==='listed';$('impactLevelHeading').textContent=snapshot.phase==='listed'?'正式指數':'試營運點數';$('previewPanel').hidden=false;const old=b.memberBefore,now=b.memberAfter;$('previewMember').textContent=labels[b.operation.op]+' '+b.operation.id+'\n原：'+(old?old.name+' / '+(old.country??old.regionMarker)+' / '+marketName(old.market):'—')+'\n新：'+(now?now.name+' / '+(now.country??now.regionMarker)+' / '+marketName(now.market):'—')+'\n理由：'+b.operation.reason;

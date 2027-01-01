@@ -5,6 +5,12 @@
 - 每次先看同一快照的六市場成分數、市值、指數點數及除數；確定儲存時同時比對 roster revision 與市場 state_at。若中途行情或另一筆異動更新，重新讀取預覽。新成分以 100 基準待核定的第一筆實際觀測，調整除數保持當時指數點數連續；退場不刪歷史行情。
 - 每次成功寫入 append-only D1 異動紀錄，工作室顯示最近 50 筆；不修改、讀取 Twitch 股東或持倉資料。儲存後下一輪採集即用新名冊，現有公開行情 60 秒快取可能短暫顯示舊名冊。
 
+## 略過審核
+
+- 在 `/studio#review` 以原管理碼登入。每次成功採集只留每服前 200 名的最新快照。僅 `/api/studio/roster` 和核定後的管理回應會傳回 `discovery.skippedRows`。舊版只留筆數的部分標為 `unavailableSkipped`，等下輪採集取代。
+- `approve` 使用現有預覽與確認端點。確認時再次核對行情與名冊版本、精確名稱、服別、賽季、名次、時間、國旗與指數。只核定該服，名冊和稽核一併寫入。公開 `/health` 只回傳白名單內的計數與狀態欄位。
+- 在既有 V33.9.0 站台更新無須改動資料庫、重設管理碼或重發商品。
+
 ## 部署順序（由專案管理員執行）
 1. 先套用 `schema.sql` 的 **兩個新增表**，不影響舊表：`gx_roster` 與 `gx_roster_audit`。可在既有 Cloudflare D1 SQL Console 執行，或授權的 wrangler 執行 `npx wrangler d1 execute hs-global-indices --remote --file=schema.sql`。必須在新版 Worker 發佈以前完成；SQL 為 IF NOT EXISTS，不刪/改先前資料。
 2. **產生全新高熵管理碼**（32 bytes 隨機值再轉 base64url），以私密方式交予主人。用 SHA-256 對管理碼的精確 UTF-8 字串求雜湊（64 個 HEX 字元）；只將雜湊存入目標 Worker 的 **Secret 變數** `STUDIO_ADMIN_HASH`。不要把明文或雜湊存於 repo、Wrangler config、一般資料庫、聊天公開頻道；不要使用測試 fixture 管理碼。若未設定，工作室拒絕全部存取。
