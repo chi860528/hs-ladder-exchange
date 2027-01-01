@@ -52,6 +52,10 @@ async function receive(m,env){
  const actual=await auditSnapshot(await readSnapshot(db));
  if(actual.sha256!==m.sha256)return reply({error:'readback'},409);
  const loginVerified=await verified(db,current.client);
+ if(m.op==='compare'){
+  const changed=Object.keys(actual.hashes).filter(n=>m.hashes?.[n]!==actual.hashes[n]);
+  return reply({ok:true,changed,sha256:actual.sha256});
+ }
  if(m.op==='audit')return reply({ok:true,keyReady,loginVerified,sha256:actual.sha256,accounts:actual.counts.paper_accounts,receipts:actual.counts.paper_legacy_receipts});
  if(m.op!=='activate'||m.phase!=='retired'||!keyReady||!loginVerified)return reply({error:'not-ready'},409);
  // Only a signed acknowledgement of permanent source retirement can enable writes.
