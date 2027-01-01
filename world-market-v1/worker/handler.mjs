@@ -1,3 +1,5 @@
+import {acceptBookSnapshot,readMirroredBook} from './receiver.mjs';
+import {routeAccounts} from './account-router.mjs';
 import {minimumSeason} from './season.mjs';
 import {advance,publicSummary,historyPoint} from './engine.mjs';
 import {discover,discoveryHealth} from './discovery.mjs';
@@ -144,11 +146,12 @@ function pageResponse(body,path){
   'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"+book+";"+img+" base-uri 'none'; frame-ancestors 'none'"
  }});
 }
-export default {
+const marketWorker={
  async scheduled(event,env,ctx){ctx.waitUntil(poll(env).catch(e=>console.error('global index poll',err(e))))},
  async fetch(req,env,ctx){
   const url=new URL(req.url),path=url.pathname;
   if(path==='/studio'||path.startsWith('/api/studio/'))return handleStudio(req,env,ctx);
+  if(path==='/api/book-snapshot')return acceptBookSnapshot(req,env);
   if(path==='/api/stock-publish')return publishStock(req,env);
   if(path==='/api/support-publish')return publishSupport(req,env);
   if(req.method!=='GET')return json({error:'read only'},405);
@@ -168,7 +171,7 @@ export default {
     return json(nativePublication(state,Date.now()),200,false);
    }catch{return json({error:'market unavailable'},503,false)}
   }
-  if(path==='/api/public-book')return publicBookRoute(url,ctx);
+  if(path==='/api/public-book')return await readMirroredBook(url,env)??publicBookRoute(url,ctx);
   if(path==='/stock/NAGI'||path==='/stock/NAGIR')return pageResponse(STOCK_PAGE,path);
   if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return pageResponse(PAGE,path);
   if(path==='/api/summary'){
@@ -202,4 +205,9 @@ export default {
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}
   return json({error:'not found'},404)
  }
+};
+
+export default {
+ scheduled:marketWorker.scheduled,
+ fetch(req,env,ctx){return routeAccounts(req,env,ctx,marketWorker)}
 };
