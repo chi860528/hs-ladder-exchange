@@ -4,6 +4,7 @@ import {handleStudio} from './studio-admin.mjs';
 import {PRODUCTS,readProducts,pollProducts,publicProduct} from './products.mjs';
 import {collectAll,collectProductTargets} from './collector.mjs';
 import {publishStock} from './stock-publish.mjs';
+import {publishSupport,readSupport,supportRoute} from './support-publish.mjs';
 import {linkedMarketRoute} from './linked-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIAL_RAW} from './generated.mjs';
@@ -52,7 +53,7 @@ async function poll(env){
  const next=advance(context.seed,prev,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error).map(([s,x])=>[s,x.error])); 
  const persisted=await persist(env,context,next);
- try{const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW),targets=await collectProductTargets(live.raw,p);await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan)}catch(e){console.error('products poll',err(e))}
+ try{const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW),targets=await collectProductTargets(live.raw,p);await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan,await readSupport(env))}catch(e){console.error('products poll',err(e))}
  return persisted;
 }
 async function history(env,range=1){
@@ -76,12 +77,15 @@ export default {
   const url=new URL(req.url),path=url.pathname;
   if(path==='/studio'||path.startsWith('/api/studio/'))return handleStudio(req,env,ctx);
   if(path==='/api/stock-publish')return publishStock(req,env);
+  if(path==='/api/support-publish')return publishSupport(req,env);
   if(req.method!=='GET')return json({error:'read only'},405);
+  if(path==='/api/support')return supportRoute(env);
   const productMatch=/^\/stock\/(JS5|SHAXY|TW10)$/.exec(path);
   if(productMatch)return new Response(PRODUCT_PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
   if(path==='/api/products'||/^\/api\/products\/(JS5|SHAXY|TW10)$/.test(path)){
-   try{const c=await loadMarketContext(env),state=await readProducts(env,c.seed,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k)]))});}
-   catch{const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k)]))});}
+   const support=await readSupport(env),now=Date.now();
+   try{const c=await loadMarketContext(env),state=await readProducts(env,c.seed,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k,now,support):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k,now,support)]))});}
+   catch{const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k,now,support):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k,now,support)]))});}
   }
   if(path==='/api/market')return linkedMarketRoute(url,ctx,{env});
   if(path==='/api/public-book')return publicBookRoute(url,ctx);

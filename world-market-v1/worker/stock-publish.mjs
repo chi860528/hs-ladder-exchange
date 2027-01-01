@@ -1,7 +1,7 @@
 import {sanitizeLinkedMarket,boundedBody} from './linked-public.mjs';
 const encoder=new TextEncoder();
 const configured=env=>typeof env.STOCK_PUBLISH_HASH==='string'&&/^[0-9a-f]{64}$/i.test(env.STOCK_PUBLISH_HASH);
-async function authenticated(req,env){
+export async function authenticated(req,env){
  if(!configured(env))return false;
  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.get('authorization')||'');if(!token)return false;
  const actual=new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(token[1]))),expected=env.STOCK_PUBLISH_HASH.toLowerCase();

@@ -29,14 +29,22 @@ function append(p,at){
  if(prev?.day===d){prev.h=Math.max(prev.h,p.price);prev.l=Math.min(prev.l,p.price);prev.c=p.price}else bars.push({day:d,at,o:p.price,h:p.price,l:p.price,c:p.price});
  p.daily=bars.slice(-60);
 }
-function stepStock(p,incoming,at){
+function supportFor(s,k){const v=s?.symbols?.[k];return s?.fresh&&s.enabled&&s.configured?.includes(k)&&Number.isFinite(v?.adjustment)?v:null}
+function applySupport(p,fundamental,support,first=false){
+ p.fundamentalPrice=fundamental;
+ const v=supportFor(support,p.symbol);
+ p.supportAdjustment=first?0:v?Math.max(-.02,Math.min(.02,v.adjustment)):(p.supportAdjustment??0);
+ if(v&&!first)p.supportAppliedAt=support.at;
+ p.price=fundamental*(1+p.supportAdjustment);
+}
+function stepStock(p,incoming,at,support){
  const regs=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
  for(const [s,o] of Object.entries(incoming))if(!regs[s]||o.at>regs[s].at)regs[s]={...o,status:'active'};
  p.regions=regs;
  const accepted=Object.fromEntries(Object.entries(incoming).filter(([s])=>regs[s]?.status==='active'));
  if(!Object.keys(accepted).length){p.status=p.listing?'stale':'pending-season';return p}
- if(!p.listing){p.listing={at,season:Math.min(...Object.values(incoming).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};p.price=100;p.prevClose=100;p.fair=startFair({price:100,at,observations:incoming});}
- else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,accepted,at);p.price=p.fair.value;}
+ if(!p.listing){p.listing={at,season:Math.min(...Object.values(incoming).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};p.prevClose=100;p.fair=startFair({price:100,at,observations:incoming});applySupport(p,100,support,true);}
+ else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,accepted,at);applySupport(p,p.fair.value,support);}
  p.status=Object.values(regs).some(r=>r.status!=='active')?'partial':'active';append(p,at);return p;
 }
 function eligible(seed,raw,at,season){
@@ -45,7 +53,7 @@ function eligible(seed,raw,at,season){
  }
  return result.sort((a,b)=>a.best-b.best||a.id.localeCompare(b.id));
 }
-function stepETF(p,seed,raw,at){
+function stepETF(p,seed,raw,at,support){
  const currentMonth=month(at);
  const latestSeason=Math.max(0,...servers.filter(s=>good(raw[s],at)).map(s=>raw[s].season));
  // Old stored versions had no selectionSeason. Preserve the selected season
@@ -64,10 +72,10 @@ function stepETF(p,seed,raw,at){
      for(const c of p.constituents??[])c.status='unobserved';
      return p;
    }
-   const chosen=candidates.slice(0,PRODUCTS.TW10.size),price=p.price??100;
+   const chosen=candidates.slice(0,PRODUCTS.TW10.size),price=p.fundamentalPrice??p.price??100,first=!p.listing;
    if(p.listing&&day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
    p.constituents=chosen.map(x=>({id:x.id,name:x.name,best:x.best,regions:x.obs,fair:startFair({price:100,at,observations:x.obs}),price:100,status:'active'}));
-   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.selectionSeason=targetSeason;p.price=price;p.prevClose??=price;
+   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.selectionSeason=targetSeason;applySupport(p,price,support,first);p.prevClose??=p.price;
    p.listing??={at,season:targetSeason,initialPrice:100,seriesId:p.symbol+':'+at,price:100};
  }else{
    let active=0;for(const c of p.constituents){const fresh=byId.get(c.id);if(!fresh||!Object.entries(fresh.obs).some(([s,r])=>r.at>(c.fair.observations[s]?.at??-1))){c.status='unobserved';continue}
@@ -75,30 +83,31 @@ function stepETF(p,seed,raw,at){
    }
    if(!active){p.status='stale';p.coverage=0;return p}
    if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
-   p.price=p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor;
+   applySupport(p,p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor,support);
  }
  p.selectionWaiting=false;p.candidateSeason=targetSeason;p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
 }
-export function advanceProducts(seed,state,raw,at,extra={},targetScan=null){
+export function advanceProducts(seed,state,raw,at,extra={},targetScan=null,support=null){
  if(at<=state.at)return state;
  const next=copy(state);next.at=at;if(targetScan)next.targetScan=targetScan;
- for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(raw,PRODUCTS[k].lookup,at,extra[k]),at);
- next.products.TW10=stepETF(next.products.TW10,seed,raw,at);return next;
+ for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(raw,PRODUCTS[k].lookup,at,extra[k]),at,support);
+ next.products.TW10=stepETF(next.products.TW10,seed,raw,at,support);return next;
 }
 export async function readProducts(env,seed,initialRaw){
  try{const row=await env.DB.prepare('SELECT payload FROM gx_products WHERE id=1').first();if(row)return JSON.parse(row.payload)}catch{}
  return initializeProducts(seed,initialRaw);
 }
-export async function pollProducts(env,seed,raw,at,extra,initial,targetScan=null){
+export async function pollProducts(env,seed,raw,at,extra,initial,targetScan=null,support=null){
  const old=await readProducts(env,seed,initial);if(at<=old.at)return;
- const next=advanceProducts(seed,old,raw,at,extra,targetScan);
+ const next=advanceProducts(seed,old,raw,at,extra,targetScan,support);
  await env.DB.prepare(CREATE).run();
  await env.DB.prepare('INSERT INTO gx_products(id,at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload WHERE gx_products.at=? AND excluded.at>gx_products.at').bind(at,JSON.stringify(next),old.at).run();
 }
-export function publicProduct(state,k,now=Date.now()){
+export function publicProduct(state,k,now=Date.now(),support=null){
  const p=state.products[k];if(!p)return null;
  const {fair,divisor,history,daily,constituents,...out}=p;
  const stale=now-state.at>720000||p.status==='stale';
- return {...PRODUCTS[k],...out,phase:p.listing?'listed':'pre-ipo',status:!p.listing?'pending':stale?'stale':p.status,asOf:state.at||null,at:p.history.at(-1)?.at??null,change:p.price!=null&&p.prevClose!=null?p.price-p.prevClose:null,pct:p.price!=null&&p.prevClose?p.price/p.prevClose*100-100:null,
+ const cheer=support?.symbols?.[k],popularity=cheer&&support?.configured?.includes(k)?{...cheer,at:support.at,fresh:support.fresh===true,listening:support.listening,enabled:support.enabled}:null;
+ return {...PRODUCTS[k],...out,popularity,phase:p.listing?'listed':'pre-ipo',status:!p.listing?'pending':stale?'stale':p.status,asOf:state.at||null,at:p.history.at(-1)?.at??null,change:p.price!=null&&p.prevClose!=null?p.price-p.prevClose:null,pct:p.price!=null&&p.prevClose?p.price/p.prevClose*100-100:null,
    constituents:constituents?.map(({fair,...v})=>v)??[],history,daily};
 }
