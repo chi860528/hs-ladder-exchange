@@ -8,7 +8,7 @@ import {holderCode} from "./holder-crypto.mjs";
 import {intradaySeries,breadthPoints} from "./intraday.mjs";
 import {activitySummary,attribution} from "./market-tape.mjs";
 import {freshQuote} from "./quote.mjs";
-import {snapshot} from "./ledger-snapshot.mjs";
+import {snapshot,snapshotPair} from "./ledger-snapshot.mjs";
 import {createSocketManager} from "./twitch-socket.mjs";
 import {selectedRewardUnits,selectedRewardProducts} from "./twitch-rewards.mjs";
 import {accountNames} from "./twitch-users.mjs";
@@ -35,8 +35,8 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
   onStatus:engine.setConnection,onGap:()=>{},onEvent:engine.recordEvent
  });
  function statusPage(message=""){
-  const {connection,ledger,q}=engine.getSnapshot();
-  return renderStatusPage({connection,hasLedger:store.hasLedger(),snapshotLong:snapshot(ledger,q),snapshotInverse:snapshot(ledger,q,{instrument:"inverse"}),rewards,config:engine.getConfig(),clientId:auth.getClientId(),publicStatus:sync.getStatus(),controlKey,publicUrl:PUBLIC_URL,dir,message});
+  const {connection,ledger,q}=engine.getSnapshot(),{long:snapshotLong,inverse:snapshotInverse}=snapshotPair(ledger,q);
+  return renderStatusPage({connection,hasLedger:store.hasLedger(),snapshotLong,snapshotInverse,rewards,config:engine.getConfig(),clientId:auth.getClientId(),publicStatus:sync.getStatus(),controlKey,publicUrl:PUBLIC_URL,dir,message});
  }
  const readForm=req=>form(req,controlKey);
  const adminForm=req=>requireAdmin({req,auth,engine,store,controlKey});
@@ -58,7 +58,7 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
    }
    if(req.method==="GET"&&u.pathname==="/api/quotes"){
     const {q,regions,inverseState,ledger,connection}=engine.getSnapshot(),activity=activitySummary(ledger);
-    return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),breadthPoints:breadthPoints(inverseState,q),intraday:intradaySeries(q,inverseState,activity),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity,connection,long:snapshot(ledger,q,{instrument:"long",connection}),inverse:snapshot(ledger,q,{instrument:"inverse",connection})}),200,"application/json; charset=utf-8");
+    return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),breadthPoints:breadthPoints(inverseState,q),intraday:intradaySeries(q,inverseState,activity),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity,connection,...snapshotPair(ledger,q,{connection})}),200,"application/json; charset=utf-8");
    }
    if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname))return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'));
    if(req.method==="GET"&&u.pathname==="/admin"){

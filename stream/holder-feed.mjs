@@ -27,7 +27,7 @@ export function encryptHolder(secret,account,q,now=Date.now(),publisherHash=null
  if(publisherHash){const t=seal(payload,twitchKey(publisherHash,account.uid));record.twitchHash=twitchLookup(publisherHash,account.uid);record.twitchIv=t.iv;record.twitchData=t.data}
  return record;
 }
-export function holderFeed(secret,ledger,q,{publicKey="",clientId="",now=Date.now()}={}){
+export function holderFeed(secret,ledger,q,{publicKey="",clientId="",now=Date.now(),readModel}={}){
  const auth=/^[A-Za-z0-9]{16,100}$/.test(clientId)&&/^[A-Za-z0-9_-]{43}$/.test(publicKey),publisherHash=auth?digest(publicKey).toString("hex"):null;
- return {version:1,clientId:auth?clientId:null,records:holderRows(ledger,q,now).map(a=>encryptHolder(secret,a,q,now,publisherHash))};
+ return {version:1,clientId:auth?clientId:null,records:holderRows(ledger,q,now,readModel).map(a=>encryptHolder(secret,a,q,now,publisherHash))};
 }

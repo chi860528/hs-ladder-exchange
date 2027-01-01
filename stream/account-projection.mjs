@@ -1,6 +1,6 @@
 import {accountPerformances} from "./account-performance.mjs";
 import {portfolioTotals} from "./valuation.mjs";
-import {activeLots} from "./lots.mjs";
+import {createPositionReadModel} from "./position-read-model.mjs";
 import {switchable} from "./switch-planner.mjs";
 import {localDay} from "./time.mjs";
 import {comparableReference,zeroNoise} from "./quote.mjs";
@@ -16,7 +16,7 @@ function comparePosition(p,q,now,details){
 }
 // Shared read-only grouping and valuation; the holder feed need not build
 // management-only redemption histories, switch controls or individual lot valuations.
-function projectAccounts(ledger,q,now,details){
+function projectAccounts(ledger,q,now,details,readModel){
  const accounts=new Map(),performance=accountPerformances(ledger,q,now);
  for(const e of Object.values(ledger.events)){
   let a=accounts.get(e.uid);
@@ -32,7 +32,7 @@ function projectAccounts(ledger,q,now,details){
    if(e.state==="granted"&&e.reference)a.completed++;
   }
  }
- for(const e of activeLots(ledger)){
+ for(const e of readModel.getLots(ledger)){
   const a=accounts.get(e.uid),count=entryUnits(e),instrument=entryInstrument(e);
   a.shares+=count;
   if(details){
@@ -60,9 +60,9 @@ function projectAccounts(ledger,q,now,details){
    positions,performance:performance.get(a.uid)??null,portfolio:portfolioTotals(positions),longPortfolio:portfolioTotals(positions.filter(p=>p.instrument==="long")),inversePortfolio:portfolioTotals(positions.filter(p=>p.instrument==="inverse"))};
  }).sort((a,b)=>b.shares-a.shares||String(a.alias).localeCompare(String(b.alias)));
 }
-export function adminRows(ledger,q,now=Date.now()){
- return projectAccounts(ledger,q,now,true);
+export function adminRows(ledger,q,now=Date.now(),readModel=createPositionReadModel(ledger)){
+ return projectAccounts(ledger,q,now,true,readModel);
 }
-export function holderRows(ledger,q,now=Date.now()){
- return projectAccounts(ledger,q,now,false);
+export function holderRows(ledger,q,now=Date.now(),readModel=createPositionReadModel(ledger)){
+ return projectAccounts(ledger,q,now,false,readModel);
 }

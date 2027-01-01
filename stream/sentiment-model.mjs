@@ -1,11 +1,11 @@
-import {activeLots} from "./lots.mjs";
+import {createPositionReadModel} from "./position-read-model.mjs";
 import {price} from "./quote.mjs";
 import {sentimentEpoch,activatedAccountIds} from "./sentiment-ledger.mjs";
 export {activatedAccountIds as activatedAccounts};
 export const V10_PARAMS=Object.freeze({switchWeight:0.5,maxAdjustment:0.05,smoothingAccounts:4});
-export function sentimentAccounts(ledger,now=Date.now()){
+export function sentimentAccounts(ledger,now=Date.now(),readModel=createPositionReadModel(ledger)){
  const epoch=sentimentEpoch(ledger,now),activated=activatedAccountIds(ledger,now,epoch.id),accounts=new Map();
- for(const e of activeLots(ledger)){
+ for(const e of readModel.getLots(ledger)){
   const a=accounts.get(e.uid)||{uid:e.uid,long:0,inverse:0,weightedLong:0,weightedInverse:0};const side=e.instrument;
   a[side]+=e.units;
   // Only this epoch's recent switched lots carry the 50% weight. Earlier positions have no lingering switch penalty.
