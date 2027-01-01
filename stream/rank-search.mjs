@@ -1,19 +1,28 @@
 // Bounded, nearby-first official leaderboard search. No synthetic ranks.
-const MAX_PAGE=5000;
-const result=(data,status=200)=>({ok:status===200,status,data});
-export async function searchRegional(worker,origin,region,tracker){
- const hint=tracker.hint, previous=tracker.last?.foundPage||Math.ceil((tracker.last?.rank||0)/25);
+import {validPage,verifiedPage,playerMatches,PAGE_SIZE} from "../worker/leaderboard-page.mjs";
+import {result} from "../worker/http.mjs";
+import {fetchLeaderboard} from "../worker/leaderboard-service.mjs";
+
+// Compatibility adapter for Response-based test workers and older callers.
+// Production can supply the same structured provider used by the public Worker.
+export function searchRegional(worker,origin,region,tracker){
+ const provider=typeof worker==="function"?worker:worker?async({region,page})=>{
+  const url=new URL("/api/leaderboard",origin);url.searchParams.set("region",region);url.searchParams.set("page",page);
+  const r=await worker.fetch(new Request(url));return {ok:r.ok,status:r.status,data:await r.json()};
+ }:fetchLeaderboard;
+ return searchRegionalFromProvider(provider,region,tracker);
+}
+export async function searchRegionalFromProvider(provider,region,tracker){
+ const hint=tracker.hint, previous=tracker.last?.foundPage||Math.ceil((tracker.last?.rank||0)/PAGE_SIZE);
  // When already scanning globally, continue to check the last known neighbourhood first.
  const anchor=tracker.scanning&&previous>0?previous:hint;
  const checked=new Map();
  async function page(p){
-  if(!Number.isSafeInteger(p)||p<1||p>MAX_PAGE)return null;
+  if(!validPage(p))return null;
   if(checked.has(p))return checked.get(p);
   const pending=(async()=>{try{
-   const url=new URL('/api/leaderboard',origin);url.searchParams.set('region',region);url.searchParams.set('page',p);
-   const r=await worker.fetch(new Request(url)),d=await r.json();
-   if(!r.ok||d.isFallback||d.region!==region||!Number.isSafeInteger(d.seasonId)||!Number.isSafeInteger(d.totalPages)||!Array.isArray(d.rows))return null;
-   return {p,d,matches:d.rows.filter(row=>row.accountid==='Nagitololz')};
+   const query={region,page:p,season:""},d=verifiedPage(await provider(query),query);
+   return d?{p,d,matches:playerMatches(d)}:null;
   }catch{return null}})();
   checked.set(p,pending);return pending;
  }

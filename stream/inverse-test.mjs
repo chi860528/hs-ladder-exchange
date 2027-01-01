@@ -3,7 +3,7 @@ import {newInverse,advanceInverse} from "./inverse.mjs";
 import {price,newLedger,ingest,snapshot,settleAwaiting} from "./ledger.mjs";
 import {selectedRewardUnits,selectedRewardProducts} from "./twitch-rewards.mjs";
 import {adminRows} from "./twitch-admin.mjs";
-import {readFileSync} from "node:fs";
+import {readLocalPage} from "./views/local-pages.mjs";
 const time=t=>Date.parse(t+"+08:00"),q=(r,t,season=158)=>({rank:r,observedAt:t,region:"AP",player:"Nagitololz",season,isFallback:false});
 let s=newInverse(),a=q(19,time("2026-12-30T20:00:00"));a.inverse=advanceInverse(s,a,a.observedAt);assert(Math.abs(a.inverse.price-100*(2-price(19)/price(21)))<1e-9);assert(a.inverse.dayChange<0);
 let b=q(23,time("2026-12-30T23:58:00"));b.inverse=advanceInverse(s,b,b.observedAt);assert(b.inverse.price>a.inverse.price);let c=q(20,time("2026-12-31T00:01:00"));c.inverse=advanceInverse(s,c,c.observedAt);assert.equal(c.inverse.baseAt,b.observedAt);assert(Math.abs(c.inverse.price-b.inverse.price*(2-price(20)/price(23)))<1e-9);assert.equal(c.inverse.seriesId,a.inverse.seriesId);
@@ -16,5 +16,5 @@ const gap=q(22,time("2027-01-02T09:00:00"),159);gap.inverse=advanceInverse(s,gap
 const stale=q(22,time("2027-01-02T09:01:00"),159);ingest(l,claim("r3","2","reverse"),cfg,stale,stale.observedAt);assert.equal(snapshot(l,stale,{now:stale.observedAt,instrument:"inverse"}).pending,1);
 stale.inverse=advanceInverse(s,stale,stale.observedAt);assert.equal(settleAwaiting(l,stale,stale.observedAt),1);assert.equal(snapshot(l,stale,{now:stale.observedAt,instrument:"inverse"}).units,200);
 const ids=["a","b","c","d","e","f"].map(x=>x.repeat(36));const rewards=ids.map((id,i)=>({id,is_enabled:true,title:"認購皓賢"+(i<3?"股":"反1")+"("+["10股","100股","1張"][i%3]+")"}));assert.deepEqual(Object.values(selectedRewardUnits(rewards,ids)),[10,100,1000,10,100,1000]);assert.deepEqual(Object.values(selectedRewardProducts(rewards,ids)),["long","long","long","inverse","inverse","inverse"]);
-new Function(readFileSync(new URL("./quotes.html",import.meta.url),"utf8").match(/<script>([\s\S]+)<\/script>/)[1]);new Function(readFileSync(new URL("./overlay.html",import.meta.url),"utf8").match(/<script>([\s\S]+)<\/script>/)[1]);
+new Function(readLocalPage("quotes.html").match(/<script>([\s\S]+)<\/script>/)[1]);new Function(readLocalPage("overlay.html").match(/<script>([\s\S]+)<\/script>/)[1]);
 console.log("PASS: shared inverse launch, daily reset, compounding, separate products, missing quote pending, new season isolation, six reward tiers and local view scripts");

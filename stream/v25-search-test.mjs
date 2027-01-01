@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {runInNewContext} from "node:vm";
-import worker from "../worker/index.js";
+import worker from "../scripts/test-worker.mjs";
 import {renderAdmin} from "./twitch-admin.mjs";
 import {newLedger,ingest} from "./ledger.mjs";
 

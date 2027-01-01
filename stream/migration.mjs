@@ -1,11 +1,28 @@
-import {validateSentiment} from "./sentiment.mjs";
-import {activeLots} from "./positions.mjs";
+import {validateSentiment} from "./sentiment-ledger.mjs";
+import {activeLots} from "./lots.mjs";
 import {isDeepStrictEqual} from "node:util";
-import {newLedger,entryInstrument} from "./ledger.mjs";
+import {newLedger,entryInstrument} from "./ledger-core.mjs";
 const id=/^[A-Za-z0-9_-]{1,90}$/, numeric=/^\d+$/, keyPattern=/^r:[A-Za-z0-9_-]{1,90}$/;
 const states=new Set(["pending","granted","canceled","awaiting_quote"]);
 function requireOK(ok){if(!ok)throw Error("股東檔的頻道、獎勵、兌換或狀態互相衝突；已停止，不覆寫任何資料。")}
+// This preview supports historical long/inverse ledgers through V26.
+// V33 records closures separately. Dropping them would resurrect positions.
+const incompatible=()=>Error("偵測到新版主播端資料。請保留原檔並改用獨立的預覽資料夾。");
+export function assertPreviewLedger(value){
+ for(const rows of [value?.closes,value?.recognitionReceipts]){
+  if(rows!==undefined&&(!Array.isArray(rows)||rows.length))throw incompatible();
+ }
+ if(value?.product==="NAGI2"||Object.values(value?.rewardProducts??{}).includes("leveraged")||
+    Object.values(value?.events??{}).some(e=>e?.instrument==="leveraged"))throw incompatible();
+}
+export function assertPreviewMarket({inverseState:s,regions}={}){
+ // continuity.closes records season boundaries, not stock closures.
+ if(s?.marketModel==="v29"||s?.modelV29At!=null||s?.marketV29Calibration!=null||
+    s?.marketV29DailyBase!=null||regions?.fairPricing!=null||
+    (Array.isArray(s?.points)&&s.points.some(p=>p?.marketModel==="v29")))throw incompatible();
+}
 export function validateLedger(l){
+ assertPreviewLedger(l);
  requireOK(l?.version===1&&numeric.test(l.broadcasterId||"")&&l.events&&typeof l.events==="object"&&!Array.isArray(l.events)&&l.rewardUnits&&typeof l.rewardUnits==="object"&&!Array.isArray(l.rewardUnits));
  for(const [r,n] of Object.entries(l.rewardUnits)){requireOK(id.test(r)&&Number.isSafeInteger(n)&&n>0&&n<=100000&&["long","inverse"].includes(l.rewardProducts?.[r]||"long"))}
  for(const [k,e] of Object.entries(l.events)){

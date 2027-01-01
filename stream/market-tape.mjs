@@ -1,5 +1,6 @@
 // Anonymous observation ledger summaries. No transfer, cash, point balance, or fictitious trades.
-const TW=28800000,DAY=86400000,bucket=(t,m)=>Math.floor((t+TW)/(m*60000))*m*60000-TW;
+import {TAIPEI_OFFSET_MS as TW} from "./time.mjs";
+const bucket=(t,m)=>Math.floor((t+TW)/(m*60000))*m*60000-TW;
 const finite=n=>Number.isFinite(n),positive=n=>finite(n)&&n>0,qty=e=>Number.isSafeInteger(e.units)&&e.units>0?e.units:0;
 const clean=n=>finite(n)?Math.abs(n)<1e-10?0:n:null;
 export function eventImpact(before,after){
@@ -26,16 +27,22 @@ function add(s,r,side){
  if(finite(r.impact?.[side]?.points)){s.impactEvents++;const k=r.kind==="claim"?"claimImpact":"switchImpact";s[k]+=r.impact[side].points;s[k+"Events"]++}
 }
 export function activitySummary(ledger,now=Date.now()){
- const rows=tape(ledger,now),today=bucket(now,1440),day=rows.filter(r=>r.at>=today),sides={long:empty(),inverse:empty()};
- let total=0;for(const r of day){total+=r.qty;for(const side of ["long","inverse"])add(sides[side],r,side)}
- const volumes={};
- for(const m of [5,15,60,1440]){
-  const map=new Map(),start=bucket(now,m)-(m===5?1439:399)*m*60000;
-  for(const r of rows){const t=bucket(r.at,m);if(t<start)continue;let v=map.get(t);if(!v)map.set(t,v={t,long:empty(),inverse:empty()});for(const side of ["long","inverse"])add(v[side],r,side)}
-  volumes[m]=[...map.values()];
+ const rows=tape(ledger,now),today=bucket(now,1440),sides={long:empty(),inverse:empty()};
+ let total=0,events=0;
+ const periods=[5,15,60,1440].map(m=>({m,start:bucket(now,m)-(m===5?1439:399)*m*60000,map:new Map()}));
+ // One chronological pass retains floating-point accumulation and stable tie order.
+ for(const r of rows){
+  if(r.at>=today){total+=r.qty;events++;for(const side of ["long","inverse"])add(sides[side],r,side)}
+  for(const {m,start,map} of periods){
+   if(r.at<start)continue;
+   const t=bucket(r.at,m);let v=map.get(t);
+   if(!v)map.set(t,v={t,long:empty(),inverse:empty()});
+   for(const side of ["long","inverse"])add(v[side],r,side);
+  }
  }
+ const volumes=Object.fromEntries(periods.map(({m,map})=>[m,[...map.values()]]));
  // Public output deliberately has no UID, alias, reward ID, redemption ID or switch ID.
- return {today,sides,total,events:day.length,volumes,recent:rows.slice(-40).reverse()};
+ return {today,sides,total,events,volumes,recent:rows.slice(-40).reverse()};
 }
 // Use precisely the same previous observation reference as the displayed day return.
 // Difference is assigned to crowd (including interaction, decay, resets/model revisions).

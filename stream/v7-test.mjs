@@ -3,7 +3,7 @@ import {newLedger,ingest,snapshot,price} from "./ledger.mjs";
 import {mergeLedgers,totals,validateLedger} from "./migration.mjs";
 import {marketQuote,participation} from "./market.mjs";
 import {newInverse,advanceInverse} from "./inverse.mjs";
-import {readFileSync} from "node:fs";
+import {readLocalPage} from "./views/local-pages.mjs";
 const t=Date.parse("2026-12-30T21:00:00+08:00"),base={region:"AP",player:"Nagitololz",rank:19,season:158,isFallback:false,observedAt:t};
 let l={...newLedger(),broadcasterId:"123",rewardUnits:{a:1000,b:100,c:1000},rewardProducts:{a:"long",b:"long",c:"inverse"},importedRewards:[]};
 const config={broadcasterId:"123",rewardUnits:l.rewardUnits,rewardProducts:l.rewardProducts};
@@ -28,5 +28,5 @@ ingest(out,event("cancel","8","a","CANCELED"),config,n,t+5);assert.equal(partici
 assert.equal(participation(out,159).net,0);
 assert.equal(validateLedger(out),out);
 const gap={...base,observedAt:t+2*86400000,market:marketQuote(out,base)};gap.inverse=advanceInverse(series,gap,gap.observedAt);assert.equal(gap.inverse.price,100);assert(gap.inverse.newBase);assert(snapshot(out,gap,{instrument:"inverse",now:gap.observedAt}).positions.every(p=>p.nonComparable));
-for(const f of ["ticker.html","quotes.html","overlay.html"])new Function(readFileSync(new URL(f,import.meta.url),"utf8").match(/<script>([\s\S]+)<\/script>/)[1]);
+for(const f of ["ticker.html","quotes.html","overlay.html"])new Function(readLocalPage(f).match(/<script>([\s\S]+)<\/script>/)[1]);
 console.log("PASS v7: v5 3,100 preserved + v6 1,000 reverse, ID dedupe, conflict detection, state upgrade, crowd (old claims excluded, cap, opposite response, duplicate/canceled excluded), new series, UI syntax");

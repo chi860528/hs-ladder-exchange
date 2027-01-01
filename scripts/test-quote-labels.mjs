@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import worker from "../worker/index.js";
+import worker from "./test-worker.mjs";
 const h=await (await worker.fetch(new Request("https://test.local/stock/Nagitololz?archive=ap"))).text();
 let body=h.match(/<script>([\s\S]+)<\/script>/)[1];new Function(body);
 const fn=body.slice(body.indexOf("function updateTerminal("),body.indexOf("function render(){"));

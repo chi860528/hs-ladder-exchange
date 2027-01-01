@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import worker from "../worker/index.js";
+import worker from "../scripts/test-worker.mjs";
 import {runInNewContext} from "node:vm";
 const host="https://test.local",h=await(await worker.fetch(new Request(host+"/stock/Nagitololz"))).text();
 class E{constructor(){this.children=[];this.textContent="";this.className="";this.dataset={};this.checked=true;this.hidden=false;this.classList={toggle(){},add(){},remove(){}}}append(...a){this.children.push(...a)}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}}

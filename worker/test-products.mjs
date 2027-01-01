@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {initializeProducts,advanceProducts,publicProduct,pollProducts,readProducts} from './products.mjs';
 import handler from './handler.mjs';
-const seed=JSON.parse(readFileSync('data/seed.json')),initial=JSON.parse(readFileSync('data/first-snapshot.json')).raw,t=Date.parse('2027-01-01T01:30:00+08:00');
+const seed=JSON.parse(readFileSync(new URL('../world-market-v1/data/seed.json',import.meta.url))),initial=JSON.parse(readFileSync(new URL('../world-market-v1/data/first-snapshot.json',import.meta.url))).raw,t=Date.parse('2027-01-01T01:30:00+08:00');
 const initialState=()=>initializeProducts(seed,initial);
 const snaps=(at,season,rows)=>Object.fromEntries(['AP','NA','EU'].map(s=>[s,{at,season,rows:rows[s]??[],totalPages:100}]));
 const tw=seed.members.filter(m=>m.country==='TW').slice(0,10);

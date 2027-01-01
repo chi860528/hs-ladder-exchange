@@ -4,8 +4,8 @@ import {freshQuote,price,quoteForInstrument,newLedger} from "./ledger.mjs";
 import {marketQuoteV12} from "./flow.mjs";
 import {newInverse} from "./inverse.mjs";
 import {projectMarket} from "./execution.mjs";
-import worker from "../worker/index.js";
-import {readFileSync} from "node:fs";
+import worker from "../scripts/test-worker.mjs";
+import {readLocalPage} from "./views/local-pages.mjs";
 const now=Date.now(),s=newRegions(),mk=(region,rank,at=now,season=158)=>({region,rank,observedAt:at,season,foundPage:Math.ceil(rank/25)});
 let q=composeRegional(s,{AP:mk("AP",20),US:mk("US",100)},{now});assert.equal(q.fundamentalPrice,price(20));assert.equal(q.includedRegions.length,2);assert(freshQuote(q,now));
 let q2=composeRegional(s,{AP:mk("AP",10,now+1),US:mk("US",100,now+1)},{now:now+1});assert(Math.abs(q2.fundamentalPrice-price(20)*(price(10)/price(20)+1)/2)<1e-10);
@@ -19,5 +19,5 @@ let exact=processRegional(s,"US",{ok:true,data:{region:"US",seasonId:158,rows:[{
 assert.equal(validateRegionState(s),s);
 globalThis.fetch=async url=>{const u=new URL(url),r=u.searchParams.get("region"),page=+u.searchParams.get("page");return new Response(JSON.stringify({region:r,seasonId:158,leaderboard:{rows:[{rank:(page-1)*25+1,accountid:page===2?"Nagitololz":"Other"}],pagination:{totalSize:100,totalPages:4}}}))};
 for(const region of ["US","EU"]){let r=await worker.fetch(new Request("https://test.local/api/stock/nagitololz?region="+region+"&hint=2"));assert(r.ok);let d=await r.json();assert.equal(d.region,region);assert.equal(d.rows[0].rank,26)}
-for(const path of ["quotes.html","trend.html","overlay.html"])new Function(readFileSync(new URL(path,import.meta.url),"utf8").match(/<script>([\s\S]+)<\/script>/)[1]);
+for(const path of ["quotes.html","trend.html","overlay.html"])new Function(readLocalPage(path).match(/<script>([\s\S]+)<\/script>/)[1]);
 console.log("PASS three-region exact lookup, equal relative returns, addition without jump, missing constituent freezes, progressive search, composite long/inverse response, UI scripts");

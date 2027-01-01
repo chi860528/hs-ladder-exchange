@@ -5,3 +5,21 @@ node_modules/
 .env.*
 .DS_Store
 .nagi-local/
+
+# Private transaction intent, including custom local data directories.
+nagi-market-transaction-v1.json
+nagi-market-transaction-v1.json.tmp
+nagi-independent-publish-v1.json*
+nagi-public-publish-key.txt*
+nagi-global-stock-publish-key.txt*
+nagi-holder-lookup-secret-v1.txt*
+nagi-viewer-client-id.txt*
+nagi-inverse-quotes-v1.json*
+nagi-regional-quotes-v1.json*
+twitch-*-multi.json*
+twitch-*-nagi2.json*
+twitch-*-support.json*
+.nagi-local-v34-preview/
+independent-host/dist/
+world-market-v1/dist/
+public/assets/avatar.png

@@ -1,8 +1,12 @@
 # 皓賢 NAGI｜爐石天梯交易所
 
-原始碼移植版（保留 A 深色終端、B 白底研究、C 排名追蹤）。非官方、無金錢交易。
+**V34.0.0 整合測試分支**　以 V33.14.0 的 `world-market-v1` 分支為基礎移植 [lamb-liver 的 PR #1](https://github.com/chi860528/hs-ladder-exchange/pull/1)。請先看 [變更清單與驗收方式](docs/v34-integration.md)。可用 Node.js 24 執行 `npm run verify:integration`。
 
-**隱私：** 內含使用者提供的 Discord 頭像及第三方排行的歷史快照，請先放入私人 GitHub 儲存庫。未經許可勿公開儲存庫或網站。來源為 Blizzard 官方排行榜與 hearthgg（亞服標準賽季 158，12/8–12/30 11:05，1,045 筆觀測）。實際場次未由排行 API 提供。
+根目錄是舊版行情模型的開發預覽，預設使用獨立的 `.nagi-local-v34-preview`。勿將 `NAGI_DATA_DIR` 指向主播資料。六檔全球行情程式在 [world-market-v1](world-market-v1/)。Windows 主播安裝包另外交付。
+
+本版預覽用 HS 字樣，沒有附加個人頭像及 PR 的歷史榜單樣本。未取得官方資料且沒有同頁快取時回傳 503。原有市場資料仍依原權限管理。
+
+以下記錄根目錄預覽工具的歷史使用方式，與全球站分開。非官方、無金錢交易。
 
 ## 本機
 Node.js 22+，不需要相依套件即可執行或測試：
@@ -12,12 +16,16 @@ npm run dev
 ```
 預設在本機 http://127.0.0.1:4173。單股路徑 /stock/Nagitololz，三個版面以 ?view=terminal、?view=research、?view=rank 切換。
 
+維護者與 coding agent：請閱讀[架構重構交接、相容契約與測試重現](docs/refactor-handoff.md)，再修改核心估值、持久化、行情或公開同步。
+
 ## GitHub + Cloudflare Worker（保留每分鐘即時更新）
 1. 在自己的 GitHub 帳戶建立私人 repository，上傳本目錄內容。
 2. 在自己的 Cloudflare 帳戶中安裝並登入 Wrangler，或於 Workers & Pages 連接上述私有 GitHub repo。
 3. 例如執行 `npm install --save-dev wrangler` 並提交 lockfile。部署前確認存取控制。如需對外開放，先取得頭像及資料使用的許可；否則使用受 Cloudflare Access 保護的自訂網域，勿啟用公共 workers.dev。
 4. `wrangler.jsonc` 已預設 workers_dev=false，以免意外變成公開站點。設定保護的路由及自訂網域後再部署。
 5. 使用 Cloudflare Workers Builds 連接 GitHub 可於推送後自動部署。參考 https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/
+
+Worker 的 HTML、CSS、JavaScript 與圖片位於 `public/`；本機 `npm run dev` 透過 Node 靜態資源轉接器使用同一套路由。部署使用 `wrangler.jsonc` 的 `ASSETS` 綁定，維持原有受保護的網域及 `workers_dev: false`，不需把頁面重新內嵌進 Worker 程式碼。
 
 GitHub Pages 只能執行靜態前端，不會執行 Worker 的 /api 路由，而且 Pages 多數方案的網站是公開的。不要直接將本目錄交給 GitHub Pages 當成可用的即時版；需要另行架設後端及調整跨來源存取。
 

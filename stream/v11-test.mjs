@@ -5,7 +5,7 @@ import {appendReset,confirmStance} from "./sentiment.mjs";
 import {purchaseFlow,marketQuoteV11,BUY_FLOW_HALF_LIFE} from "./flow.mjs";
 import {projectMarket,completeClaim,executeSwitch} from "./execution.mjs";
 import {planSwitch} from "./positions.mjs";
-import {readFileSync} from "node:fs";
+import {readLocalPage} from "./views/local-pages.mjs";
 const now=Date.parse("2026-12-30T23:00:00+08:00"),raw={region:"AP",player:"Nagitololz",rank:19,season:158,observedAt:now,isFallback:false},cfg={broadcasterId:"123",rewardUnits:{a:1000,b:10,c:1000},rewardProducts:{a:"long",b:"long",c:"inverse"},sentiment:true};
 let l={...newLedger(),broadcasterId:"123",rewardUnits:cfg.rewardUnits,rewardProducts:cfg.rewardProducts,importedRewards:[]};
 appendReset(l,{id:"initial000000000000",reason:"test",kind:"initial",at:now});
@@ -22,5 +22,5 @@ buy("opposite","2","c");assert(q.market.crowd.flowAdjustment<pf);assert.equal(q.
 const active=structuredClone(l),old=projectMarket(active,raw,null,newInverse(),{model:"v10",now});const newModel=projectMarket(active,raw,old.quote,old.state,{model:"v11",now:now+1});assert(newModel.quote.market.modelChangedToday);assert.equal(newModel.quote.market.crowd.accounts,old.quote.market.crowd.accounts);assert.equal(newModel.quote.market.crowd.epochId,old.quote.market.crowd.epochId);
 const preserved=JSON.stringify(l.events);appendReset(l,{id:"manual000000000000",reason:"patch",at:now+1});const zero=marketQuoteV11(l,raw,now+1);assert.equal(zero.crowd.adjustment,0);assert.equal(zero.crowd.flow.claims,0);assert.equal(JSON.stringify(l.events),preserved);
 confirmStance(l,{id:"confirm000000000000",uid:"1",now:now+2});assert.equal(marketQuoteV11(l,raw,now+2).crowd.flowAdjustment,0);
-for(const file of ["quotes.html","trend.html"])new Function(readFileSync(new URL(file,import.meta.url),"utf8").match(/<script>([\s\S]+)<\/script>/)[1]);
+for(const file of ["quotes.html","trend.html"])new Function(readLocalPage(file).match(/<script>([\s\S]+)<\/script>/)[1]);
 console.log("PASS V11: new and repeat 1000/10 same-side buys increase price, 0% new reference, negative buy flow, decayed raw weight, switch/reconfirm no extra flow, duplicate and reset safety, same epoch upgrade, UI syntax");

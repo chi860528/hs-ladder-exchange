@@ -1,12 +1,13 @@
-import {activeLots} from "./positions.mjs";
-import {price,entryInstrument} from "./ledger.mjs";
+import {activeLots} from "./lots.mjs";
+import {price} from "./quote.mjs";
+import {entryInstrument,entryUnits} from "./ledger-core.mjs";
 // Fixed observation claims, not money, prizes or transferable positions.
 // Historic claims are not replayed into prices. New completed claims and active switched lots count; historical redemptions are not replayed.
 export function participation(ledger,season) {
  const accounts=new Map();
  for(const e of activeLots(ledger)){
   if(e.state!=="granted"||e.reference?.season!==season||e.sentimentEligible!==true)continue;
-  const u=Number.isSafeInteger(e.units)&&e.units>0?e.units:1;
+  const u=entryUnits(e);
   const a=accounts.get(e.uid)||{long:0,inverse:0};a[entryInstrument(e)]+=u;accounts.set(e.uid,a);
  }
  let long=0,inverse=0;
