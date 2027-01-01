@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import {mkdtempSync,readFileSync,writeFileSync,readdirSync,rmSync,existsSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createStore} from "./store.mjs";
+import {createTwitchAuth} from "./twitch-auth.mjs";
+import {createTwitchServer} from "./twitch-server.mjs";
+import {createPublicSync} from "./public-sync.mjs";
+import {once} from "node:events";
+import http from "node:http";
+const dir=mkdtempSync(join(tmpdir(),"hs-host-test-"));
+try{
+ const store=createStore(dir),first=store.readInitialState();
+ assert.equal(first.connection,"尚未授權 Twitch");assert.equal(first.holderSecret.length,32);assert.equal(first.regions.trackers.US.hint,20);
+ assert(!store.hasLedger());assert.equal(first.regions.naHintV14,true);
+ store.saveInverse(first.inverseState);store.saveRegions(first.regions);
+ const l=store.loadLedger("123",{abc:10},{abc:"long"});
+ assert(store.hasLedger());assert.equal(l.broadcasterId,"123");assert.equal(l.rewardUnits.abc,10);
+ assert.throws(()=>store.loadLedger("456",{abc:10},{abc:"long"}),/授權頻道不符/);
+ assert.throws(()=>store.loadLedger("123",{abc:20},{abc:"long"}),/股數或商品不符/);
+ store.backupLedger("test",42);assert(existsSync(join(dir,"twitch-123-multi.json.test-42.bak")));
+ store.savePublicKey("A".repeat(43));store.saveViewerClientId("B".repeat(16));
+ const restored=createStore(dir).readInitialState();
+ assert.deepEqual(restored.ledger,l);assert.deepEqual(restored.holderSecret,first.holderSecret);assert.equal(restored.publicKey,"A".repeat(43));assert.equal(restored.viewerClientId,"B".repeat(16));
+ assert(readdirSync(dir).some(f=>f.startsWith("nagi-inverse-quotes-v1.json.before-v26-")));
+ assert(!readdirSync(dir).some(f=>f.endsWith(".tmp")));
+ // Damaged archive fails closed (not overwritten).
+ writeFileSync(join(dir,"nagi-inverse-quotes-v1.json"),"invalid");
+ assert.throws(()=>createStore(dir).readInitialState(),/反1行情紀錄異常/);assert.equal(readFileSync(join(dir,"nagi-inverse-quotes-v1.json"),"utf8"),"invalid");
+
+ const redirect="http://localhost:8789/oauth/callback",id="A".repeat(16);
+ const res=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json"}});
+ const valid={client_id:id,login:"linheng0310",user_id:"123",scopes:["channel:read:redemptions"],expires_in:3600};
+ let oldInvalid=false,refreshes=0,release;
+ const deferred=new Promise(resolve=>release=resolve);
+ const auth=createTwitchAuth({redirect,fetchFn:async(url,opts)=>{
+  if(url.endsWith("/token")){
+   if(opts.body.get("grant_type")==="refresh_token"){refreshes++;await deferred;return res({access_token:"new",refresh_token:"ref2"})}
+   return res({access_token:"old",refresh_token:"ref"});
+  }
+  if(url.endsWith("/validate"))return oldInvalid&&opts.headers.Authorization==="OAuth old"?res({},401):res(valid);
+  throw Error("unexpected URL");
+ }});
+ const target=new URL(auth.begin(id)),state=target.searchParams.get("state");
+ assert.equal(target.searchParams.get("code_challenge_method"),"S256");
+ assert.equal(auth.consumeCallback(new URL(redirect+"?state=bad")).error,"授權已逾時或不符，請重新開始。");
+ const a=auth.consumeCallback(new URL(redirect+"?state="+state+"&code=synthetic"));
+ assert.equal((await auth.completeCallback(a)).user_id,"123");assert(auth.hasToken());auth.establishAdmin(a.generation);assert(auth.getSession());
+ oldInvalid=true;const p1=auth.ensureToken(),p2=auth.ensureToken();await new Promise(resolve=>setImmediate(resolve));assert.equal(refreshes,1);
+ // Reauthorization during an old in-flight refresh cannot install stale tokens.
+ auth.begin("Z".repeat(16));release();const failures=await Promise.allSettled([p1,p2]);assert(failures.every(x=>x.status==="rejected"));assert(!auth.hasToken());assert(!auth.getSession());
+
+ // A sync in flight must not produce holder payload or overwrite state after pause.
+ let finishPublish,fetches=0,savedKey;
+ const q={season:158,observedAt:Date.now(),quoteAt:Date.now(),market:{price:100},inverse:{price:100,seriesId:"series"}};
+ const initial={publicKey:"B".repeat(43),holderSecret:first.holderSecret,viewerClientId:"C".repeat(16)};
+ const sync=createPublicSync({store:{savePublicKey:key=>savedKey=key},initial,engine:{getSnapshot:()=>({ledger:{events:{}},q,inverseState:{points:[]},regions:first.regions})},fetchFn:async()=>{fetches++;return new Promise(resolve=>finishPublish=resolve)}});
+ const pending=sync.publish();assert.equal(fetches,1);sync.pause();finishPublish(res({}));await pending;assert.equal(fetches,1);assert.equal(savedKey,"");assert.equal(sync.getStatus(),"已停止公開同步");
+
+ // Actual HTTP routes use an isolated store, with no market timers or external Twitch requests.
+ const httpDir=join(dir,"http"),app=createTwitchServer({dir:httpDir,fetchFn:async()=>{throw Error("unexpected external fetch")}});
+ app.server.listen(0,"127.0.0.1");await once(app.server,"listening");
+ const address="http://127.0.0.1:"+app.server.address().port;
+ try{
+  const get=(path,opts={})=>new Promise((resolve,reject)=>{const r=http.request(address+path,{method:opts.method||"GET",headers:{host:"localhost:8789",...opts.headers}},response=>{const chunks=[];response.on("data",c=>chunks.push(c));response.on("end",()=>resolve(new Response(Buffer.concat(chunks),{status:response.statusCode,headers:response.headers})))});r.on("error",reject);r.end(opts.body?.toString())});
+  const home=await get("/");assert.equal(home.status,200);assert.equal(home.headers.get("cache-control"),"no-store");const html=await home.text();
+  assert(html.includes('gap:12px 16px'));assert(html.includes('class="pair-actions"'));assert(html.includes("api/sync-status"));
+  assert(html.indexOf("皓賢／反1 雙向行情")<html.indexOf("Client ID（公開識別碼）"));
+  const key=html.match(/name="key" value="([^"]+)"/)[1];
+  assert.equal((await get("/admin")).status,403);
+  assert.equal((await get("/admin/switch",{method:"POST"})).status,403);
+  const bad=await get("/",{headers:{host:"bad"}});assert.equal(bad.status,400);
+  const blocked=await get("/public-pair",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",origin:"http://evil.example","sec-fetch-site":"cross-site"},body:new URLSearchParams({key,publishKey:"D".repeat(43)})});assert.equal(blocked.status,400);
+  assert.deepEqual(await (await get("/api/sync-status")).json(),{status:"尚未配對，不對外傳送"});
+  const authPage=await get("/authorize",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",origin:"http://localhost:8789"},body:new URLSearchParams({key,client:id})});assert.equal(authPage.status,200);assert((await authPage.text()).includes("前往 Twitch 官方授權"));
+  assert.equal((await get("/oauth/callback?state=bad")).status,400);
+ }finally{app.stopTimers();app.server.close();await once(app.server,"close")}
+ console.log("PASS Twitch host: atomic file formats/backup/restart/error protection, stale OAuth refresh, paused sync, real local HTTP and CSRF/auth guards");
+}finally{rmSync(dir,{recursive:true,force:true})}
