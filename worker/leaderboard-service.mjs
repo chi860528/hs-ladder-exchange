@@ -1,4 +1,5 @@
-import {result,validRegion,validPage,validSeason} from "./http.mjs";
+import {result} from "./http.mjs";
+import {validRegion,validPage,validSeason,rankInPage} from "./leaderboard-page.mjs";
 import {SEED} from "./seeds.mjs";
 const TTL=20000,MAX_ENTRIES=100;
 
@@ -7,7 +8,7 @@ export function validateBlizzardPayload(d,{region,page,season,age,now}){
  if(d.region!==region||!Number.isSafeInteger(d.seasonId)||(season&&d.seasonId!==Number(season))||!Array.isArray(lb?.rows)||!lb.rows.length)throw Error("官方回傳的區域、賽季或名單未通過檢查");
  const rows=lb.rows.filter(r=>Number.isSafeInteger(r.rank)&&r.rank>0&&typeof r.accountid==="string").map(r=>({rank:r.rank,accountid:r.accountid}));
  if(!rows.length||!Number.isSafeInteger(lb.pagination?.totalPages)||!Number.isSafeInteger(lb.pagination?.totalSize))throw Error("排行榜欄位異常");
- if(rows.some(r=>r.rank<(page-1)*25+1||r.rank>page*25))throw Error("頁碼與排名不一致");
+ if(rows.some(r=>!rankInPage(r.rank,page)))throw Error("頁碼與排名不一致");
  if(age!=null&&age>300)throw Error("來源回傳過期快取（"+age+" 秒）");
  return {region,seasonId:d.seasonId,rows,totalPages:lb.pagination.totalPages,totalSize:lb.pagination.totalSize,observedAt:now,age:isNaN(age)?null:age,isFallback:false};
 }

@@ -3,7 +3,8 @@ import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync} from "node:f
 import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash,randomUUID} from "node:crypto";
-import worker from "../worker/index.js";
+import {fetchLeaderboard} from "../worker/leaderboard-service.mjs";
+import {locatePlayerByQuery} from "../worker/player-locator.mjs";
 import {freshQuote} from "./quote.mjs";
 import {newLedger,ingest,settleAwaiting} from "./ledger-core.mjs";
 import {snapshot} from "./ledger-snapshot.mjs";
@@ -17,7 +18,7 @@ const save=()=>{let tmp=file+".tmp";writeFileSync(tmp,JSON.stringify(ledger,null
 let q=demo?{region:"AP",player:"Nagitololz",season:158,rank:26,observedAt:Date.now(),isFallback:false}:null,connection=demo?"DEMO · 不扣實際點數":"等待 Streamer.bot",hint=2;
 let busy=false;
 async function poll(){if(busy||demo)return;busy=true;try{
- const res=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await res.json();
+ const res=await locatePlayerByQuery({hint},fetchLeaderboard),d=res.data;
  if(res.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){let n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){q=n;hint=d.foundPage||hint;if(settleAwaiting(ledger,q))save()}}
  }catch{ /* retain only last verified quote; snapshots mark it stale */ }finally{busy=false}}
 if(!demo){poll();setInterval(poll,60000)}

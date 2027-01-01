@@ -1,5 +1,6 @@
 import {price} from "./quote.mjs";
-export const REGIONS=["AP","US","EU"];
+import {REGIONS,PAGE_SIZE,PLAYER} from "../worker/leaderboard-page.mjs";
+export {REGIONS};
 export const newRegions=()=>({version:1,trackers:Object.fromEntries(REGIONS.map(r=>[r,{hint:r==="AP"?2:1,scanning:r!=="AP",status:"waiting",last:null,checkedPages:[]} ])),basket:null});
 export function validateRegionState(s){if(s?.version!==1||!s.trackers||REGIONS.some(r=>!s.trackers[r]||!Number.isSafeInteger(s.trackers[r].hint)||s.trackers[r].hint<1))throw Error("三區資料格式異常");if(s.basket&&(!Number.isFinite(s.basket.baseValue)||s.basket.baseValue<=0||!Array.isArray(s.basket.members)||!s.basket.members.length||s.basket.members.some(r=>!REGIONS.includes(r)||!Number.isSafeInteger(s.basket.baseRanks?.[r])||s.basket.baseRanks[r]<=0)))throw Error("三區基準異常");return s}
 export function regionalStatus(state){
@@ -7,8 +8,8 @@ export function regionalStatus(state){
 }
 export function processRegional(state,region,res,now=Date.now()){
  const t=state.trackers[region],d=res?.data,rank=d?.rows?.[0]?.rank;
- const good=res?.ok&&!d?.isFallback&&d?.region===region&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"&&Number.isSafeInteger(rank)&&rank>0&&Number.isSafeInteger(d.seasonId)&&Number.isFinite(d.observedAt)&&now-d.observedAt>=-2000&&now-d.observedAt<=120000;
- if(good){const result={region,rank,season:d.seasonId,observedAt:d.observedAt,foundPage:d.foundPage||Math.ceil(rank/25)};t.last=result;t.hint=result.foundPage;t.scanning=false;t.status="found";t.checkedPages=[result.foundPage];t.totalPages=d.totalPages;return result}
+ const good=res?.ok&&!d?.isFallback&&d?.region===region&&d.rows?.length===1&&d.rows[0].accountid===PLAYER&&Number.isSafeInteger(rank)&&rank>0&&Number.isSafeInteger(d.seasonId)&&Number.isFinite(d.observedAt)&&now-d.observedAt>=-2000&&now-d.observedAt<=120000;
+ if(good){const result={region,rank,season:d.seasonId,observedAt:d.observedAt,foundPage:d.foundPage||Math.ceil(rank/PAGE_SIZE)};t.last=result;t.hint=result.foundPage;t.scanning=false;t.status="found";t.checkedPages=[result.foundPage];t.totalPages=d.totalPages;return result}
  if(res?.status===404&&d?.region===region&&Array.isArray(d.checkedPages)&&d.checkedPages.length&&Number.isSafeInteger(d.totalPages)){
   t.status="notFound";t.checkedPages=d.checkedPages;t.totalPages=d.totalPages;
   // Progressively examine a bounded set rather than pretend a few pages imply absence from the whole region.

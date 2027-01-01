@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {randomBytes} from "node:crypto";
-import worker from "../worker/index.js";
+import {fetchLeaderboard} from "../worker/leaderboard-service.mjs";
 import {holderCode} from "./holder-crypto.mjs";
 import {marketReadModel} from "./market-read-model.mjs";
 import {freshQuote} from "./quote.mjs";
@@ -22,7 +22,7 @@ import {reply,jump,validHost,form,adminSession,isAdminCurrent,requireAdmin} from
 import {renderStatusPage,renderOAuthPage} from "./views/status-page.mjs";
 
 const home=dirname(fileURLToPath(import.meta.url));
-export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>fetch(...args),marketWorker=worker,clock=Date.now}={}){
+export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>fetch(...args),marketWorker=fetchLeaderboard,clock=Date.now}={}){
  const host="127.0.0.1",origin="http://localhost:"+port,redirect=origin+"/oauth/callback";
  const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8"),trendHtml=readFileSync(resolve(home,"trend.html"),"utf8");
  const store=createStore(dir,{clock}),initial=store.readInitialState(),holderSecret=initial.holderSecret;
