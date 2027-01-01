@@ -33,22 +33,25 @@ function setup(t){
   assert.equal(r.status,200);
   const set=r.headers.get('set-cookie'),data=await r.json();
   assert.match(set,/^__Host-/);
-  for(const flag of ['Secure','HttpOnly','SameSite=Strict','Path=/','Max-Age=900'])assert.ok(set.split(/;\s*/).includes(flag),flag);
+  for(const flag of ['Secure','HttpOnly','SameSite=Strict','Path=/','Max-Age=86400'])assert.ok(set.split(/;\s*/).includes(flag),flag);
   assert.doesNotMatch(set,/;\s*domain=/i);
   assert.doesNotMatch(JSON.stringify(data),/synthetic-access|"token"/);
   assert.ok(data.paperSession.nonce);
-  assert.equal(data.paperSession.expiresAt,now+900000);
+  assert.equal(data.paperSession.expiresAt,now+86_400_000);
   assert.equal(data.expectLegacy,false);
   return {data,headers:{cookie:set.split(';')[0],'x-holder-session':data.paperSession.nonce}};
  }
  return {post,login,credentials,account,reads,advance:ms=>now+=ms,authCount:()=>authorizations};
 }
 
-test('return to holdings uses the same session and original deadline without another Twitch exchange',async t=>{
+test('browser holdings resume after 15 minutes and across midnight, expiring exactly 24 hours after login',async t=>{
  const f=setup(t),{data,headers}=await f.login(),{cookie}=headers;
  assert.equal((await (await f.post('session')).json()).paperSession,null);
- for(const delta of [60000,839999]){
-  f.advance(delta);
+ const checkpoints=[60_000,900_000,900_001,13*3_600_000,86_399_999];
+ let elapsed=0;
+ for(const point of checkpoints){
+  f.advance(point-elapsed);
+  elapsed=point;
   const r=await f.post('session',{cookie:'other=1; '+cookie});
   assert.equal(r.status,200);
   assert.match(r.headers.get('cache-control'),/no-store/);
@@ -57,8 +60,8 @@ test('return to holdings uses the same session and original deadline without ano
   assert.equal((await f.account(headers)).status,200);
  }
  assert.equal(f.authCount(),1);
- assert.equal(f.reads.length,2);
- assert.equal(f.reads[0],f.reads[1]);
+ assert.equal(f.reads.length,checkpoints.length);
+ assert.equal(new Set(f.reads).size,1);
  f.advance(1);
  assert.equal((await (await f.post('session',{cookie})).json()).paperSession,null);
  assert.equal((await f.account(headers)).status,401);
@@ -77,6 +80,7 @@ test('a new login invalidates the previous tab’s nonce, and logout expires the
  for(const p of ['login','session','logout'])assert.equal((await f.post(p,foreign,f.credentials)).status,403);
  assert.equal(f.authCount(),2);
  assert.equal((await f.account(foreign)).status,403);
+ f.advance(23*3_600_000);
  const stale=await f.post('logout',{...a.headers,cookie});
  assert.equal(stale.status,409);
  assert.equal(stale.headers.get('set-cookie'),null);
@@ -97,4 +101,7 @@ test('existing bearer clients remain independent of browser sessions',async t=>{
  const [name,credential]=headers.cookie.split('=');
  assert.equal((await f.account({authorization:'Bearer '+credential})).status,401);
  assert.equal((await (await f.post('session',{cookie:name+'='+token})).json()).paperSession,null);
+ f.advance(900_000);
+ assert.equal((await f.account({authorization:'Bearer '+token})).status,401);
+ assert.equal((await f.account(headers)).status,200);
 });
