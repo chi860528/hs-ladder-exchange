@@ -1,8 +1,15 @@
 # 皓賢 NAGI｜爐石天梯交易所
 
-原始碼移植版（保留 A 深色終端、B 白底研究、C 排名追蹤）。非官方、無金錢交易。
+**V34.1.0**　[正式站](https://hs-global-indices.chi860528.workers.dev/) · [正式站版本](https://hs-global-indices.chi860528.workers.dev/api/release) · [六檔 OBS 雙欄 490 × 183](https://hs-global-indices.chi860528.workers.dev/overlay?layout=grid) · [發布與驗收](docs/release.md)
 
-**隱私：** 內含使用者提供的 Discord 頭像及第三方排行的歷史快照，請先放入私人 GitHub 儲存庫。未經許可勿公開儲存庫或網站。來源為 Blizzard 官方排行榜與 hearthgg（亞服標準賽季 158，12/8–12/30 11:05，1,045 筆觀測）。實際場次未由排行 API 提供。
+主線為 `main`。Cloudflare 從 `world-market-v1` 分支發布 [全球站](world-market-v1/)。以 V33.14.0 為基礎整合 [lamb-liver 的重構](docs/v34-integration.md)。Node.js 24 可執行 `npm run verify:integration`。
+
+Windows 主播端與全球站共用[六檔 OBS 模板](world-market-v1/worker/ticker.html)。Windows 安裝包另行交付。根目錄的 [行情核心](stream/market-core.mjs) 與主播版共用，開發預覽的帳本和舊版看板只供測試，使用獨立的 `.nagi-local-v34-preview`，勿指向主播資料。
+
+非官方模擬交易所，無金錢交易。
+
+<details>
+<summary>歷史工具與舊版操作說明</summary>
 
 ## 本機
 Node.js 22+，不需要相依套件即可執行或測試：
@@ -12,12 +19,16 @@ npm run dev
 ```
 預設在本機 http://127.0.0.1:4173。單股路徑 /stock/Nagitololz，三個版面以 ?view=terminal、?view=research、?view=rank 切換。
 
+維護者與 coding agent：請閱讀[架構重構交接、相容契約與測試重現](docs/refactor-handoff.md)，再修改核心估值、持久化、行情或公開同步。
+
 ## GitHub + Cloudflare Worker（保留每分鐘即時更新）
 1. 在自己的 GitHub 帳戶建立私人 repository，上傳本目錄內容。
 2. 在自己的 Cloudflare 帳戶中安裝並登入 Wrangler，或於 Workers & Pages 連接上述私有 GitHub repo。
 3. 例如執行 `npm install --save-dev wrangler` 並提交 lockfile。部署前確認存取控制。如需對外開放，先取得頭像及資料使用的許可；否則使用受 Cloudflare Access 保護的自訂網域，勿啟用公共 workers.dev。
 4. `wrangler.jsonc` 已預設 workers_dev=false，以免意外變成公開站點。設定保護的路由及自訂網域後再部署。
 5. 使用 Cloudflare Workers Builds 連接 GitHub 可於推送後自動部署。參考 https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/
+
+Worker 的 HTML、CSS、JavaScript 與圖片位於 `public/`；本機 `npm run dev` 透過 Node 靜態資源轉接器使用同一套路由。部署使用 `wrangler.jsonc` 的 `ASSETS` 綁定，維持原有受保護的網域及 `workers_dev: false`，不需把頁面重新內嵌進 Worker 程式碼。
 
 GitHub Pages 只能執行靜態前端，不會執行 Worker 的 /api 路由，而且 Pages 多數方案的網站是公開的。不要直接將本目錄交給 GitHub Pages 當成可用的即時版；需要另行架設後端及調整跨來源存取。
 
@@ -245,3 +256,5 @@ V22.1 僅修正 /quotes 的人氣欄位、說明與版號，不更改 V22 計價
 - 每人可查看當期、累計模擬已實現及未實現損益，與歷史月結。收益率分母為可比較的期初市值／各次建倉基準（含換倉建倉），不是現金報酬；缺行情或舊基準不可比較會標記未能估值，不填零。月結資料與原始持倉分開，按舊收盤時間重建，不會被之後認股回填。
 - 月結不會退還、增發或扣除 Twitch 點數，不會發放獎品或可交換的虛擬幣。既有私有名冊、Twitch 登入、配對碼和公開唯讀行情連結不變。
 - 請在第一次新賽季有效報價出現前升級。先暫停兌換、關閉舊 CMD、解壓新版本，啟動後使用既有 Client ID 重新授權、勾選六個獎勵並開始監聽。自動保留第一次升級前行情檔備份。不要同時運行兩個版本；不要刪除舊資料目錄。
+
+</details>

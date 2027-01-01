@@ -1,0 +1,153 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>爐石全球交易所｜六檔即時報價</title><style>
+:root{color-scheme:dark;--up:#ff627b;--down:#36cda4;--neutral:#bbc9d8;font-family:system-ui,"Noto Sans TC",sans-serif}*{box-sizing:border-box}body{margin:0;background:transparent;color:#f2f5f9}.row{width:245px;max-width:100%;background:#222a35eF;border-radius:8px;overflow:hidden}.cell{height:61px;display:grid;grid-template-columns:max-content minmax(0,52px) minmax(0,1fr);align-items:center;padding:5px 7px;gap:4px;border-bottom:1px solid #ffffff21}.cell:last-child{border:0}.row.with-spark{width:300px}.cell.no-spark{grid-template-columns:max-content minmax(0,1fr);gap:5px}.cell.no-spark .spark{display:none}.label{font-size:15px;font-weight:750;white-space:nowrap}.clock{font-size:10px;color:#b5c1d0;white-space:nowrap;margin-top:3px}.right{min-width:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.price{font-size:25px;font-weight:760;line-height:1.12}.price.wide{font-size:18px}.change.wide{font-size:9px}.change{font-size:11px;font-weight:650;margin-top:4px}.spark{width:100%;height:32px;display:block}.arrow{display:inline-block;min-width:12px;margin-left:3px;font-size:12px}.up{color:var(--up)}.down{color:var(--down)}.neutral{color:var(--neutral)}.stale{opacity:.58}[hidden]{display:none!important}@media(max-width:230px){.cell{padding:5px 5px;gap:3px}.label{font-size:14px}.clock{font-size:9px}.price{font-size:22px}.price.wide{font-size:16px}.change{font-size:10px}.change.wide{font-size:8px}}
+
+body{overflow:hidden;background:transparent}.row{border-radius:9px;background:linear-gradient(112deg,#192738fa,#111c2bfa);box-shadow:inset 0 0 0 1px #ffffff21}
+.row.grid{width:490px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,61px);grid-auto-flow:column}
+.row.grid.with-spark{width:600px}.grid .cell:nth-child(-n+3){border-right:1px solid #53667866}.grid .cell:nth-child(3){border-bottom:0}
+.cell{height:61px;min-width:0;padding-inline:9px;gap:4px;border-bottom:1px solid #a5c5e326}
+.cell.no-spark{gap:2px}.label{font-weight:700;letter-spacing:.01em}.label::first-letter{color:#92c1ff}
+.cell:nth-child(n+4) .label::first-letter{color:#62d9ce}.clock{font-variant-numeric:tabular-nums;font-size:10.5px;letter-spacing:.015em;line-height:1.35}
+.price{letter-spacing:-.03em;font-weight:720}.change{margin-top:2px;line-height:1.2}.change .arrow:empty{display:none}
+.cell.trial .price{color:#e4eaf1;font-size:22px}.cell.trial .change{color:#ffce86;font-weight:700;letter-spacing:.07em}
+.cell.stale{opacity:.83}.cell.stale .price{color:#b5c6d6}.cell.stale .change{color:#ffd69a}
+@media(max-width:240px){.cell{padding-inline:5px}.clock{font-size:9px}.change{font-size:10px}.price{font-size:22px}}
+</style><body><div class="row"><section class="cell no-spark" id="long"><div><div class="label">● 皓賢<span id="srcMark" style="color:#8ecbc6;font-size:10px;margin-left:5px">連線中</span></div><div class="clock" id="longTime">NAGI · —</div></div><svg class="spark" id="longSpark" viewBox="0 0 100 38" aria-label="近期行情"></svg><div class="right"><div class="price neutral" id="longPrice">—</div><div class="change neutral"><span id="longDay">等待行情</span><span id="longArrow" class="arrow"></span></div></div></section><section class="cell no-spark" id="inverse"><div><div class="label">● 皓賢反1</div><div class="clock" id="inverseTime">NAGIR · —</div></div><svg class="spark" id="inverseSpark" viewBox="0 0 100 38" aria-label="近期行情"></svg><div class="right"><div class="price neutral" id="inversePrice">—</div><div class="change neutral"><span id="inverseDay">等待行情</span><span id="inverseArrow" class="arrow"></span></div></div></section><section class="cell no-spark" id="leveraged"><div><div class="label">● 皓賢正2</div><div class="clock" id="leveragedTime">NAGIL · —</div></div><svg class="spark" id="leveragedSpark" viewBox="0 0 100 38" aria-label="近期行情"></svg><div class="right"><div class="price neutral" id="leveragedPrice">—</div><div class="change neutral"><span id="leveragedDay">等待報價</span><span id="leveragedArrow" class="arrow"></span></div></div></section>
+<section class="cell no-spark" id="JS5"><div><div class="label">● 賊克股</div><div class="clock" id="JS5Time">JS5 · —</div></div><svg class="spark" id="JS5Spark" viewBox="0 0 100 38" aria-label="近期行情"></svg><div class="right"><div class="price neutral" id="JS5Price">—</div><div class="change neutral"><span id="JS5Day">等待行情</span><span id="JS5Arrow" class="arrow"></span></div></div></section>
+<section class="cell no-spark" id="SHAXY"><div><div class="label">● 薛喜股</div><div class="clock" id="SHAXYTime">SHAXY · —</div></div><svg class="spark" id="SHAXYSpark" viewBox="0 0 100 38" aria-label="近期行情"></svg><div class="right"><div class="price neutral" id="SHAXYPrice">—</div><div class="change neutral"><span id="SHAXYDay">等待行情</span><span id="SHAXYArrow" class="arrow"></span></div></div></section>
+<section class="cell no-spark" id="TW10"><div><div class="label">● 台灣 Top10</div><div class="clock" id="TW10Time">TW10 · —</div></div><svg class="spark" id="TW10Spark" viewBox="0 0 100 38" aria-label="近期行情"></svg><div class="right"><div class="price neutral" id="TW10Price">—</div><div class="change neutral"><span id="TW10Day">等待行情</span><span id="TW10Arrow" class="arrow"></span></div></div></section></div><script>
+const $=s=>document.getElementById(s),fmt=n=>Number.isFinite(n)?n.toFixed(2):"—",sg=n=>Number.isFinite(n)?(n>0?"+":"")+fmt(n):"—",cls=n=>n>0?"up":n<0?"down":"neutral",color=n=>n>0?"#ff627b":n<0?"#36cda4":"#bbc9d8",day=t=>Math.floor((t+28800000)/86400000);
+const params=new URLSearchParams(location.search),symbols=["long","inverse","leveraged"],extra=["JS5","SHAXY","TW10"];
+const aliases={long:"long",nagi:"long",inverse:"inverse",nagir:"inverse","nagi-r":"inverse",leveraged:"leveraged",nagi2:"leveraged",nagil:"leveraged",js5:"JS5",shaxy:"SHAXY",tw10:"TW10"};
+const key=String(params.get("instrument")||"").toLowerCase(),mode=Object.hasOwn(aliases,key)?aliases[key]:null;
+const group=params.get("view"),row=document.querySelector?.(".row");
+if(params.get("spark")==="line")row?.classList.add("with-spark");
+if(!mode&&!["extra","classic"].includes(group)&&params.get("layout")==="grid")row?.classList.add("grid");
+for(const id of [...symbols,...extra])$(id).hidden=mode?mode!==id:group==="classic"?extra.includes(id):group==="extra"?symbols.includes(id):false;
+const clock=t=>Number.isFinite(t)?new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(t)):"—";
+function el(tag,attrs,txt){let s=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))s.setAttribute(k,v);if(txt)s.textContent=txt;return s}
+function spark(id,pts,q,chg){const box=$(id+"Spark");box.replaceChildren();const arr=pts.filter(p=>p.season===q?.season&&day(p.t)===day(q?.quoteAt??q?.observedAt)&&Number.isFinite(p[id])&&(id!=="inverse"||p.seriesId===q?.inverse?.seriesId));const c=color(chg);const no=arr.length<2||params.get("spark")!=="line"||arr.every(p=>p[id]===arr[0]?.[id]);$(id).classList.toggle("no-spark",no);if(no)return;const vals=arr.map(p=>p[id]),lo=Math.min(...vals),hi=Math.max(...vals),span=Math.max(hi-lo,.02),coords=vals.map((v,i)=>[2+i*96/(vals.length-1),34-(v-lo+(span-(hi-lo))/2)*30/span]);box.append(el("polygon",{points:"2,37 "+coords.map(p=>p.join(",")).join(" ")+" 98,37",fill:c,opacity:.12}),el("polyline",{points:coords.map(p=>p.join(",")).join(" "),fill:"none",stroke:c,"stroke-width":2,"stroke-linejoin":"round"}))}
+function showQuote(id,v,chg,base,at,fresh,label,ticker){
+ const p=$(id+"Price"),c=$(id+"Day"),delta=fresh&&Number.isFinite(v)&&Number.isFinite(chg)&&Number.isFinite(base)?sg(v-base)+" ("+sg(chg)+"%)":null;
+ p.textContent=fmt(v);p.className="price "+cls(chg)+(p.textContent.length>9?" wide":"");c.textContent=label??delta??"漲跌待定";c.parentElement.className="change "+cls(chg)+(c.textContent.length>20?" wide":"");$(id+"Arrow").textContent=!label&&delta?(chg>0?"▲":chg<0?"▼":"–"):"";$(id+"Time").textContent=ticker+" · "+clock(at);$(id).classList.toggle("stale",!fresh);
+}
+function leveragedQuote(m,now=Date.now()){
+ // A pre-IPO indication or IPO reference is not a quote; only the formally listed series can appear.
+ const listed=m?.phase==="listed"&&m.seriesId==="NAGI2-IPO-2027",valid=listed&&["fresh","stale"].includes(m.status)&&Number.isFinite(m.price)&&m.price>0&&Number.isFinite(m.observedAt)&&m.observedAt>0&&m.observedAt<=now+120000;
+ if(!valid)return {v:null,chg:null,base:null,at:null,fresh:false,label:m?.phase==="pre-ipo"&&m?.status==="pending"?"尚未上市":listed?"等待正式行情":"報價待更新"};
+ const fresh=m.status==="fresh"&&now-m.observedAt<=8*60000,chg=Number.isFinite(m.pct)&&m.pct>-100?m.pct:null,base=chg===null?null:m.price/(1+chg/100),validBase=Number.isFinite(base)&&base>0;
+ return {v:m.price,chg:validBase?chg:null,base:validBase?base:null,at:m.observedAt,fresh,label:!fresh?"行情暫停":!validBase?"漲跌待定":null};
+}
+// Keep only a fully matched official 2x tick. A partial response can
+// label it historical for a short interval, never live alongside a newer spot.
+let lastLever=null,holdTimer=null;
+function holdLever(now,season){
+ if(!lastLever||season!==lastLever.season||!Number.isFinite(lastLever.at)||lastLever.at>now+10000||
+    day(now)!==day(lastLever.at)||seasonAt(now)!==lastLever.season)return false;
+ const end=Math.min(lastLever.at+100000,lastLever.anchor+480000,(day(lastLever.at)+1)*86400000-28800000);
+ if(now>=end)return false;
+ if(typeof setTimeout==="function"){
+  if(holdTimer!==null)clearTimeout(holdTimer);
+  holdTimer=setTimeout(()=>{
+   if($("leveragedDay").textContent==="末筆 · 待同步")
+    showQuote("leveraged",null,null,null,null,false,"報價待更新","NAGIL");
+   holdTimer=null;
+  },end-now);
+ }
+ showQuote("leveraged",lastLever.v,null,null,lastLever.at,false,"末筆 · 待同步","NAGIL");
+ return true;
+}
+function view(d){
+
+ if(d?.source!=="official-ladder-v1"||d.quote&&d.quote.source!=="official-ladder-v1")throw Error("source");
+ const q=d.quote,inv=q?.inverse;
+ const mark=$("srcMark"),region=q?.primaryRegion==="US"?"NA":q?.primaryRegion;
+ const rank=["AP","NA","EU"].includes(region)&&Number.isSafeInteger(q.rank)&&q.rank>0&&q.rank<10000?region+" #"+q.rank:"";
+ if(mark)mark.textContent=!d.fresh||!q?"待更新":rank?"已上市 "+rank:"已上市";
+ for(const [id,v,chg,base] of [["long",q?.market?.price,inv?.longDayChange,inv?.baseLong],["inverse",inv?.price,inv?.dayChange,inv?.basePrice]]){
+  const label=!d.fresh?(q?.continuity?.closes?.some(c=>c.season===q.season&&c.openedAt===null)?"等待新賽季":"行情暫停"):!Number.isFinite(v)?"暫無行情":inv?.newBase&&chg===0?(q?.continuity?.closes?.some(c=>c.nextSeason===q.season&&c.openedAt===q.quoteAt)?"月結續倉":"天梯基準"):null;
+  showQuote(id,v,chg,base,q?.quoteAt??q?.observedAt,!!d.fresh,label,id==="long"?"NAGI":"NAGIR");spark(id,d.points||[],q,chg);
+ }
+ const now=Date.now(),lev=d.nagi2;
+ const match=lev?.source==="official-ladder-v1"&&lev.observedAt===q?.quoteAt;
+ const m=leveragedQuote(match?lev:null,now);
+ if(lev?.phase==="pre-ipo"||lev?.phase==="listed"&&lev.seriesId!=="NAGI2-IPO-2027"||match&&m.v!==null&&!m.fresh||
+    q&&lastLever&&(q.season!==lastLever.season||day(q.quoteAt)!==day(lastLever.at)))lastLever=null;
+ if(match&&m.fresh&&Number.isFinite(m.v)&&Number.isSafeInteger(q?.observedAt)&&
+    q.observedAt>0&&q.observedAt<=m.at&&m.at<=now+10000&&(!lastLever||lastLever.at<=m.at))
+  lastLever={v:m.v,at:m.at,anchor:q.observedAt,season:q.season};
+ if(m.v!==null||!holdLever(now,q?.season??lastLever?.season))
+  showQuote("leveraged",m.v,m.chg,m.base,m.at,m.fresh,m.label,"NAGIL");
+ $("leveraged").classList.add("no-spark");$("leveragedSpark").replaceChildren();
+}
+let busy=false;
+async function refresh(){
+ if(busy)return;
+ busy=true;
+ try{
+  const r=await fetch("/api/ticker",{cache:"no-store",credentials:"omit",redirect:"error",...(typeof AbortSignal!=="undefined"&&AbortSignal.timeout?{signal:AbortSignal.timeout(8000)}:{})});
+  if(!r.ok)throw Error();
+  view(await r.json());
+ }catch{
+  if($("srcMark"))$("srcMark").textContent="未連線";
+  for(const id of symbols){
+   if(id==="leveraged"&&holdLever(Date.now(),lastLever?.season))continue;
+   $(id).classList.add("stale");$(id+"Price").textContent="—";$(id+"Time").textContent=({long:"NAGI",inverse:"NAGIR",leveraged:"NAGIL"})[id]+" · —";
+   $(id+"Day").textContent="行情未連線";$(id+"Arrow").textContent="";$(id+"Spark").replaceChildren();
+  }
+ }finally{busy=false}
+}
+// Extras are a separate read-only feed. No failure here can blank the core ticker.
+const goodPrice=x=>Number.isFinite(x)&&x>0;
+const quotedAt={};
+function extraWait(k,text){
+ $(k).classList.remove("trial");
+ showQuote(k,null,null,null,null,false,text,k);
+ $(k).classList.add("no-spark");$(k+"Spark").replaceChildren();
+}
+function seasonAt(t){
+ const d=new Date(t+28800000);
+ return 159+(d.getUTCFullYear()-2027)*12+d.getUTCMonth();
+}
+function paintProduct(k,data,now){
+ const p=data?.products?.[k],ladder=data?.ladderAt,asOf=data?.asOf;
+ const valid=t=>Number.isSafeInteger(t)&&t>0&&t<=now+10000&&now-t<=720000&&seasonAt(t)===seasonAt(now);
+ if(!p||p.symbol!==k||p.ladderAt!==ladder||!valid(ladder)||!valid(asOf)||ladder>asOf)return extraWait(k,"待更新");
+ if(p.phase==="pre-ipo"&&p.status==="pending"&&p.price===null&&p.listing===null&&p.at===null&&
+    p.asOf===ladder&&p.quoteSeason==null){
+  const ok=k==="TW10"?p.size===10&&p.selectionWaiting===true&&p.candidatesCurrent===true&&
+   p.candidateSeason===seasonAt(now)&&p.coverage===0&&Number.isInteger(p.candidateCount)&&p.candidateCount>=0&&p.candidateCount<10:
+   p.lookup===(k==="JS5"?"js5":"Shaxy")&&p.regions&&typeof p.regions==="object"&&!Array.isArray(p.regions)&&!Object.keys(p.regions).length;
+  if(!ok||quotedAt[k])return extraWait(k,"等待上市");
+  // Trial reference only. Do not turn it into a live price, return, or chart.
+  showQuote(k,100,null,null,ladder,true,"試撮基準",k);
+  $(k).classList.add("trial");$(k).classList.add("no-spark");$(k+"Spark").replaceChildren();return;
+ }
+ const l=p.listing;
+ if(p.phase!=="listed"||!Number.isSafeInteger(l?.at)||l.at<1||l.at>p.at||l.seriesId!==k+":"+l.at||
+    l.initialPrice!==100||!Number.isInteger(l.season)||l.season<159||l.season>seasonAt(now)||
+    p.quoteSeason!==seasonAt(now)||!goodPrice(p.price)||p.at!==p.asOf||p.at>asOf||p.at<ladder||!valid(p.at)||
+    !["active","partial"].includes(p.status))return extraWait(k,"行情暫停");
+ if(quotedAt[k]&&quotedAt[k]>p.at)return;
+ quotedAt[k]=p.at;
+ $(k).classList.remove("trial");
+ const pct=goodPrice(p.prevClose)?100*(p.price/p.prevClose-1):null;
+ showQuote(k,p.price,pct,p.prevClose,p.at,true,p.status==="partial"?"部分行情":null,k);
+ const pts=(Array.isArray(p.history)?p.history:[]).slice(-120).filter(x=>Number.isSafeInteger(x?.at)&&x.at>=l.at&&x.at<=p.at&&goodPrice(x.v))
+  .map(x=>({season:p.quoteSeason,t:x.at,[k]:x.v}));
+ spark(k,pts,{season:p.quoteSeason,quoteAt:p.at},pct);
+}
+let extraBusy=false;
+async function refreshExtra(){
+ if(extraBusy)return;
+ extraBusy=true;
+ try{
+  const res=await fetch("/api/products",{cache:"no-store",credentials:"omit",redirect:"error",...(typeof AbortSignal!=="undefined"&&AbortSignal.timeout?{signal:AbortSignal.timeout(8000)}:{})});
+  if(!res.ok)throw Error("extras");
+  const data=await res.json(),now=Date.now();
+  for(const k of extra)try{paintProduct(k,data,now)}catch{extraWait(k,"資料待確認")}
+ }catch{for(const k of extra)extraWait(k,"行情未連線")}
+ finally{extraBusy=false}
+}
+if(extra.some(id=>!$(id).hidden)){refreshExtra();setInterval(refreshExtra,15000)}
+if(symbols.some(id=>!$(id).hidden)){refresh();setInterval(refresh,5000)}
+</script></body></html>

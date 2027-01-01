@@ -1,0 +1,10 @@
+{
+  "name": "hs-global-indices",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"worker/*test*.mjs\""
+  },
+  "version": "34.1.0"
+}

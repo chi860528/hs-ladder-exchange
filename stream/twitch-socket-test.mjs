@@ -17,4 +17,38 @@ const next=sockets[1];await next.message(welcome("second"));assert(old.closed);a
 let s=snapshot(l,q);assert.equal(s.holders,3);assert.equal(s.units,3);
 next.close();assert.equal(gaps.length,1);assert([...timers].some(t=>t.ms===7000));assert.match(statuses.at(-1),/漏接/);
 const t=[...timers].find(t=>t.ms===7000);timers.delete(t);t.fn();await sockets[2].message(welcome("third"));assert.equal(submissions,4);assert.match(statuses.at(-1),/曾斷線/);manager.stop();assert.equal(timers.size,0);
+// The host may enter a failed storage state after a reconnect is queued.
+let enabled=true;
+const guarded=createSocketManager({
+ open:mock,config:()=>c,canRetry:()=>enabled,setTimer:timersAdd,clearTimer:t=>timers.delete(t),
+ subscribe:async req=>({...req,id:"s"+kinds.indexOf(req.type),status:"enabled"}),
+ onStatus:()=>{},onGap:()=>{},onEvent:()=>assert.fail("event after stop")
+});
+function queuedRetry(){
+ guarded.start();sockets.at(-1).onerror();
+ const retry=[...timers].find(t=>t.ms===7000);
+ assert(retry);return retry.fn;
+}
+const unhealthy=queuedRetry(),before=sockets.length;
+enabled=false;unhealthy();
+assert.equal(sockets.length,before);assert.equal(timers.size,0);
+guarded.start();assert.equal(sockets.length,before);
+enabled=true;
+const disabled=queuedRetry();
+guarded.stop();disabled();
+assert.equal(sockets.length,before+1);assert.equal(timers.size,0);
+const obsolete=queuedRetry();
+guarded.start();const live=sockets.at(-1);
+obsolete();assert(!live.closed);assert.equal(sockets.at(-1),live);
+await live.message(welcome("healthy"));await live.message(reconnect);
+const candidate=sockets.at(-1);assert.notEqual(candidate,live);
+enabled=false;
+await candidate.message(welcome("unhealthy"));
+assert(live.closed&&candidate.closed);assert.equal(timers.size,0);
+enabled=true;guarded.start();const previous=sockets.at(-1);
+await previous.message(welcome("restored"));
+enabled=false;await previous.message(reconnect);
+assert.equal(sockets.at(-1),previous);assert(previous.closed);assert.equal(timers.size,0);
+guarded.stop();
+console.log("PASS: queued retries and handoff respect stop/restart and storage health");
 console.log("PASS: old socket remains active during Twitch handoff; event before/during/after, duplicate across sockets, genuine outage flagged and fresh subscription");

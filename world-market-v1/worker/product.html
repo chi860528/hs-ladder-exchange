@@ -1,0 +1,127 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>上市商品｜爐石全球交易所</title><style>
+:root{color-scheme:dark;--bg:#172536;--surface:#202f42;--line:#303d4b;--text:#edf4f8;--muted:#9db2c5;--up:#ff627c;--down:#32d3ba;--cyan:#65bff2;--gold:#a9c9ef}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}main{max-width:1480px;margin:auto;padding:20px}header{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;color:var(--gold);font-weight:700;font-size:18px}.nav{display:flex;flex-wrap:wrap;gap:8px}a,button{color:var(--text);font:inherit;font-size:13px;cursor:pointer;background:#1c2734;border:1px solid var(--line);padding:8px 13px;border-radius:7px;text-decoration:none}a:hover,button.active,a.current{color:#9de0ff;border-color:var(--cyan);background:#203449}.stocknav{margin:18px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.stocknav a{text-align:center}.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}.quotehead{display:flex;gap:16px;padding:14px 18px;border-bottom:1px solid var(--line);justify-content:space-between;align-items:center}h1{font-size:19px;margin:0}small,.muted{color:var(--muted);font-size:12px}.quote{display:flex;gap:25px;padding:18px;align-items:center;flex-wrap:wrap}.price{font-size:48px;line-height:1.1;font-variant-numeric:tabular-nums;font-weight:700}.up{color:var(--up)}.down{color:var(--down)}.toolbar{display:flex;border-block:1px solid var(--line);gap:0}.toolbar button{border-radius:0;border:0;background:transparent;padding:13px 26px;border-bottom:3px solid transparent}.toolbar button.active{border-color:var(--cyan);background:#1c2b38;color:white}.body{padding:15px}.controls{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.chart{background:#11161e;border:1px solid var(--line);border-radius:6px;height:350px;position:relative}svg{width:100%;height:100%;display:block}svg text{fill:var(--muted);font-size:12px}.legend{font-size:12px;color:var(--muted);margin:8px 0}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:12px}.summary b{display:block;font-size:17px}.detail{margin-top:14px;padding:16px}.detail h2{font-size:16px;margin:0 0 10px}.rankgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.rankgrid div{padding:11px;border:1px solid var(--line);border-radius:7px}.rankgrid b{display:block;font-size:24px}.ref{margin-top:8px;padding:11px;background:#1c2734;border-left:3px solid var(--gold);font-size:13px;line-height:1.65}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:9px;text-align:left}.empty{color:var(--muted);padding:20px;text-align:center}.footer{color:var(--muted);font-size:12px;text-align:center;margin-top:18px}[hidden]{display:none!important}
+@media(max-width:680px){main{padding:10px}header{font-size:15px}.stocknav{grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}.stocknav a{padding:8px 5px;font-size:12px}.quotehead{padding:10px;align-items:flex-start}.quotehead h1{font-size:17px}.quote{padding:12px}.price{font-size:40px}.body{padding:9px}.toolbar button{flex:1;padding:11px 8px}.chart{height:265px}.rankgrid{gap:6px}.rankgrid div{padding:8px}.summary{gap:5px}.detail{padding:11px}}
+
+.trade-entry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0 14px;padding:0;align-items:stretch}.trade-entry[hidden]{display:none!important}.trade-entry a{display:flex;align-items:center;justify-content:center;min-width:0;min-height:42px;box-sizing:border-box;border:1px solid;border-radius:7px;text-decoration:none;font-size:14px;font-weight:700;text-align:center;padding:9px 10px}.trade-entry .trade-buy{color:#ff8293;background:#35212b;border-color:#9b4a60}.trade-entry .trade-sell{color:#53e0b4;background:#18352f;border-color:#368e76}.trade-entry small{grid-column:1/-1;text-align:center;color:#9db2c5;font-size:11px}.trade-entry a:focus-visible{outline:2px solid #65bff2;outline-offset:2px}@media(max-width:680px){.trade-entry{gap:6px;margin:8px 0 10px}.trade-entry a{min-height:42px;font-size:13px}}
+.trade-entry{padding:0 15px}
+header a.exchange-brand{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;min-width:0;color:#eef5ff;font-weight:700;font-size:18px;letter-spacing:.03em;text-decoration:none;white-space:normal;line-height:1.35}header a.exchange-brand .exchange-emblem{flex:none;height:34px;width:34px}header a.exchange-brand .exchange-words{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}header a.exchange-brand .exchange-words span{display:block;white-space:nowrap}header a.exchange-brand,.exchange-brand:hover,.exchange-brand:active,.exchange-brand:focus-visible,.exchange-brand span{text-decoration:none!important}.exchange-brand:hover .exchange-emblem{filter:brightness(1.22) drop-shadow(0 0 5px #80c8ff70)}.exchange-brand:hover .exchange-words,.exchange-brand:hover>span{color:#d5eaff}.exchange-brand{cursor:pointer}header a.exchange-brand:focus-visible{outline:2px solid #a9c9ef;outline-offset:5px;border-radius:3px}@media(max-width:620px){header a.exchange-brand{font-size:14px;gap:9px;flex-wrap:nowrap;align-items:center}header a.exchange-brand .exchange-emblem{height:29px;width:29px}header a.exchange-brand .exchange-words{flex-direction:column;align-items:flex-start;gap:2px}header a.exchange-brand .exchange-words span{white-space:normal;overflow-wrap:anywhere}}/*__PUBLIC_BOOK_CSS__*/
+#members .tw-candidates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px;margin:6px 0 12px}
+.tw-candidates article{min-width:0;background:#162637;border:1px solid #364b5d;border-radius:8px;padding:12px 14px}
+.tw-candidates b,.tw-candidates span{display:block;overflow-wrap:anywhere}
+.tw-candidates span{color:#b7cadb;font-size:14px;margin-top:5px}
+.tw-candidates b{color:#e3effc;font-size:16px}
+#ranks .tw-board b{font-variant-numeric:tabular-nums;line-height:1.5}
+#reference{line-height:1.8;text-wrap:pretty}
+#detailTitle{line-height:1.45;text-wrap:balance}
+.tw-update{color:#aac2d5;font-size:13px;margin:9px 0 0}
+@media(max-width:560px){#members .tw-candidates{grid-template-columns:minmax(0,1fr);gap:6px}.tw-candidates article{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 11px}.tw-candidates span{margin:0;text-align:right}.tw-candidates b{font-size:15px}}
+/*__SUPPORT_CSS__*/.product-support{padding:13px 15px;margin:12px 0;border:1px solid #40566e;border-radius:9px;background:#203145}.product-support h3{margin:0 0 10px;font-size:16px}.ps-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.ps-grid>div{background:#172738;border-radius:6px;padding:8px;min-width:0}.ps-grid small{display:block;color:#a7bfd3}.ps-grid b{display:block;font-size:18px;margin-top:4px}.ps-note{font-size:12px;color:#b1c5da;margin:8px 0 0;line-height:1.5}@media(max-width:680px){.ps-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Keep price and the current session visible before detailed controls. */
+main{padding:12px 18px 24px}
+main>header{padding:0 0 10px;gap:8px;border:0;align-items:center}
+main>header a.exchange-brand{margin:0;padding:0;border:0;background:transparent;font-size:16px}
+main>header>.row,.nav{align-items:center;gap:8px;display:flex}
+main>header>.row a,.nav a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:6px 12px!important;border-radius:7px;font-size:14px;color:#b9d6f4}
+.session-brief{background:#202f42;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px 20px;padding:12px 18px;border:1px solid #33465b;border-bottom:none;border-radius:9px 9px 0 0;flex-wrap:wrap}
+.session-brief h1{font-size:19px;line-height:1.3;margin:0;letter-spacing:.01em}
+.session-brief small{display:block;font-weight:500;margin-top:4px;font-size:12px;line-height:1.4;color:#aec1d5}
+.session-numbers{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.session-numbers .price{font-size:36px;font-weight:740;line-height:1.1;letter-spacing:-.025em}
+.session-numbers span{font-size:18px;font-weight:700}
+.session-brief[data-held] .session-numbers{opacity:.8}
+.session-brief[data-held] small{color:#edc388}
+.session-brief[data-held] .session-numbers>*{color:#d2dce5}
+@media(max-width:720px){
+ main{padding:8px 9px 17px}
+ main>header{gap:4px;flex-wrap:nowrap;padding-bottom:8px}
+ main>header a.exchange-brand{gap:6px;font-size:14px;flex-wrap:nowrap}
+ main>header a.exchange-brand .exchange-emblem{width:26px;height:26px}
+ main>header a.exchange-brand .exchange-words span:first-child{display:none}
+ main>header a.exchange-brand .exchange-words span:last-child{white-space:nowrap}
+ main>header>.row,.nav{gap:5px;flex-wrap:nowrap}
+ main>header>.row a,.nav a{font-size:12px;padding:6px 9px!important;white-space:nowrap;min-height:36px}
+ .session-brief{padding:10px 12px;gap:7px}
+ .session-brief h1{font-size:16px}
+ .session-brief small{font-size:11px}
+ .session-brief>div:first-child{display:flex;align-items:center;justify-content:space-between;width:100%;gap:5px;flex-wrap:wrap}
+ .session-brief small{margin:0}
+ .session-numbers .price{font-size:31px}
+ .session-numbers span{font-size:16px}
+}
+@media(max-width:345px){main>header a.exchange-brand .exchange-emblem{display:none}.session-numbers{gap:6px}.session-numbers span{font-size:14px}}
+
+.session-brief{border:0}
+.toolbar{background:#151c25}
+.toolbar button{font-weight:700;font-size:15px;padding:10px 20px}
+.body{padding:12px}
+.stocknav,.product-support,.public-book,.support-panel{margin-inline:15px}
+.quotehead{flex-wrap:wrap;gap:8px;border-block:1px solid var(--line);font-size:14px}
+.quotehead #note{display:block;margin-top:4px}
+.chart{height:clamp(260px,46vh,480px)}
+@media(min-width:780px){
+ .body{position:relative}
+ #quotecontrols{position:absolute;right:14px;top:-39px}
+ #quotecontrols button{padding:6px 12px;font-size:13px;min-height:33px}
+}
+@media(max-width:779px){
+ .body{padding:9px}
+ .chart{height:clamp(195px,34vh,310px)}
+ .toolbar button{flex:1;font-size:14px;padding:11px 5px}
+ .stocknav,.product-support,.public-book,.support-panel{margin-inline:10px}
+ .stocknav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .trade-entry{padding-inline:10px}
+ #quotecontrols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .quotehead{font-size:13px;padding:11px}
+ .summary b{font-size:14px}
+}
+@media(max-width:720px){
+ #kcontrols{overflow:auto;flex-wrap:nowrap;align-items:center;padding-bottom:4px}
+ #kcontrols>*{flex-shrink:0;white-space:nowrap}
+}
+</style></head><body><main><header><a class="exchange-brand" href="/" aria-label="爐石全球交易所首頁" title="返回交易所大廳"><svg class="exchange-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 31 9l3 14-10 11H12L2 23 5 9Z" fill="#263445" stroke="#e7b75d" stroke-width="2.2"/><path d="M18 6 27 11l3 10-8 9h-8l-8-9 3-10Z" fill="#123b63" stroke="#b9863a" stroke-width="1.5"/><path d="M25 13c-3.8-5.3-12.7-3.4-13.5 3.2-.8 6.6 6.1 10 10.7 6.8 3.3-2.3 2.4-7.3-.6-8.3-3-1-5.4 1.9-3.9 4.2" stroke="#8bd9ff" stroke-width="2.8" stroke-linecap="round"/><path d="m18 2 3 5-3 3-3-3Z" fill="#fbe2a0"/></svg><span class="exchange-words"><span>Hearthstone Global Exchange</span><span>爐石全球交易所</span></span></a><nav class="nav"><a href="/stocks">個股行情</a><a href="https://hs-global-indices.chi860528.workers.dev/holders">我的持股</a></nav></header><section class="panel"><div class="session-brief" id="sessionBrief"><div><h1 id="name">等待商品</h1><small id="briefTime">待新季有效排行</small></div><div class="session-numbers"><div id="price" class="price">—</div><span id="change">—</span></div></div><div class="toolbar"><button data-view="quote" class="active">即時分時走勢</button><button data-view="kline">K線分析</button></div><div class="body"><div class="controls" id="quotecontrols"><button data-range="1" class="active">當日</button><button data-range="5">五日</button><button data-range="15">15日</button></div><div class="controls" id="kcontrols" hidden><button data-min="5">5分</button><button data-min="15">15分</button><button data-min="60">60分</button><button data-min="1440" class="active">日K</button><button data-style="candle" class="active">K線</button><button data-style="line">折線</button><label style="color:#eac777"><input type="checkbox" data-ma="5" checked>MA5</label><label style="color:#78aaf5"><input type="checkbox" data-ma="10" checked>MA10</label><label style="color:#c19af2"><input type="checkbox" data-ma="20" checked>MA20</label></div><div class="chart"><svg id="chart"></svg></div><div class="summary" id="summary"></div><div class="legend" id="chartNote">建立有效參考價後才開始記錄行情；不補造歷史K棒。</div></div><div class="trade-entry" id="tradeEntry" aria-label="模擬交易入口" hidden><a class="trade-buy" id="tradeBuy"  referrerpolicy="no-referrer">買進</a><a class="trade-sell" id="tradeSell"  referrerpolicy="no-referrer">賣出</a><small>開啟模擬下單面板，確認後才送出；非真實金錢交易。</small></div><div class="quotehead"><div><strong id="status">上市前</strong><small id="note"></small></div><small id="time">等待有效排行</small></div><!--__PUBLIC_BOOK_PANEL__--><nav class="stocknav" id="products" aria-label="六檔商品"></nav><!--__SUPPORT_VIEW__--></section><section class="panel detail"><h2 id="detailTitle">三服排名</h2><div class="rankgrid" id="ranks"></div><div class="ref" id="reference"></div><div class="tablewrap" id="members"></div></section><p class="footer">觀眾娛樂模擬 · 非真實金融商品。排行榜缺漏不視為零或未上傳說；不提供真實對戰次數。</p></main><script>
+const $=id=>document.getElementById(id),symbols={NAGI:'皓賢正股',NAGIL:'皓賢正2',NAGIR:'皓賢反1',JS5:'賊克股',SHAXY:'薛喜股',TW10:'台灣Top10 ETF'},symbol=location.pathname.split('/').pop(),fmt=n=>Number.isFinite(n)?n.toFixed(2):'—',date=t=>t?new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—',day=t=>new Date(t+28800000).toISOString().slice(0,10),sign=n=>Number.isFinite(n)?(n>0?'+':'')+fmt(n):'—',cl=n=>n>0?'up':n<0?'down':'',esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function setTradeLinks(symbol){const base="https://hs-global-indices.chi860528.workers.dev/holders?view=trade&symbol="+encodeURIComponent(symbol);$("tradeBuy").href=base+"&side=buy";$("tradeSell").href=base+"&side=sell";$("tradeEntry").hidden=false;}
+if(["JS5","SHAXY","TW10"].includes(symbol))setTradeLinks(symbol);
+let data=null,view='quote',range=1,minutes=1440,style='candle';
+$('products').innerHTML=Object.entries(symbols).map(([k,v])=>'<a href="/stock/'+k+'" class="'+(k===symbol?'current':'')+'">'+v+'</a>').join('');$('name').textContent=symbols[symbol]+'｜'+symbol;document.title=symbols[symbol]+'｜'+symbol+' - 爐石全球交易所';
+const statuses={active:'有效觀測',partial:'部分伺服器留存',stale:'行情暫停／末次有效',pending:'等待新季有效排行'};
+function render(){if(!data)return;const p=data;
+ const active=!!p.listing&&Number.isSafeInteger(p.at)&&day(p.at)===day(Date.now())&&['active','partial'].includes(p.status);
+ $('sessionBrief').toggleAttribute('data-held',!active);
+ $('briefTime').textContent=active?(p.status==='partial'?'部分觀測 · ':'參考價 · ')+date(p.at).slice(-8):p.at?'末筆 · '+date(p.at):'待新季有效排行';
+ $('time').textContent=p.at?'天梯 '+date(p.ladderAt??p.asOf)+' ｜ 報價 '+date(p.at):'待新季有效排行';$('status').textContent=statuses[p.status]||p.status;$('note').textContent=p.listing?'參考價起算 '+date(p.listing.at)+'｜S'+p.listing.season:'首發參考 100 點 · 非正式報價';$('price').textContent=fmt(p.price);$('price').className='price '+cl(p.pct);$('change').textContent=active&&Number.isFinite(p.pct)&&Number.isFinite(p.change)?(p.pct>0?'▲ ':p.pct<0?'▼ ':'')+sign(p.change)+' ('+sign(p.pct)+'%)':!p.listing?'待上市':'漲跌待更新';$('change').className=cl(p.pct);
+document.dispatchEvent(new Event('product-quote'));
+const names={AP:'亞太 AP',NA:'美洲 NA',EU:'歐洲 EU'};if(p.type==='stock'){$('ranks').innerHTML=Object.entries(names).map(([s,n])=>{const r=p.regions[s];return '<div><small>'+n+'</small><b>'+(r?'#'+r.rank:'—')+'</b><small>'+(r?esc(r.status==='active'?'有效觀測':'末次觀測')+'｜S'+r.season+'｜'+date(r.at):'未觀測到有效排行')+'</small></div>'}).join('');$('reference').textContent=Object.entries(p.references||{}).map(([s,r])=>names[s]+' S'+r.season+' #'+r.rank+'，'+date(r.at)+'（'+r.source+'）').join('；')||'無可驗證前季排名';$('reference').textContent+='。前季觀測僅參考，不是歷史成交。';}
+else if(p.selectionWaiting&&!p.listing){
+ const current=p.candidatesCurrent===true,rows=current?p.selectionCandidates:[],n=rows.length;
+ $('detailTitle').textContent=current?'台灣候選名單　'+n+' / 10':'台灣候選名單更新中';
+ $('status').textContent=current?'還需 '+(10-n)+' 位台灣選手':'等待有效排名';
+ $('time').textContent=current?'天梯 '+date(p.ladderAt??p.asOf)+(p.at?' ｜ 報價 '+date(p.at):''):'等待新季榜單';
+ $('ranks').innerHTML=current?Object.entries(names).map(([s,label])=>{
+  const count=p.selectionBoards?.[s];
+  return '<div class="tw-board"><small>'+label+'</small><b>'+(Number.isInteger(count)?count+' 筆':'未取得')+'</b><small>本季讀取</small></div>'
+ }).join(''):'';
+ $('reference').textContent=current?'第 '+p.candidateSeason+' 季依三服最佳排名選出 10 位已核定的台灣選手。每人只算一次，湊齊後開始計價。':'取得當季有效榜單後，這裡會列出已核定的台灣選手。';
+ $('members').innerHTML=n?'<div class="tw-candidates">'+rows.map(c=>'<article><b>'+esc(c.name)+'</b><span>'+Object.keys(names).filter(s=>Number.isInteger(c.regions[s])).map(s=>s+' #'+c.regions[s]).join(' · ')+'</span></article>').join('')+'</div>':'';
+}else{$('detailTitle').textContent='ETF成分股｜'+(p.selectionMonth||'待定')+(p.selectionSeason?'・第'+p.selectionSeason+'季':'');$('ranks').innerHTML='';$('reference').textContent='僅從核定台灣籍名冊選取三服最佳有效排名前十（不是全球所有台灣玩家完整普查），每月固定成分，等候十名有效新季觀測；換月除數連續，不因換股跳價。有效成分 '+(p.coverage??0)+'／10'+(p.selectionWaiting?'；待新季成分 '+(p.candidateCount??0)+'／10，舊成分及價格留存。':'');$('members').innerHTML=p.constituents.length?'<table><thead><tr><th>玩家</th><th>最佳名次</th><th>亞太</th><th>美洲</th><th>歐洲</th><th>狀態</th></tr></thead><tbody>'+p.constituents.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+c.best+'</td>'+['AP','NA','EU'].map(s=>'<td>'+(c.regions[s]?.rank??'—')+'</td>').join('')+'<td>'+(c.status==='active'?'有效':'留存')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">待十名有效成分，不補造名單。</div>';}
+draw()}
+// Display buckets use Taipei calendar midnight; historical quote timestamps are untouched.
+function productDailyBars(daily){return daily.filter(b=>/^\d{4}-\d{2}-\d{2}$/.test(b.day)&&[b.o,b.h,b.l,b.c].every(Number.isFinite)).map(b=>({...b,at:Date.parse(b.day+'T00:00:00+08:00')})).sort((a,b)=>a.at-b.at)}
+function productMA(full,minutes,n){return full.map((b,i)=>{const look=full.slice(Math.max(0,i-n+1),i+1);if(look.length!==n||look.some((v,j)=>j&&v.at-look[j-1].at!==minutes*60000))return null;return look.reduce((a,x)=>a+x.c,0)/n})}
+function draw(){const svg=$('chart'),W=Math.max(300,svg.clientWidth),H=Math.max(180,svg.clientHeight),L=55,R=12,T=16,B=29;svg.setAttribute('viewBox','0 0 '+W+' '+H);if(!data){svg.innerHTML='';return}const p=data,history=p.history||[],daily=productDailyBars(p.daily||[]);let pts=history.filter(h=>h.at>=Date.parse(day(history.at(-1)?.at||Date.now())+'T00:00:00+08:00')-(range-1)*86400000),full=[],bars=[],isLine=view==='quote'||style==='line';if(view==='quote'&&range===15)pts=daily.slice(-15).map(b=>({at:b.at,v:b.c}));if(view==='kline'){if(minutes===1440)full=daily;else{const b=new Map;for(const q of history){const t=Math.floor(q.at/(minutes*60000))*minutes*60000,v=b.get(t);if(v){v.h=Math.max(v.h,q.v);v.l=Math.min(v.l,q.v);v.c=q.v}else b.set(t,{at:t,o:q.v,h:q.v,l:q.v,c:q.v})}full=[...b.values()]}bars=full.slice(-(minutes===1440?15:80));if(bars.length<2&&history.length>1){isLine=true;pts=history.slice(-160)}else pts=bars.map(b=>({at:b.at,v:b.c}));}
+if(!pts.length){
+ const pending=!p.listing&&p.phase==='pre-ipo',c=p.candidatesCurrent&&Number.isSafeInteger(p.candidateCount)&&p.candidateCount>=0&&p.candidateCount<=10;
+ const label=pending?(symbol==='TW10'&&c?'台灣成分 '+p.candidateCount+' / 10':'等待有效天梯排名'):'此區間暫無有效行情';
+ const detail=pending?'正式上市後開始繪製走勢':'僅顯示已核對的報價';
+ svg.innerHTML='<text x="'+W/2+'" y="'+(H/2-8)+'" text-anchor="middle" style="fill:#e2effc;font-size:17px;font-weight:700">'+label+'</text><text x="'+W/2+'" y="'+(H/2+19)+'" text-anchor="middle">'+detail+'</text>';
+ $('chartNote').textContent=pending?'尚無正式上市行情／不補造K棒':'等待有效行情';$('summary').innerHTML='';return}const fallback=view==='kline'&&bars.length<2&&history.length>1,rawOHLC=view==='kline'&&!fallback&&bars.length>0,vals=rawOHLC?bars.flatMap(q=>[q.h,q.l]):pts.map(q=>q.v),ma={};if(view==='kline'&&!fallback&&bars.length>=2){for(const n of [5,10,20])if(document.querySelector('[data-ma="'+n+'"]').checked)ma[n]=productMA(full,minutes,n).slice(-bars.length)}const maVals=Object.values(ma).flat().filter(Number.isFinite),base=p.prevClose??100;let low=Math.min(...vals,...maVals,base),high=Math.max(...vals,...maVals,base),pad=Math.max(.1,(high-low)*.12);low-=pad;high+=pad;const y=v=>T+(high-v)/(high-low)*(H-T-B),x=i=>L+(W-L-R)*(pts.length===1?.5:isLine?i/(pts.length-1):(i+.5)/Math.max(15,pts.length));let out='';for(let i=0;i<5;i++){const v=low+(high-low)*i/4,yy=y(v);out+='<line x1="'+L+'" y1="'+yy+'" x2="'+(W-R)+'" y2="'+yy+'" stroke="#263b50"/><text x="'+(L-5)+'" y="'+(yy+4)+'" text-anchor="end">'+fmt(v)+'</text>'}out+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(base)+'" y2="'+y(base)+'" stroke="#a3adba" stroke-dasharray="5 4"/>';
+if(isLine){for(let i=0;i<pts.length;i++){const q=pts[i],old=pts[i-1],gap=view==='quote'?(range===15?86400000:720000):fallback?720000:minutes*60000;if(old&&q.at-old.at<=gap)out+='<line x1="'+x(i-1)+'" y1="'+y(old.v)+'" x2="'+x(i)+'" y2="'+y(q.v)+'" stroke="'+(q.v>=base?'#ff627c':'#32d3ba')+'" stroke-width="2.5"/>';if(!old||q.at-old.at>gap)out+='<circle cx="'+x(i)+'" cy="'+y(q.v)+'" r="3" fill="#65bff2"/>'}}
+else{const bw=Math.min(20,(W-L-R)/Math.max(15,bars.length)*.62);bars.forEach((q,i)=>{const c=q.c>=q.o?'#ff627c':'#32d3ba';out+='<line x1="'+x(i)+'" x2="'+x(i)+'" y1="'+y(q.h)+'" y2="'+y(q.l)+'" stroke="'+c+'"/><rect x="'+(x(i)-bw/2)+'" y="'+Math.min(y(q.o),y(q.c))+'" width="'+bw+'" height="'+Math.max(2,Math.abs(y(q.o)-y(q.c)))+'" fill="'+c+'"/>'})}
+if(view==='kline'&&!fallback&&bars.length>=2){for(const [n,color] of [[5,'#eac777'],[10,'#78aaf5'],[20,'#c19af2']]){const series=ma[n];if(!series)continue;let old=null;series.forEach((v,i)=>{if(!Number.isFinite(v)){old=null;return}if(Number.isFinite(old))out+='<line x1="'+x(i-1)+'" y1="'+y(old)+'" x2="'+x(i)+'" y2="'+y(v)+'" stroke="'+color+'" stroke-width="1.4"/>';old=v;});}}
+const step=Math.max(1,Math.ceil(pts.length/(W<560?3:5)));pts.forEach((q,i)=>{if(i===0||i===pts.length-1||i%step===0&&x(pts.length-1)-x(i)>48)out+='<text x="'+x(i)+'" y="'+(H-8)+'" text-anchor="'+(i===0?'start':i===pts.length-1?'end':'middle')+'">'+(view==='quote'&&range!==15?date(q.at).slice(-8,-3):day(q.at).slice(5))+'</text>'});svg.innerHTML=out;$('chartNote').textContent='實際 '+pts.length+' 筆觀測｜缺漏不補造'+(view==='kline'&&bars.length<2?'｜K棒不足，顯示觀測趨勢':'');$('summary').innerHTML=[['開',rawOHLC?bars[0].o:pts[0].v],['高',Math.max(...vals)],['低',Math.min(...vals)],['收／現',rawOHLC?bars.at(-1).c:pts.at(-1).v]].map(([k,v])=>'<div><small>'+k+'</small><b>'+fmt(v)+'</b></div>').join('')}
+for(const k of ['view','range','min','style'])document.querySelectorAll('[data-'+k+']').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-'+k+']').forEach(c=>c.classList.toggle('active',c===b));if(k==='view'){view=b.dataset.view;$('quotecontrols').hidden=view!=='quote';$('kcontrols').hidden=view!=='kline'}if(k==='range')range=+b.dataset.range;if(k==='min')minutes=+b.dataset.min;if(k==='style')style=b.dataset.style;draw()});document.querySelectorAll('[data-ma]').forEach(b=>b.onchange=draw);if(new URLSearchParams(location.search).get('view')==='kline')document.querySelector('[data-view="kline"]').click();
+new ResizeObserver(draw).observe($('chart'));async function refresh(){try{const r=await fetch('/api/products/'+symbol,{cache:'no-store'});if(!r.ok)throw Error();data=await r.json();render()}catch{$('sessionBrief').setAttribute('data-held','');$('briefTime').textContent='無法更新'+(data?.at?' · 末筆 '+date(data.at):'');$('change').textContent='—';$('status').textContent='無法更新／保留末筆'}}refresh();setInterval(refresh,15000);
+
+/*__PUBLIC_BOOK_JS__*/
+/*__SUPPORT_JS__*/
+</script></body></html>

@@ -1,6 +1,6 @@
-import {price,freshQuote} from "./ledger.mjs";
-const DAY=86400000,TW=28800000;
-export const taipeiDay=t=>Math.floor((t+TW)/DAY);
+import {price,freshQuote} from "./quote.mjs";
+import {localDay as taipeiDay} from "./time.mjs";
+export {taipeiDay};
 const anchorTime=Date.parse("2026-12-29T23:50:17+08:00");
 // Explicit prior observed rank, from the same verified hearthgg baseline already in the NAGI page.
 // The inverse launches at 100 reference points. No historical reverse prices are fabricated.

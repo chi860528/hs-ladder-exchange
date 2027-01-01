@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {initialize,advance,readIndices,publicSummary} from './engine.mjs';
+const seed=JSON.parse(readFileSync('data/seed.json','utf8')),live=JSON.parse(readFileSync('data/first-snapshot.json','utf8'));
+const approx=(a,b,tol=1e-8)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`);
+const init=()=>initialize(seed);
+const snap=(s,entries,at,season=158)=>({season,at,rows:entries.map(([name,rank])=>({name,rank}))});
+const exact=at=>Object.fromEntries(['AP','NA','EU'].map(s=>[s,snap(s,seed.members.filter(m=>m.type==='rank'&&m.ranks[s]!=null).map(m=>[m.lookup,m.ranks[s]]),at)]));
+const underlying=seed.members.find(m=>m.type==='linked').linkedBase.price;
+const link=(price,at,season=158)=>({price,at,season,fresh:true,ranks:{AP:15}});
+test('302 curated constituents, six equal-cap base indices; no inverse or leverage in roster',()=>{let s=init(),i=readIndices(seed,s);assert.equal(Object.values(i).reduce((a,x)=>a+x.count,0),302);assert.deepEqual(Object.values(i).map(x=>x.count),[28,71,8,15,135,45]);assert.equal(i.GLOBAL,undefined);assert.ok(Object.values(i).every(x=>x.level===10000));assert.equal(seed.members.filter(m=>m.type==='linked').length,1);assert.ok(!seed.members.some(x=>/正2|反1/.test(x.name)));approx(Object.values(i).reduce((a,b)=>a+b.weightOfGlobal,0),1)});
+test('real captured official results, actual 皓賢 linkage, market weights add up to 100%',()=>{let s=advance(seed,init(),live.raw,live.linked,live.at),i=readIndices(seed,s);assert.equal(Object.values(i).reduce((a,x)=>a+x.activeCount,0),302);approx(Object.values(i).reduce((sum,x)=>sum+x.weightOfGlobal,0),1);const quote=publicSummary(seed,s).linked;approx(quote.price,100*(1+1.7*(live.linked.price/underlying-1)+0.3*(i.THMI.level/10000-1)));assert.ok(quote.price>0)});
+test('new server reanchor preserves the already-observed member move; missing observations never wipe price',()=>{const at=seed.baseAt+1000,raw=exact(at),spec=seed.members.find(m=>m.type==='rank'&&m.ranks.AP!==null&&m.ranks.NA==null&&!m.identityPolicy),idx=seed.members.indexOf(spec),rank=spec.ranks.AP,newrank=rank+1;
+ raw.AP.rows=raw.AP.rows.map(r=>r.name===spec.lookup?{...r,rank:newrank}:r);raw.NA.rows.push({name:spec.lookup,rank:249});
+ const s=advance(seed,init(),raw,link(underlying,at),at+1);approx(s.members[idx].value,100*Math.pow(rank/newrank,.25));const stale=advance(seed,s,{},null,at+2);approx(stale.members[idx].value,s.members[idx].value);assert.equal(stale.members[idx].status,'stale')});
+test('monthly rollover carries value; no cross-season ranking jump or invented ranks',()=>{let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,5),raw={AP:snap('AP',[],t,159),NA:snap('NA',[],t,159),EU:snap('EU',[],t,159)};let pending=advance(seed,old,raw,null,t+1);for(const k of Object.keys(seed.markets))approx(readIndices(seed,old)[k].level,readIndices(seed,pending)[k].level);const spec=seed.members.find(m=>m.type==='rank'&&m.ranks.AP!==null&&!m.identityPolicy),idx=seed.members.indexOf(spec);raw.AP=snap('AP',[[spec.lookup,1]],t+1000,159);let resumed=advance(seed,pending,raw,null,t+1001);approx(resumed.members[idx].value,pending.members[idx].value);assert.equal(resumed.members[idx].regions.AP.season,159)});
+test('Rex anchors AP#2; rejects other same name and new-season ambiguity',()=>{const idx=seed.members.findIndex(m=>m.name==='Rex(kr)'),t=seed.baseAt+1000,raw=exact(t);raw.AP.rows=raw.AP.rows.filter(r=>r.name!=='Rex');raw.AP.rows.push({name:'Rex',rank:3},{name:'Rex',rank:152});raw.NA.rows.push({name:'Rex',rank:25});let s=advance(seed,init(),raw,link(underlying,t),t+1);assert.equal(s.members[idx].regions.AP.rank,3);assert.equal(s.members[idx].regions.NA,undefined);raw.AP=snap('AP',[['Rex',151]],t+1000);let absent=advance(seed,s,raw,null,t+1001);approx(absent.members[idx].value,s.members[idx].value);assert.equal(absent.members[idx].regions.AP.rank,3);raw.AP=snap('AP',[['Rex',1]],t+2000,159);let newSeason=advance(seed,absent,raw,null,t+2001);approx(newSeason.members[idx].value,s.members[idx].value);assert.equal(newSeason.members[idx].regions.AP.season,158)});
+test('皓賢正2 daily reset and 170/30 exposure, no inverse or ledger dependency',()=>{let t=seed.baseAt+1000;let raw=exact(t),a=advance(seed,init(),raw,link(underlying*1.02,t),t+1);let i=readIndices(seed,a);approx(a.leveraged.price,100*(1+1.7*.02+.3*(i.THMI.level/10000-1)));let d=Date.UTC(2026,11,31,16,1),b=advance(seed,a,{},link(underlying*1.02,d),d+1);approx(b.leveraged.price,a.leveraged.price);assert.equal(b.leveraged.basePrice,a.leveraged.price);assert.equal(b.leveraged.baseUnderlying,underlying*1.02);assert.equal(b.leveraged.baseIndex,i.THMI.level);});
+test('fairness migration preserves six actual last prices, original stock and leveraged reference',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,5);
+ const blank=Object.fromEntries(['AP','NA','EU'].map(k=>[k,snap(k,[],t,159)]));
+ const next=advance(seed,old,blank,null,t+1,{fairness:true});
+ assert.equal(next.pricingModel,'fair-v1');for(const k of Object.keys(seed.markets))approx(readIndices(seed,next)[k].level,readIndices(seed,old)[k].level);
+ approx(next.leveraged.price,old.leveraged.price);assert.equal(next.members.length,302);for(let i=0;i<302;i++)approx(next.members[i].value,old.members[i].value);
+ const idx=seed.members.findIndex(m=>m.type==='rank'&&m.ranks.AP!==null&&!m.identityPolicy),spec=seed.members[idx];
+ const t2=t+1000,raw={...blank,AP:snap('AP',[[spec.lookup,50]],t2,159)};
+ let first=advance(seed,JSON.parse(JSON.stringify(next)),raw,null,t2+1);
+ approx(first.members[idx].value,next.members[idx].value);assert.deepEqual(first.members[idx].activeServers,next.members[idx].activeServers);
+ const t3=t2+1000;raw.AP=snap('AP',[[spec.lookup,49]],t3,159);
+ let third=advance(seed,first,raw,null,t3+1);assert.ok(third.members[idx].value>first.members[idx].value);
+});
+test('linked common stock changes only THMI; derivatives excluded and retain own reset',()=>{
+ const t=seed.baseAt+1000,raw=exact(t),old=advance(seed,init(),raw,link(underlying,t),t+1,{fairness:true});
+ const t2=t+2000,next=advance(seed,old,exact(t2),link(underlying*1.0485,t2),t2+1);
+ const a=readIndices(seed,old),b=readIndices(seed,next);
+ for(const k of Object.keys(a))if(k!=='THMI')approx(a[k].level,b[k].level);
+ approx(b.THMI.level-a.THMI.level,10000*.0485/28);
+ approx(next.leveraged.price,100*(1+1.7*.0485+.3*(b.THMI.level/10000-1)));
+});
+test('NAGI2 IPO launches once at approved 54.08 only with a real new-season underlying; preview retained and old common stock untouched',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at);
+ const t=Date.UTC(2026,11,31,16,5),blank=Object.fromEntries(['AP','NA','EU'].map(k=>[k,snap(k,[],t,159)]));
+ let pending=advance(seed,old,blank,null,t+1,{fairness:true});assert.equal(pending.leveraged.listing,undefined);
+ const id=seed.members.find(s=>s.type==='rank'&&s.market==='THMI'&&s.ranks.AP!=null&&!s.identityPolicy);
+ const nextT=t+1000,raw={...blank,AP:snap('AP',[[id.lookup,52]],nextT,159)};
+ let first=advance(seed,pending,raw,link(old.leveraged.lastUnderlying,nextT,159),nextT+1);
+ assert.equal(first.leveraged.price,54.08);assert.equal(first.leveraged.listing.initialPrice,54.08);
+ assert.equal(first.leveraged.listing.seriesId,'NAGI2-IPO-2027');
+ const origIndex=readIndices(seed,first).THMI.level,oldLinked=first.leveraged.lastUnderlying;
+ const lastT=nextT+1000;raw.AP=snap('AP',[[id.lookup,52]],lastT,159);
+ let second=advance(seed,first,raw,link(oldLinked*1.01,lastT,159),lastT+1);
+ assert.equal(second.leveraged.listing.at,first.leveraged.listing.at);
+ approx(second.leveraged.price,54.08*1.02);
+ assert.equal(publicSummary(seed,old).linked.phase,'pre-ipo');assert.equal(publicSummary(seed,first).linked.phase,'listed');
+});
+test('formal index IPO uses approved count ×100, freezes pending market, never resets existing common stock quote',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at);
+ const t=Date.UTC(2026,11,31,16,5),blank=Object.fromEntries(['AP','NA','EU'].map(k=>[k,snap(k,[],t,159)]));
+ let pending=advance(seed,old,blank,null,t+1,{fairness:true,formalOpen:true});
+ assert.deepEqual(Object.values(readIndices(seed,pending)).map(x=>x.level),[2800,7100,800,1500,13500,4500]);
+ assert.ok(Object.values(readIndices(seed,pending)).every(x=>x.pct===0&&x.status==='paused'));
+ assert.equal(pending.members.find(x=>x.linkedPrice).linkedPrice,old.members.find(x=>x.linkedPrice).linkedPrice);
+ const j=t+1000,spec=seed.members.find(s=>s.type==='rank'&&s.market==='THMI'&&s.ranks.AP!=null&&!s.identityPolicy);
+ const raw={...blank,AP:snap('AP',[[spec.lookup,52]],j,159)};
+ let first=advance(seed,pending,raw,link(old.leveraged.lastUnderlying,j,159),j+1,{fairness:true,formalOpen:true});
+ approx(readIndices(seed,first).THMI.level,2800);assert.equal(first.leveraged.price,54.08);
+ const k=j+1000;raw.AP=snap('AP',[[spec.lookup,52]],k,159);
+ let next=advance(seed,first,raw,link(old.leveraged.lastUnderlying*1.01,k,159),k+1,{fairness:true,formalOpen:true});
+ approx(readIndices(seed,next).THMI.level,2801);assert.equal(next.indexListing.seriesId,'GX-2027-OPEN');assert.equal(next.indexListing.at,pending.indexListing.at);
+ assert.deepEqual(Object.values(readIndices(seed,next)).slice(1).map(x=>x.level),[7100,800,1500,13500,4500]);
+});
+test('approved additions and removals change market cap/count, not index level; no unranked fabricated move',()=>{
+ const t=Date.UTC(2026,11,31,16,5),old=advance(seed,init(),live.raw,live.linked,live.at),raw=Object.fromEntries(['AP','NA','EU'].map(k=>[k,snap(k,[],t,159)]));
+ const launched=advance(seed,old,raw,null,t+1,{fairness:true,formalOpen:true});
+ const extra={id:'NEW1',name:'Verified new candidate',lookup:'Verified new candidate',country:'TW',market:'THMI',type:'rank',ranks:{},sourceAt:{}};
+ const add={...seed,members:[...seed.members,extra]};
+ const next=advance(add,launched,{},null,t+2,{fairness:true,formalOpen:true});
+ const a=readIndices(seed,launched),b=readIndices(add,next);
+ approx(b.THMI.level,a.THMI.level);assert.equal(b.THMI.count,a.THMI.count+1);assert.equal(b.THMI.marketCap,a.THMI.marketCap+100);assert.equal(next.members.at(-1).value,100);assert.equal(next.members.at(-1).status,'pending-season');
+ const late=t+1000;const found=advance(add,next,{AP:snap('AP',[[extra.lookup,12]],late,159)},null,late+1,{fairness:true,formalOpen:true});approx(found.members.at(-1).value,100);
+ let removed=advance(seed,found,{},null,late+2,{fairness:true,formalOpen:true});approx(readIndices(seed,removed).THMI.level,readIndices(add,found).THMI.level);
+ assert.equal(removed.rosterRevision.removed[0],extra.id);
+});
+test('Yuanta-style listed NAGI2 is 200% underlying only, index movement cannot change post-IPO price',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,5);
+ let a=advance(seed,old,{},link(old.leveraged.lastUnderlying,t,159),t+1,{fairness:true,formalOpen:true});
+ assert.equal(a.leveraged.price,54.08);assert.equal(publicSummary(seed,a).linked.stockExposure,2);assert.equal(publicSummary(seed,a).linked.indexExposure,0);
+ let k=t+1000,b=advance(seed,a,{},link(old.leveraged.lastUnderlying*.98,k,159),k+1,{fairness:true,formalOpen:true});approx(b.leveraged.price,54.08*.96);
+ let q=k+1000,c=advance(seed,b,{},link(old.leveraged.lastUnderlying,q,159),q+1,{fairness:true,formalOpen:true});approx(c.leveraged.price,54.08);
+});
+test('NAGI2 recognition volume is anonymous and never affects prices',()=>{
+ let old=advance(seed,init(),live.raw,live.linked,live.at),t=Date.UTC(2026,11,31,16,2);
+ let base=advance(seed,old,{},link(old.leveraged.lastUnderlying,t,159),t+1,{fairness:true,formalOpen:true});
+ const s=t+1000,source={...link(base.leveraged.lastUnderlying,s,159),nagi2:{holders:2,units:1000,volume:1000,events:2,at:s,privateUid:'ignore'}};
+ let next=advance(seed,base,{},source,s+1,{fairness:true,formalOpen:true});approx(next.leveraged.price,base.leveraged.price);assert.deepEqual(publicSummary(seed,next).linked.recognition,{holders:2,units:1000,volume:1000,events:2,at:s});
+});
+test("derivative cheering is display-only, sanitizes and never changes index/leveraged prices",()=>{
+ const at=seed.baseAt+1000,prev=init();const support={enabled:true,listening:true,at,nextReset:at+600000,symbols:{NAGIL:{up:12,down:3,accounts:15,pressure:.35,adjustment:0,uid:'NOT_PUBLIC'}}};
+ const a=advance(seed,prev,exact(at),{...link(underlying*1.02,at),support},at+1),b=advance(seed,prev,exact(at),link(underlying*1.02,at),at+1);
+ assert.equal(a.leveraged.price,b.leveraged.price);assert.deepEqual(readIndices(seed,a),readIndices(seed,b));assert.equal(publicSummary(seed,a).linked.support.up,12);assert(!JSON.stringify(publicSummary(seed,a).linked.support).includes('NOT_PUBLIC'));
+ const invalid=structuredClone(support);invalid.symbols.NAGIL.adjustment=.01;const c=advance(seed,prev,exact(at),{...link(underlying*1.02,at),support:invalid},at+1);assert.equal(publicSummary(seed,c).linked.support,null)
+});
+test('staggered regional reset exposes separate collection timestamps without inventing rank changes',()=>{
+ const t=Date.UTC(2026,11,31,19,30),old=advance(seed,init(),live.raw,live.linked,live.at);
+ const raw={AP:{...snap('AP',[['New season unrelated player',1]],t,159),totalPages:1},NA:{...snap('NA',[],t-2000,158),totalPages:0},EU:{error:'timeout'}};
+ const a=advance(seed,old,raw,null,t+1,{fairness:true,formalOpen:true}),pub=publicSummary(seed,a);
+ assert.deepEqual(pub.regionSeasons,{AP:159,NA:158,EU:158});
+ assert.deepEqual(pub.regionObservations.AP,{season:159,at:t,rows:1,totalPages:1,status:'observed'});
+ assert.equal(pub.regionObservations.NA.at,t-2000);assert.equal(pub.regionObservations.EU.status,'unavailable');assert.equal(pub.regionObservations.EU.at,live.raw.EU.at);
+ assert.deepEqual(Object.values(pub.indices).map(x=>x.level),[2800,7100,800,1500,13500,4500]);assert.ok(Object.values(pub.indices).every(x=>x.activeCount===0));
+ const b=advance(seed,a,{AP:{error:'timeout'}},null,t+1000,{fairness:true,formalOpen:true}),p2=publicSummary(seed,b);
+ assert.equal(p2.regionObservations.AP.status,'unavailable');assert.equal(p2.regionObservations.AP.at,t);assert.equal(p2.regionSeasons.AP,159);
+});
+test('over-age or replayed region snapshots cannot produce fresh breadth or a candle',async()=>{
+ const {historyPoint}=await import('./engine.mjs');
+ const t=Date.parse('2027-01-01T08:00:00+08:00'),p=seed.members.find(x=>x.market==='KRMI'&&x.type==='rank'&&x.ranks.AP&&!x.identityPolicy);
+ const raw={AP:snap('AP',[[p.lookup,1]],t,159)};
+ const a=advance(seed,init(),raw,null,t+1,{fairness:true,formalOpen:true});assert.equal(readIndices(seed,a).KRMI.activeCount,1);
+ const b=advance(seed,a,raw,null,t+300000);assert.equal(readIndices(seed,b).KRMI.activeCount,0);assert.equal(b.regionObservations.AP.status,'unavailable');assert.equal(historyPoint(seed,b).points.KRMI,undefined);
+ const stale={AP:snap('AP',[[p.lookup,2]],t+1,159)},c=advance(seed,b,stale,null,t+900000);assert.equal(readIndices(seed,c).KRMI.activeCount,0);assert.equal(c.members[seed.members.indexOf(p)].value,a.members[seed.members.indexOf(p)].value);assert.equal(historyPoint(seed,c).points.KRMI,undefined);
+ const fresh={AP:snap('AP',[[p.lookup,2]],t+900001,159)},d=advance(seed,c,fresh,null,t+900002);assert.equal(readIndices(seed,d).KRMI.activeCount,1);assert.ok(historyPoint(seed,d).points.KRMI);
+});

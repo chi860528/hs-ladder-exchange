@@ -1,0 +1,48 @@
+<section id="studioReview" aria-labelledby="reviewTitle" hidden>
+  <div class="rv-top">
+    <div>
+      <h2 id="reviewTitle">略過審核 <span id="reviewTotal"></span></h2>
+      <p id="reviewStamp"></p>
+    </div>
+    <button type="button" id="reviewRefresh">重新讀取</button>
+  </div>
+  <div class="rv-card">
+    <p id="reviewWarning" class="rv-warn" hidden></p>
+    <p id="reviewError" class="rv-warn" role="alert" hidden></p>
+    <div class="rv-filters">
+      <input id="reviewSearch" type="search" placeholder="搜尋 ID、略過原因或成分代碼" aria-label="搜尋略過名單" autocomplete="off" spellcheck="false">
+      <select id="reviewServer" aria-label="篩選伺服器">
+        <option value="">全部伺服器</option><option value="AP">亞服 AP</option><option value="NA">美服 NA</option><option value="EU">歐服 EU</option>
+      </select>
+      <select id="reviewFilter" aria-label="篩選略過原因或可否核定">
+        <option value="">全部原因</option><option value="pending">缺少國旗</option><option value="conflict">資料衝突</option><option value="outside">指數範圍外</option>
+        <option value="eligible">可手動核定</option><option value="blocked">暫不可核定</option>
+      </select>
+    </div>
+    <div class="rv-summary"><span id="reviewCount" role="status"></span><button type="button" id="reviewReset" hidden>清除篩選</button></div>
+    <p id="reviewSaved" class="safe" role="status" hidden></p>
+    <div id="reviewRows" role="region" aria-label="略過的天梯 ID 與原因" tabindex="0"></div>
+  </div>
+  <p class="rv-info">每 5 分鐘掃描三服標準天梯各前 200 名，此頁每分鐘重讀最新一輪。伺服器只用來辨識帳號，請另行核對國旗及指數。核定後會加入成分名冊，可到「異動紀錄」查看。</p>
+  <dialog id="reviewDialog" aria-labelledby="reviewHeading">
+    <div class="rv-top">
+      <h2 id="reviewHeading">手動核定</h2>
+      <button type="button" id="reviewCancel">返回名單</button>
+    </div>
+    <div class="rv-candidate"><bdi id="reviewName"></bdi><span id="reviewRank"></span><p id="reviewCause"></p></div>
+    <p id="reviewChanged" class="rv-warn" role="status" hidden></p>
+    <div id="reviewFields" class="formGrid">
+      <label>國旗<select id="reviewCountry" autofocus></select></label>
+      <label>所屬指數<select id="reviewMarket"></select></label>
+      <label>核定理由<input id="reviewReason" maxlength="140" autocomplete="off"></label>
+      <label class="checkbox"><input type="checkbox" id="reviewIdentity">我已核對此服的選手 ID、國旗與所屬指數。</label>
+    </div>
+    <p id="reviewFeedback" class="rv-warn" role="alert" hidden></p>
+    <button type="button" class="primary" id="reviewPreview">預覽核定</button>
+    <div id="reviewResult" hidden>
+      <h3>核定預覽 · 尚未儲存</h3>
+      <p id="reviewImpact"></p>
+      <button type="button" class="primary" id="reviewCommit">確認核定並加入名冊</button>
+    </div>
+  </dialog>
+</section>

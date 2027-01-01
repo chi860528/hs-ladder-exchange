@@ -1,10 +1,13 @@
 import http from "node:http";
 import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync} from "node:fs";
-import {resolve,dirname} from "node:path";
-import {fileURLToPath} from "node:url";
+import {resolve} from "node:path";
 import {createHash,randomUUID} from "node:crypto";
-import worker from "../worker/index.js";
-import {newLedger,freshQuote,ingest,settleAwaiting,snapshot} from "./ledger.mjs";
+import {fetchLeaderboard} from "../worker/leaderboard-service.mjs";
+import {locatePlayerByQuery} from "../worker/player-locator.mjs";
+import {freshQuote} from "./quote.mjs";
+import {newLedger,ingest,settleAwaiting} from "./ledger-core.mjs";
+import {snapshot} from "./ledger-snapshot.mjs";
+import {renderOverlayPage} from "./views/local-pages.mjs";
 const demo=!process.argv.includes("--live"),port=Number(process.env.NAGI_PORT||8789),host="127.0.0.1",origin="http://"+host+":"+port;
 const expectedLogin="linheng0310", expectedBroadcaster=process.env.TWITCH_BROADCASTER_ID||"";const config={rewardId:process.env.NAGI_REWARD_ID||"",broadcasterId:"",showNames:process.env.NAGI_SHOW_NAMES==="1"};
 if(!demo&&!config.rewardId){console.error("LIVE未啟用：請先設定西陵珩頻道的 NAGI_REWARD_ID；Demo 預設不會讀取 Twitch。");process.exit(1)}
@@ -15,7 +18,7 @@ const save=()=>{let tmp=file+".tmp";writeFileSync(tmp,JSON.stringify(ledger,null
 let q=demo?{region:"AP",player:"Nagitololz",season:158,rank:26,observedAt:Date.now(),isFallback:false}:null,connection=demo?"DEMO · 不扣實際點數":"等待 Streamer.bot",hint=2;
 let busy=false;
 async function poll(){if(busy||demo)return;busy=true;try{
- const res=await worker.fetch(new Request(origin+"/api/stock/nagitololz?hint="+hint)),d=await res.json();
+ const res=await locatePlayerByQuery({hint},fetchLeaderboard),d=res.data;
  if(res.ok&&!d.isFallback&&d.rows?.length===1&&d.rows[0].accountid==="Nagitololz"){let n={region:d.region,player:d.rows[0].accountid,season:d.seasonId,rank:d.rows[0].rank,observedAt:d.observedAt,isFallback:false};if(freshQuote(n)){q=n;hint=d.foundPage||hint;if(settleAwaiting(ledger,q))save()}}
  }catch{ /* retain only last verified quote; snapshots mark it stale */ }finally{busy=false}}
 if(!demo){poll();setInterval(poll,60000)}
@@ -39,13 +42,13 @@ function connect(){
  ws.addEventListener("close",()=>{subscribed=false;config.broadcasterId="";connection="已斷線 · 5 秒後重連（中斷期間需核對兌換）";clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,5000)});
 }
 if(!demo)connect();
-const home=dirname(fileURLToPath(import.meta.url)),html=readFileSync(resolve(home,"overlay.html"),"utf8");
+const mode=demo?"local-demo":"local-live",dashboardHtml=renderOverlayPage({mode}),overlayHtml=renderOverlayPage({mode,overlay:true});
 const respond=(res,obj,status=200)=>{res.writeHead(status,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end(JSON.stringify(obj))};
 const server=http.createServer(async(req,res)=>{
  try{
   if(![host+":"+port,"localhost:"+port].includes(req.headers.host)){return respond(res,{error:"unsupported host"},400)}
   const u=new URL(req.url,origin);
-  if(req.method==="GET"&&["/","/overlay"].includes(u.pathname)){res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});return res.end(html.replace('const MODE="site-demo";','const MODE="'+(demo?"local-demo":"local-live")+'";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'))}
+  if(req.method==="GET"&&["/","/overlay"].includes(u.pathname)){res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});return res.end(u.pathname==="/overlay"?overlayHtml:dashboardHtml)}
   if(req.method==="GET"&&u.pathname==="/api/state"){if(demo)q.observedAt=Date.now();return respond(res,snapshot(ledger,q,{mode:demo?"demo":"live",connection}))}
   if(req.method==="POST"&&demo&&["/api/demo/claim","/api/demo/rank"].includes(u.pathname)){
    if(req.headers["x-nagi-demo"]!=="1"||!req.headers["content-type"]?.startsWith("application/json")||![origin,"http://localhost:"+port].includes(req.headers.origin))return respond(res,{error:"禁止跨站操作"},403);

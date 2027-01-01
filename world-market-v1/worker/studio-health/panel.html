@@ -1,0 +1,49 @@
+<nav class="studio-nav" aria-label="工作室功能">
+  <button type="button" id="rosterView" aria-controls="rosterPanel" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>成分名冊
+  </button>
+  <button type="button" id="reviewView" aria-controls="studioReview" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 11h6M14 6h6M4 6h5M4 11h5M4 16h5M13 17l3 3 5-6"/></svg>略過審核
+  </button>
+  <button type="button" id="healthView" aria-controls="studioHealth" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>系統健康
+  </button>
+</nav>
+<section id="studioHealth" aria-label="系統健康儀表板" hidden>
+  <div class="hs-actions">
+    <div><h2>系統健康</h2><span id="hsMeta"></span></div>
+    <button type="button" id="healthRefresh">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 15-3l2 4M20 15a8.5 8.5 0 0 1-15 3l-2-4"/></svg>
+      <span id="hsRefreshText">立即更新</span>
+    </button>
+  </div>
+  <div id="hsBanner" data-tone="idle" role="status">
+    <div class="hs-pulse">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M2 14h6l3-10 6 20 3-10h6"/></svg>
+      <div><strong id="hsTitle">讀取中</strong><small id="hsSchedule"></small></div>
+    </div>
+    <div><small>最近採集</small><b id="hsSample"></b></div>
+    <div><small>三服最後成功</small><b id="hsSuccess"></b></div>
+  </div>
+  <ul id="hsIssues" aria-live="polite" hidden></ul>
+  <div class="hs-section"><h3>標準天梯</h3><small>本輪擷取筆數</small></div>
+  <div id="hsRegions" class="hs-regions"></div>
+  <div class="hs-grid">
+    <section class="hs-card">
+      <div class="hs-section"><h3>天梯報價</h3><small>六檔商品</small></div>
+      <div id="hsProducts"></div>
+      <p>等待當季報價期間，商品仍可能進行試撮。</p>
+    </section>
+    <section class="hs-card">
+      <div class="hs-section"><h3>帳務與造市</h3><small>唯讀檢查</small></div>
+      <div id="hsChecks"></div>
+      <p>造市設定顯示啟用條件，實際掛單請查看各商品的撮合簿。</p>
+    </section>
+  </div>
+  <section class="hs-card">
+    <div class="hs-section"><h3>天梯自動匡列</h3><small id="hsRoster"></small></div>
+    <div id="hsStats"></div>
+    <p>略過的資料可能缺少旗幟、身分有歧義，或不在六大指數範圍。點選「略過」可查看本輪 ID、原因並手動核定。</p>
+  </section>
+  <footer>時間皆為台灣時間。此頁每分鐘讀取一次，手動更新只會重讀現有資料。</footer>
+</section>

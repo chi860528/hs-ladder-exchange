@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {newLedger,snapshot} from "./ledger.mjs";
 import {adminRows,renderAdmin} from "./twitch-admin.mjs";
 import {portfolioTotals} from "./valuation.mjs";
-import {readFileSync} from "node:fs";
+import {readLocalPage} from "./views/local-pages.mjs";
 import {Script,runInNewContext} from "node:vm";
 const now=Date.now(),l=newLedger(),q={region:"GLOBAL",player:"Nagitololz",season:158,rank:20,observedAt:now,quoteAt:now,isFallback:false,fundamentalPrice:110,market:{price:110},primaryRegion:"AP",includedRegions:["AP","US","EU"],inverse:{price:90,seriesId:"158:123",season:158,observedAt:now,longDayChange:10,dayChange:-10}};
 function add(id,uid,units,price,instrument="long",season=158,seriesId="158:123",state="granted"){
@@ -22,14 +22,14 @@ assert(!JSON.stringify(long).includes('"uid"'));assert(!JSON.stringify(inv).incl
 for(let i=4;i<=30;i++)add("extra"+i,String(i),1,100);
 const many=snapshot(l,q,{now});assert.equal(many.positions.length,20);assert.equal(many.portfolio.units,1527);assert.equal(many.portfolio.marketValue,112970);
 // Exercise the actual local quote UI with a synthetic, valid current-price payload.
-const page=readFileSync(new URL("quotes.html",import.meta.url),"utf8");
+const page=readLocalPage("quotes.html");
 class E{constructor(){this.children=[];this.textContent="";this.className="";this.dataset={};this.checked=true;this.hidden=false;this.classList={toggle(){},add(){},remove(){}}}append(...a){this.children.push(...a)}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}}
 const nodes=new Map([...page.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()])),tabs=k=>[...page.matchAll(new RegExp("data-"+k+'="(\\d+)"',"g"))].map(m=>Object.assign(new E(),{dataset:{[k.replace(/-([a-z])/g,(_,x)=>x.toUpperCase())]:m[1]}})),document={getElementById:k=>nodes.get(k),createElementNS:(ns,tag)=>Object.assign(new E(),{tag}),createElement:tag=>Object.assign(new E(),{tag}),querySelectorAll:k=>({"[data-min]":tabs("min"),"[data-session-days]":tabs("session-days")}[k]||[])};
 const data={fresh:true,quote:q,points:[],connection:"fixture",regions:[],long, inverse:inv};
 runInNewContext(page.match(/<script>([\s\S]+)<\/script>/)[1],{document,location:{href:"http://localhost:8789/quotes",search:""},history:{replaceState(){}},URL,URLSearchParams,Intl,Date,Number,Math,Map,fetch:async()=>({ok:true,json:async()=>data}),setInterval:()=>{},setTimeout,localStorage:{getItem:()=>null}});
 await new Promise(r=>setTimeout(r,30));assert(nodes.get("holderValue").textContent.includes("110,000.00"));assert(nodes.get("holderValue").textContent.includes("1000")||nodes.get("holderValue").textContent.includes("1,000"));assert(nodes.get("holderValue").textContent.includes("部分"));
 nodes.get("inverseBtn").onclick();assert(nodes.get("holderValue").textContent.includes("9,000.00"));assert(nodes.get("holderValue").textContent.includes("-1,000.00"));assert(nodes.get("holders").children.some(row=>row.children.some(cell=>cell.textContent==="9,000.00")));
-const overlay=readFileSync(new URL("overlay.html",import.meta.url),"utf8");new Script(overlay.match(/<script>([\s\S]+)<\/script>/)[1]);assert(overlay.includes("持股市值（點）")&&overlay.includes("portfolioValue"));
+const overlay=readLocalPage("overlay.html");new Script(overlay.match(/<script>([\s\S]+)<\/script>/)[1]);assert(overlay.includes("持股市值（點）")&&overlay.includes("portfolioValue"));
 for(const [side,fixture,value] of [["long",long,"110000.00"],["inverse",inv,"9000.00"]]){
  const els=new Map([...overlay.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()])),doc={getElementById:id=>els.get(id),createElement:tag=>Object.assign(new E(),{tag}),querySelector:()=>new E(),body:new E()};
  runInNewContext(overlay.replace('const MODE="site-demo";','const MODE="local-live";').match(/<script>([\s\S]+)<\/script>/)[1],{document:doc,location:{search:side==="inverse"?"?instrument=inverse":""},URLSearchParams,Date,Math,Number,JSON,Map,localStorage:{getItem:()=>null},fetch:async()=>({ok:true,json:async()=>fixture}),setInterval:()=>{}});

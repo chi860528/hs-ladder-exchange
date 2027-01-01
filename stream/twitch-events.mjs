@@ -1,4 +1,4 @@
-import {unitsFor} from "./ledger.mjs";
+import {unitsFor} from "./ledger-core.mjs";
 export const scope="channel:read:redemptions";
 export const kinds=["channel.channel_points_custom_reward_redemption.add","channel.channel_points_custom_reward_redemption.update"];
 export const WS="wss://eventsub.wss.twitch.tv/ws";

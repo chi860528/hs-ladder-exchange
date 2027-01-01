@@ -1,0 +1,3 @@
+# Independent test deployment
+
+Cloudflare Worker `hs-ladder-exchange` is linked to `independent-host-v27`, root `independent-host`, with previews disabled. Build: `node build.mjs`; deploy: `npx wrangler@4.177.0 deploy`. The APAC D1 database was initialized with market_feed and holder_feed. Location is storage placement only; the publisher retains AP/NA/EU equal-weight ranking calculations. No production cutover until real synchronization, authorized OAuth and a successful Hong Kong viewer test. Keep all secrets outside Git. Existing V26 and its original hostname remain authoritative until acceptance.
