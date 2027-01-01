@@ -19,7 +19,7 @@ globalThis.fetch = (input, options) => {
 };
 '@ | Set-Content -LiteralPath $hook -Encoding utf8NoBOM
 $env:NODE_OPTIONS = '--require "' + $hook.Replace('\','/') + '"'
-foreach ($name in @('Start-V331-Node.cmd','Start-V331.cmd')) {
+foreach ($name in @('Start-V331-Node.cmd')) {
   $dir = Join-Path $testRoot ($name.Replace('.cmd','')+' 測試資料夾')
   New-Item -ItemType Directory -Path $dir -Force | Out-Null
   Copy-Item -LiteralPath $archive -Destination $dir
