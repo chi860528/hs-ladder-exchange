@@ -6,8 +6,9 @@ import {DDL,TRIGGERS} from './ddl.mjs';
 const maxBinds=100;
 const check=(ok,message)=>{if(!ok)throw new Invalid(message)};
 const hex64=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
-const reads=TABLES.map(name=>'SELECT * FROM '+name);
-const countsSQL='SELECT '+TABLES.map(name=>'(SELECT COUNT(*) FROM '+name+') AS '+name).join(',');
+const capitalTable='exchange_capital_events';
+const capitalDDL=DDL.find(sql=>sql.startsWith('CREATE TABLE '+capitalTable+' '));
+const legacyTables=TABLES.filter(n=>n!==capitalTable);
 const managed=[...TABLES,'exchange_cutover','transfer_audit'];
 const triggerWhere="type='trigger' AND tbl_name IN ("+managed.map(n=>"'"+n+"'").join(',')+")";
 const verificationSQL=[
@@ -26,19 +27,23 @@ function one(rows,label){
  check(Array.isArray(rows)&&rows.length===1&&rows[0],'Expected one '+label+' row');
  return rows[0];
 }
-async function read(db,staged){
+async function read(db,staged,legacy=false){
+ const names=legacy?legacyTables:TABLES;
+ const reads=names.map(name=>'SELECT * FROM '+name);
+ const countsSQL='SELECT '+names.map(name=>'(SELECT COUNT(*) FROM '+name+') AS '+name).join(',');
  const sql=[...reads,countsSQL,...(staged?verificationSQL:[])];
  const result=await batch(db,sql.map(s=>db.prepare(s)),'D1 ledger read failed');
- const tables={},counts=one(result[TABLES.length].results,'count');
- check(Object.keys(counts).length===TABLES.length,'Incomplete D1 counts');
- for(const [i,name] of TABLES.entries()){
+ const tables={},counts=one(result[names.length].results,'count');
+ check(Object.keys(counts).length===names.length,'Incomplete D1 counts');
+ for(const [i,name] of names.entries()){
   const rows=result[i].results;
   check(Array.isArray(rows)&&counts[name]===rows.length,'Row count mismatch in '+name);
   tables[name]=rows;
  }
+ if(legacy){tables[capitalTable]=[];counts[capitalTable]=0}
  const snapshot={tables,counts,frozen:true};
  if(!staged)return {snapshot};
- const [cutover,audit,triggers]=result.slice(TABLES.length+1).map(r=>r.results);
+ const [cutover,audit,triggers]=result.slice(names.length+1).map(r=>r.results);
  const marker=one(cutover,'cutover'),digest=one(audit,'transfer audit');
  check(Object.keys(marker).length===6&&marker.id===1&&marker.source_id===staged.sourceId&&
   marker.key_check===staged.keyCheck&&marker.confirmed_at===0&&marker.account_count===counts.paper_accounts&&
@@ -51,6 +56,24 @@ async function read(db,staged){
 
 export async function readSnapshot(db){
  return (await read(db,null)).snapshot;
+}
+
+// Only an inactive rehearsal bearing the exact previous digest can use the
+// 28-table read path. Original-site exports are always strict 29-table reads.
+export async function auditStaged(db,staged){
+ const [catalog]=await batch(db,[db.prepare("SELECT name,sql FROM sqlite_master WHERE name='exchange_capital_events' COLLATE NOCASE")],'D1 schema read failed');
+ check(Array.isArray(catalog.results),'Missing D1 schema');
+ const missing=catalog.results.length===0;
+ check(missing||catalog.results.length===1&&catalog.results[0].sql===capitalDDL.slice(0,-1),'Unexpected capital schema');
+ const prior=await read(db,staged,missing);
+ let legacy=missing,previous=await auditSnapshot(prior.snapshot,legacy);
+ // A separately applied 0014 migration can also leave an *empty* new table
+ // alongside the signed 28-table digest. Never ignore a nonempty table.
+ if(!missing&&previous.sha256!==prior.sha256&&previous.counts[capitalTable]===0){
+  previous=await auditSnapshot(prior.snapshot,true);legacy=true;
+ }
+ check(previous.sha256===prior.sha256,'Staged ledger has changed');
+ return {prior,previous,legacy,missing};
 }
 
 // All preconditions run inside the atomic write batch. SQLite evaluates only
@@ -102,8 +125,10 @@ async function transfer(db,snapshot,meta,refresh){
  check(result.sha256===sha256,'Source digest mismatch');
  const {counts}=result,staged={sourceId,keyCheck},statements=[];
  if(refresh){
-  const prior=await read(db,staged),previous=await auditSnapshot(prior.snapshot);
-  check(previous.sha256===prior.sha256,'Staged ledger has changed');
+  const {prior,previous,missing}=await auditStaged(db,staged);
+  // No IF NOT EXISTS: any unexpected concurrent DDL fails the same transaction
+  // that checks the old rows and replaces them with the frozen source.
+  if(missing)statements.push(db.prepare(capitalDDL));
   statements.push(db.prepare(stagedSQL).bind(sourceId,keyCheck,previous.counts.paper_accounts,
    previous.counts.paper_legacy_receipts,previous.sha256,...prior.triggers.map(t=>t.sql),...orderedCounts(previous.counts)));
   // Check values as well as counts. A direct update after the audit read

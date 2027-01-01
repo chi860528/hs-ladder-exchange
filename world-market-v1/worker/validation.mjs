@@ -1,7 +1,8 @@
 // Portable validation for a frozen D1 ledger. No Node APIs, SQL, IO or network.
-// Column order and primary keys are pinned to trade/drizzle/0000 through 0013.
+// Column order and primary keys are pinned to trade/drizzle/0000 through 0014.
 // Every column not explicitly marked as text is an integer.
-export const SCHEMA_SHA256='c891a9c2f24563badef01980d3caa9a73c2602aeecdca264aff0a56311e8459c';
+export const SCHEMA_SHA256='a6a880afa93ca57d8ca9db2ebf9a0a3ecd42b6aedde467c33fe051318a42e5af';
+const LEGACY_SCHEMA_SHA256='c891a9c2f24563badef01980d3caa9a73c2602aeecdca264aff0a56311e8459c';
 const schema={
  market_feed:{columns:'id quote_at synced_at payload', key:'id', text:'payload'},
  holder_feed:{columns:'id synced_at payload', key:'id', text:'payload'},
@@ -31,6 +32,7 @@ const schema={
  exchange_short_positions:{columns:'account_id symbol quantity proceeds_cents', key:'account_id symbol', text:'account_id symbol'},
  exchange_short_orders:{columns:'order_id intent held_cents', key:'order_id', text:'order_id intent'},
  exchange_cover_results:{columns:'trade_id realized_cents', key:'trade_id', text:'trade_id'},
+ exchange_capital_events:{columns:'event_id symbol account_id action requested quantity price_cents cost_cents reference_price_cents reference_at created_at prior_revision resulting_revision',key:'event_id',text:'event_id symbol account_id action'},
 };
 export const TABLES=Object.freeze(Object.keys(schema));
 const list=(name,key)=>Object.freeze(schema[name][key]?.split(' ')??[]);
@@ -80,7 +82,7 @@ function checkTable(name,rows){
 }
 function validateRows(snapshot){
  check(snapshot?.frozen===true,'A frozen snapshot is required');
- check(exact(snapshot.tables,TABLES),'Expected precisely 28 source tables, including empty tables');
+ check(exact(snapshot.tables,TABLES),'Expected precisely 29 source tables, including empty tables');
  check(exact(snapshot.counts,TABLES),'Incomplete source counts');
  const counts={};
  for(const name of TABLES){
@@ -281,7 +283,77 @@ function add(total,key,amount){
  check(Number.isSafeInteger(next),'Unsafe ledger total');
  total[key]=next;
 }
-function summarize(t){
+// Check the complete issuance history independently of the live account state.
+// No shareholder identities or event IDs are copied into the aggregate audit.
+function validateCapital(t,positions){
+ const orders=new Map(t.exchange_orders.map(x=>[x.order_id,x]));
+ const special=new Set(t.exchange_short_orders.map(x=>x.order_id));
+ const initial=new Map(t.exchange_issuance.map(x=>[x.symbol,x]));
+ const ids=new Set(t.exchange_issuance.map(x=>x.issue_id));
+ const account=new Map(t.paper_accounts.map(x=>[x.account_id,x]));
+ const owner=t.exchange_issuance[0]?.account_id;
+ for(const ipo of t.exchange_issuance)check(ipo.account_id===owner&&
+  ipo.ipo_price_cents===(ipo.symbol==='NAGI2'?5408:10000),'Invalid initial issuer or price');
+ const holdings=owner?parse(account.get(owner).positions_json,'positions'):{};
+ const fills=new Map();
+ for(const f of t.exchange_trades){
+  if(!fills.has(f.buy_order))fills.set(f.buy_order,[]);
+  fills.get(f.buy_order).push(f);
+ }
+ const events=[...t.exchange_capital_events].sort((a,b)=>a.resulting_revision-b.resulting_revision);
+ unique([...t.exchange_issuance,...events],['account_id','resulting_revision'],'capital history');
+ for(const p of Object.values(positions))Object.assign(p,{treasury:0,treasuryCostCents:0,inventory:0,increased:0});
+ for(const e of events){
+  const ipo=initial.get(e.symbol),p=positions[e.symbol],n=e.quantity;
+  check(ipo&&ipo.account_id===e.account_id&&!ids.has(e.event_id)&&
+   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(e.event_id)&&
+   valid(e.prior_revision)&&e.prior_revision>=ipo.resulting_revision&&
+   e.resulting_revision===e.prior_revision+1&&e.resulting_revision<=account.get(e.account_id)?.revision&&
+   e.created_at>=ipo.issued_at&&positive(e.requested)&&e.requested<=100000&&positive(n)&&n<=e.requested&&
+   valid(e.cost_cents)&&['increase','buyback','release'].includes(e.action),'Invalid capital operation');
+  if(e.action!=='buyback')check(e.requested===n&&!orders.has(e.event_id),'Unexpected order on stock movement');
+  if(e.action!=='release')check(price(e.price_cents)&&price(e.reference_price_cents)&&positive(e.reference_at)&&
+    e.reference_at<=e.created_at,'Invalid capital reference');
+  if(e.action==='increase'){
+   check(e.price_cents===ipo.ipo_price_cents&&e.cost_cents===n*e.price_cents,'Invalid secondary issuance basis');
+   add(p,'issued',n);add(p,'increased',n);
+   check(valid(p.issued,100000000),'Issued shares exceed limit');
+  }else if(e.action==='buyback'){
+   const o=orders.get(e.event_id),trades=fills.get(e.event_id)||[];
+   check(o?.side==='buy'&&!special.has(e.event_id)&&o.symbol===e.symbol&&o.account_id===e.account_id&&
+    trades.length<=20&&e.requested<=p.issued-p.treasury&&o.updated_at===e.created_at&&
+    o.price_cents===e.price_cents&&o.created_at===e.created_at&&o.quantity===e.requested&&o.quantity-o.remaining===n&&
+    o.status===(o.remaining===0?'filled':'canceled')&&e.price_cents*100>=95*e.reference_price_cents&&
+    e.price_cents*100<=105*e.reference_price_cents,'Invalid repurchase order');
+   let cost=0;
+   for(const f of trades){
+    const ask=orders.get(f.sell_order);
+    check(!special.has(f.sell_order)&&ask.created_seq<o.created_seq&&ask.price_cents===f.price_cents&&
+     f.price_cents*100>=95*e.reference_price_cents&&f.seq===o.created_seq&&f.at===o.created_at,'Invalid repurchase fill');
+    cost+=f.quantity*f.price_cents;
+   }
+   check(e.cost_cents===cost&&cost>0&&cost<=e.price_cents*n,'Invalid repurchase basis');
+   add(p,'treasury',n);add(p,'treasuryCostCents',cost);
+   check(p.treasury<=p.issued&&valid(p.treasuryCostCents),'Treasury exceeds issued shares');
+  }else{
+   check(e.price_cents===0&&e.reference_at===0&&e.reference_price_cents===0&&n<=p.treasury&&
+    e.cost_cents===Number(BigInt(p.treasuryCostCents)*BigInt(n)/BigInt(p.treasury)),'Invalid treasury release');
+   p.treasury-=n;p.treasuryCostCents-=e.cost_cents;
+  }
+ }
+ for(const o of t.exchange_orders){
+  if(o.side==='sell'&&o.status==='open'&&!special.has(o.order_id)&&owner===o.account_id)
+   add(positions[o.symbol],'inventory',o.remaining);
+ }
+ for(const [symbol,p] of Object.entries(positions)){
+  add(p,'inventory',holdings[symbol]?.quantity??0);
+  p.outstanding=p.issued-p.treasury;
+  p.circulating=Math.max(0,p.outstanding-p.inventory);
+  p.untracked=Math.max(0,p.inventory-p.outstanding);
+ }
+}
+
+function summarize(t,legacy){
  const positions=Object.fromEntries([...symbols].map(s=>[s,{available:0,reserved:0,costCents:0,reservedCostCents:0,
   short:0,coverReserved:0,shortProceedsCents:0,coverProceedsCents:0,daytrade:0,margin:0,issued:0}]));
  const total={accounts:t.paper_accounts.length,receipts:t.paper_legacy_receipts.length,balanceCents:0,realizedCents:0,
@@ -337,6 +409,7 @@ function summarize(t){
    add(total,'marginLoanCents',lot.loan);add(total,'marginInterestCents',lot.interest);
   }
  }
+ if(!legacy)validateCapital(t,positions);
  return total;
 }
 // A canonical row is private. Do not log, expose or save it to public storage.
@@ -345,10 +418,11 @@ export function canonicalRows(name,rows){
  checkTable(name,rows);
  return normalized(name,rows);
 }
-export function validateSnapshot(snapshot){
+export function validateSnapshot(snapshot,legacy=false){
  const counts=validateRows(snapshot),t=snapshot.tables;
  validateAccounts(t);validateFeeds(t);validateConstraints(t);validateEscrow(t);validateRecognition(t);
- return {counts,totals:summarize(t)};
+ if(legacy)check(counts.exchange_capital_events===0,'Unexpected events in an old snapshot');
+ return {counts,totals:summarize(t,legacy)};
 }
 export function compareSnapshots(source,destination){
  const result=validateSnapshot(source),other=validateSnapshot(destination);
@@ -362,14 +436,19 @@ export function compareSnapshots(source,destination){
 }
 const sha=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(value))),
  b=>b.toString(16).padStart(2,'0')).join('');
-export async function auditSnapshot(snapshot){
- const {counts,totals}=validateSnapshot(snapshot),hashes={};
+// Legacy verification is only for a stored V33.1 digest at the staging site.
+// It never accepts an omitted table from the source or ignores an event.
+export async function auditSnapshot(snapshot,legacy=false){
+ const {counts,totals}=validateSnapshot(snapshot,legacy),hashes={};
  // Bound temporary allocations to one table at a time. Newlines inside
  // column values are escaped by JSON.stringify and cannot split a row.
  for(const name of TABLES){
+  if(legacy&&name==='exchange_capital_events')continue;
   const rows=normalized(name,snapshot.tables[name]);
   hashes[name]=await sha(name+'\n'+rows.join('\n'));
  }
- const sha256=await sha(JSON.stringify({schema:SCHEMA_SHA256,counts,totals,hashes}));
+ const pinned={...counts};
+ if(legacy)delete pinned.exchange_capital_events;
+ const sha256=await sha(JSON.stringify({schema:legacy?LEGACY_SCHEMA_SHA256:SCHEMA_SHA256,counts:pinned,totals,hashes}));
  return {counts,totals,hashes,sha256};
 }

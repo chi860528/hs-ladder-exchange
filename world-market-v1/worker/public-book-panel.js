@@ -75,5 +75,30 @@
    for(const x of b.trades.slice(0,8))t.append(row([clock(x.at),cash(x.priceCents),qty(x.quantity)]));if(!b.trades.length)empty('pbTape','尚無成交',3);
   }catch{cancelReferenceTimer();unavailable()}finally{inFlight=false}
  }
- find('pbDirect').href='https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol='+sym;find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,30000);
+ find('pbDirect').href='https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol='+sym;
+function capStrip(getSymbol){
+ const root=document.getElementById('pbCapital');
+ if(!root?.querySelector)return ()=>{};
+ const names=['issued','treasury','outstanding','circulating'];
+ let rows=[],last=0,busy=false;
+ function draw(){
+  const sym=getSymbol(),entry=rows.find(x=>x.symbol===(sym==='NAGIL'?'NAGI2':sym));
+  const ok=entry&&names.every(k=>Number.isSafeInteger(entry[k])&&entry[k]>=0&&entry[k]<=100000000)
+    &&entry.issued===entry.outstanding+entry.treasury&&entry.circulating<=entry.outstanding;
+  for(const k of names)root.querySelector('[data-cap="'+k+'"]').textContent=ok?entry[k].toLocaleString('zh-TW')+' 股':'—';
+ }
+ return async function update(force=false){
+  draw();
+  if(busy||(!force&&Date.now()-last<25000)||document.hidden)return;
+  busy=true;
+  try{
+   const r=await fetch('/api/exchange/capital',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+   if(!r.ok)throw Error();
+   const data=await r.json();
+   rows=data.version==='V33.2'&&Array.isArray(data.products)?data.products.filter(p=>p&&typeof p.symbol==='string'):[];
+  }catch{rows=[]}finally{last=Date.now();busy=false;draw()}
+ };
+}
+ const updateCap=capStrip(()=>sym);updateCap();setInterval(()=>updateCap(),30000);
+ find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,30000);
 })();

@@ -41,3 +41,21 @@ test('no OAuth data sent to another domain while staging; verified active pages 
   const wait=await request(path,{},true);assert.ok((await wait.text()).includes(d+'/holders'));
  }
 });
+
+test('capital proxy strips private fields, does not send browser input and never forwards writes',async t=>{
+ const products=['NAGI','NAGIR','NAGI2','TW10','SHAXY','JS5'].map(symbol=>({symbol,issued:7500,treasury:500,outstanding:7000,circulating:2380,accountId:'private'}));
+ let calls=0;
+ t.mock.method(globalThis,'fetch',async (url,opts)=>{
+  calls++;
+  assert.equal(url,original+'/api/exchange/capital');assert.equal(opts.redirect,'manual');
+  assert.deepEqual(opts.headers,{accept:'application/json'});
+  return Response.json({version:'V33.2',products,issuer:'private'});
+ });
+ const req=new Request(d+'/api/exchange/capital?x=private',{headers:{cookie:'private',authorization:'private'}});
+ const response=await routeAccounts(req,{}, {},handler);
+ assert.equal(response.status,200);const txt=await response.text();assert.ok(!txt.includes('private'));
+ assert.equal(JSON.parse(txt).products[2].circulating,2380);
+ assert.equal((await request('/api/exchange/capital',{},false,'POST')).status,503);
+ assert.equal((await request('/api/exchange/capital',{TRADE_SWITCH:'maintenance'})).status,503);
+ assert.equal(calls,1);products[0].outstanding=0;assert.equal((await request('/api/exchange/capital')).status,503);
+});

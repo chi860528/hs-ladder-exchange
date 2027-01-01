@@ -40,7 +40,7 @@ export async function publicBookRoute(url,ctx,{fetcher=fetch,cache=globalThis.ca
  const key=new Request(url.origin+'/api/public-book?symbol='+symbol);
  try{const cached=cache&&await cache.match(key);if(cached){const value=await cached.json();const x=sanitizePublicBook({...value,symbol:symbol==='NAGIL'?'NAGI2':symbol},symbol,now??Date.now());return encode(x,200)}}catch{}
  try{
-  const r=await fetcher(SITE+symbol,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(8000)});
+  const r=await fetcher(SITE+symbol,{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(8000)});
   if(!r.ok)throw Error('unavailable');
   const data=await boundedBody(r),stamp=now??Date.now();
   const x=sanitizePublicBook(data,symbol,stamp);

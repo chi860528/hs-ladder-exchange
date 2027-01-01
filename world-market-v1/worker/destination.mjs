@@ -1,6 +1,6 @@
 import {target,actionPath,checkKey,digest,verifyId,signInput,reply,readSmall} from './channel.mjs';
-import {Invalid,auditSnapshot} from './validation.mjs';
-import {readSnapshot,installSnapshot,refreshStaged} from './d1.mjs';
+import {Invalid,TABLES} from './validation.mjs';
+import {auditStaged,installSnapshot,refreshStaged} from './d1.mjs';
 import {PUBLIC_JWK} from './book-verification.mjs';
 import {probe} from './probe.mjs';
 const table=(db,name)=>db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").bind(name).first();
@@ -35,8 +35,9 @@ async function receive(m,env){
  const keyReady=await sameKey(env,m.sourceId,m.keyCheck);
  let current=(await table(db,'exchange_cutover'))?await entry(db):null;
  if(current&&(current.source_id!==m.sourceId||current.key_check!==m.keyCheck))return reply({error:'source-conflict'},409);
- if(m.op==='check')return reply({ok:true,binding:true,keyReady,staged:!!current,active:!!current?.confirmed_at,
+ if(m.op==='check')return reply({ok:true,binding:true,capitalSchema:1,keyReady,staged:!!current,active:!!current?.confirmed_at,
   loginVerified:current?await verified(db,current.client):false,sha256:current?.sha256||null});
+ if(m.capitalSchema!==1)return reply({error:'source-upgrade-required'},409);
  if(current?.confirmed_at)return reply({error:'already-active'},409);
  if(m.op==='stage'||m.op==='sync'){
   if((m.op==='stage'&&m.phase!=='original')||(m.op==='sync'&&(m.phase!=='frozen'||!current||!keyReady)))return reply({error:'sequence'},409);
@@ -49,15 +50,15 @@ async function receive(m,env){
    openOrders:summary.totals.openOrders,tables:Object.keys(summary.counts).length});
  }
  if(!current||!digest(m.sha256)||m.sha256!==current.sha256)return reply({error:'comparison'},409);
- const actual=await auditSnapshot(await readSnapshot(db));
+ const {previous:actual,legacy}=await auditStaged(db,{sourceId:m.sourceId,keyCheck:m.keyCheck});
  if(actual.sha256!==m.sha256)return reply({error:'readback'},409);
  const loginVerified=await verified(db,current.client);
  if(m.op==='compare'){
-  const changed=Object.keys(actual.hashes).filter(n=>m.hashes?.[n]!==actual.hashes[n]);
+  const changed=TABLES.filter(n=>m.hashes?.[n]!==actual.hashes[n]);
   return reply({ok:true,changed,sha256:actual.sha256});
  }
  if(m.op==='audit')return reply({ok:true,keyReady,loginVerified,sha256:actual.sha256,accounts:actual.counts.paper_accounts,receipts:actual.counts.paper_legacy_receipts});
- if(m.op!=='activate'||m.phase!=='retired'||!keyReady||!loginVerified)return reply({error:'not-ready'},409);
+ if(m.op!=='activate'||legacy||m.phase!=='retired'||!keyReady||!loginVerified)return reply({error:'not-ready'},409);
  // Only a signed acknowledgement of permanent source retirement can enable writes.
  const res=await db.prepare('UPDATE exchange_cutover SET confirmed_at=? WHERE id=1 AND confirmed_at=0 AND source_id=? AND key_check=? AND (SELECT sha256 FROM transfer_audit WHERE id=1)=?').bind(Date.now(),m.sourceId,m.keyCheck,m.sha256).run();
  if(res.meta?.changes!==1)return reply({error:'race'},409);

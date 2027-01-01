@@ -8,6 +8,40 @@ const publicTicker=s=>s==='NAGI2'?'NAGIL':s;
 const symbols=new Set(['NAGI','NAGIR','NAGIL','JS5','SHAXY','TW10']);
 const validTime=(at,now)=>Number.isSafeInteger(at)&&at>0&&at<=now+5000&&now-at<=90000;
 
+// Use the trading Worker's six internal symbols. Only the public book ticker
+// converts NAGI2 to NAGIL. A capital update always replaces all six totals.
+const capitalSymbols=['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'];
+const createCapital='CREATE TABLE IF NOT EXISTS gx_public_capital(id INTEGER PRIMARY KEY CHECK(id=1),as_of INTEGER NOT NULL,payload TEXT NOT NULL)';
+function cleanCapital(rows){
+ if(!Array.isArray(rows)||rows.length!==capitalSymbols.length)return null;
+ const seen=new Map();
+ for(const row of rows){
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==5)return null;
+  const {symbol,issued,outstanding,circulating,treasury}=row;
+  if(!capitalSymbols.includes(symbol)||seen.has(symbol)||
+   ![issued,outstanding,circulating,treasury].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000)||
+   outstanding+treasury!==issued||circulating>outstanding)return null;
+  seen.set(symbol,{symbol,issued,outstanding,circulating,treasury});
+ }
+ return capitalSymbols.map(symbol=>seen.get(symbol));
+}
+
+async function saveCapital(snapshot,env){
+ const totals=cleanCapital(snapshot.capital);
+ if(!totals)return;
+ await env.DB.prepare(createCapital).run();
+ await env.DB.prepare(`INSERT INTO gx_public_capital(id,as_of,payload) VALUES(1,?,?)
+  ON CONFLICT(id) DO UPDATE SET as_of=excluded.as_of,payload=excluded.payload
+  WHERE excluded.as_of>gx_public_capital.as_of`).bind(snapshot.at,JSON.stringify(totals)).run();
+}
+export async function readMirroredCapital(env){
+ try{
+  const row=await env.DB.prepare('SELECT as_of,payload FROM gx_public_capital WHERE id=1').first();
+  if(!row||!validTime(row.as_of,Date.now()))return null;
+  return cleanCapital(JSON.parse(row.payload));
+ }catch{return null}
+}
+
 async function verify(snapshot,proof){
  if(typeof proof!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(proof))return false;
  const key=await crypto.subtle.importKey('jwk',PUBLIC_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
@@ -52,7 +86,11 @@ export async function acceptBookSnapshot(req,env){
    SELECT json_extract(value,'$.symbol'),?,json_extract(value,'$.payload') FROM json_each(?) WHERE 1
    ON CONFLICT(symbol) DO UPDATE SET as_of=excluded.as_of,payload=excluded.payload
    WHERE excluded.as_of>gx_public_book.as_of`).bind(snapshot.at,JSON.stringify(rows)).run();
-  return result?.meta?.changes>0?reply({ok:true,at:snapshot.at}):reply({error:'replay'},409);
+  if(!(result?.meta?.changes>0))return reply({error:'replay'},409);
+  // Legacy senders have no capital data. Optional storage errors and invalid
+  // capital extensions must never discard an otherwise valid book.
+  if(snapshot.capital!==undefined)try{await saveCapital(snapshot,env)}catch{}
+  return reply({ok:true,at:snapshot.at});
  }catch{return reply({error:'storage unavailable'},503)}
 }
 

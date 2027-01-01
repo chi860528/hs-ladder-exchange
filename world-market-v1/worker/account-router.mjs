@@ -1,3 +1,5 @@
+import {readMirroredCapital} from './receiver.mjs';
+import {boundedBody} from './linked-public.mjs';
 import {actionPath} from './channel.mjs';
 import {destinationState,verificationPage,handleTransfer} from './destination.mjs';
 // Account operations always have one ledger. No proxy, data import or
@@ -50,6 +52,24 @@ export async function routeAccounts(req,env,ctx,market){
   }});
  if(accountPath(p)){
   if(active)return go(req);
+  if(!env.TRADE_SWITCH&&p==='/api/exchange/capital'&&req.method==='GET'){
+   // Fetch only public totals, never a visitor's query, credentials or private positions.
+   try{
+    const mirrored=await readMirroredCapital(env);
+    if(mirrored)return Response.json({version:'V33.2',products:mirrored},{headers:{'cache-control':'no-store'}});
+    const source=await fetch(original+'/api/exchange/capital',{redirect:'manual',signal:AbortSignal.timeout(6500),headers:{accept:'application/json'}});
+    if(!source.ok||!source.headers.get('content-type')?.includes('application/json'))throw Error();
+    const data=await boundedBody(source);
+    const expected=new Set(['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10']);
+    if(data.version!=='V33.2'||!Array.isArray(data.products)||data.products.length!==expected.size)throw Error();
+    const products=data.products.map(({symbol,issued,treasury,outstanding,circulating})=>{
+     if(!expected.delete(symbol)||![issued,treasury,outstanding,circulating].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000)
+        ||issued!==treasury+outstanding||circulating>outstanding)throw Error();
+     return {symbol,issued,outstanding,circulating,treasury};
+    });
+    return Response.json({version:'V33.2',products},{headers:{'cache-control':'no-store'}});
+   }catch{return Response.json({error:'股本資料暫時無法讀取'},{status:503,headers:{'cache-control':'no-store'}})}
+  }
   if(!env.TRADE_SWITCH&&req.method==='GET'&&(p==='/holders'||p==='/book')){
    const suffix=new URLSearchParams();
    for(const [key,values] of Object.entries({symbol:['NAGI','NAGIR','NAGIL','NAGI2','JS5','SHAXY','TW10'],view:['trade','reports','credit'],side:['buy','sell','short','cover']})){
