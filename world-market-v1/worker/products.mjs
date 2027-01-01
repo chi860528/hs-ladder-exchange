@@ -1,3 +1,4 @@
+import {supportTTL,clampSupport,supportSkew} from './support-contract.mjs';
 import {marketRules} from './market-rules.mjs'
 import {minimumSeason,supportCutoff} from './season.mjs';
 import {startFair,stepFair} from './fairness-state.mjs';
@@ -67,7 +68,7 @@ function append(p,at){
 function supportFor(s,k,at){
  const v=s?.symbols?.[k];
  if(!s?.fresh||!s.enabled||!s.configured?.includes(k)||!Number.isFinite(v?.adjustment))return null;
- if(s.at>at+10000||at-s.at>120000||at>=Math.min(supportCutoff(s.at),v.expiresAt??Infinity))return null;
+ if(s.at>at+supportSkew||at-s.at>supportTTL||at>=Math.min(supportCutoff(s.at),v.expiresAt??Infinity))return null;
  return v;
 }
 function expiry(p){
@@ -78,7 +79,7 @@ function appliedState(p,at,support){
  if(!p.supportAppliedAt)return 'none';
  const live=!!supportFor(support,p.symbol,at);
  if(at>=expiry(p))return live?'pending':'expired';
- return !live&&at-p.supportAppliedAt>120000?'held':'live';
+ return !live&&at-p.supportAppliedAt>supportTTL?'held':'live';
 }
 function applySupport(p,fundamental,support,at,{first=false,carry=false}={}){
  p.fundamentalPrice=fundamental;
@@ -93,7 +94,7 @@ function applySupport(p,fundamental,support,at,{first=false,carry=false}={}){
  const v=supportFor(support,p.symbol,at);
  if(first||at>=expiry(p))p.supportAdjustment=0;
  if(!first&&v&&support.at>=(p.supportAppliedAt??0)){
-  p.supportAdjustment=Math.max(-.02,Math.min(.02,v.adjustment));
+  p.supportAdjustment=clampSupport(v.adjustment);
   p.supportAppliedAt=support.at;
   p.supportExpiresAt=Math.min(supportCutoff(support.at),v.expiresAt??Infinity);
  }

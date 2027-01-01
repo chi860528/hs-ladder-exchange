@@ -1,3 +1,4 @@
+import {supportTTL,clampSupport} from './support-contract.mjs';
 import {startFair,stepFair} from './fairness-state.mjs';
 import {cleanPublicFeed} from './public-feed.mjs';
 import {minimumSeason,supportCutoff} from './season.mjs';
@@ -35,10 +36,10 @@ function adjustment(s,at,priorAt,symbol){
  const v=s?.symbols?.[symbol],rate=v?.priceAdjustment??v?.adjustment;
  if(s?.fresh!==true||s.enabled!==true||s.listening===false||!s.configured?.includes(symbol)||
     (s.monitoring&&!s.monitoring.includes(symbol))||!positiveInteger(s.at)||
-    s.at<priorAt||s.at>at||at-s.at>120000||minimumSeason(s.at)!==minimumSeason(at)||
+    s.at<priorAt||s.at>at||at-s.at>supportTTL||minimumSeason(s.at)!==minimumSeason(at)||
     !Number.isFinite(rate)||at>=supportCutoff(s.at)||
     (v.expiresAt!=null&&(!positiveInteger(v.expiresAt)||v.expiresAt<=at)))return null;
- return Math.max(-.02,Math.min(.02,rate));
+ return clampSupport(rate);
 }
 
 function dailyBars(previous,point,season,seriesId){
