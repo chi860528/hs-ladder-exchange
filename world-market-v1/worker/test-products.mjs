@@ -136,3 +136,11 @@ test('TW10 waits for ten SAME new-season Taiwan names across rollover; old baske
  assert.equal(selected.price,original.price);assert.equal(selected.prevClose,original.price);assert.deepEqual(selected.listing,original.listing);
  assert.ok(selected.constituents.every(c=>Object.values(c.regions).every(r=>r.season===160)));
 });
+test('replaying same JS5 and TW10 source timestamp does not append fictitious samples',()=>{
+ const rows=tw.map((m,i)=>({name:m.lookup,rank:i+10}));rows.push({name:'js5',rank:100});
+ const raw=snaps(t,159,{AP:rows}),a=advanceProducts(seed,initialState(),raw,t);
+ const b=advanceProducts(seed,a,raw,t+300000);
+ for(const k of ['JS5','TW10']){assert.equal(b.products[k].status,'stale');assert.deepEqual(b.products[k].history,a.products[k].history);assert.equal(b.products[k].price,a.products[k].price)}
+ const c=advanceProducts(seed,b,snaps(t+300001,159,{AP:rows}),t+300001);
+ for(const k of ['JS5','TW10']){assert.equal(c.products[k].status,'active');assert.equal(c.products[k].history.length,2)}
+});

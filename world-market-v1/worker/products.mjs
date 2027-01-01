@@ -31,11 +31,12 @@ function append(p,at){
 }
 function stepStock(p,incoming,at){
  const regs=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
- for(const [s,o] of Object.entries(incoming))if(!regs[s]||o.at>regs[s].at||o.at===regs[s].at&&o.rank===regs[s].rank)regs[s]={...o,status:'active'};
+ for(const [s,o] of Object.entries(incoming))if(!regs[s]||o.at>regs[s].at)regs[s]={...o,status:'active'};
  p.regions=regs;
- if(!Object.keys(incoming).length){p.status=p.listing?'stale':'pending-season';return p}
+ const accepted=Object.fromEntries(Object.entries(incoming).filter(([s])=>regs[s]?.status==='active'));
+ if(!Object.keys(accepted).length){p.status=p.listing?'stale':'pending-season';return p}
  if(!p.listing){p.listing={at,season:Math.min(...Object.values(incoming).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};p.price=100;p.prevClose=100;p.fair=startFair({price:100,at,observations:incoming});}
- else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,incoming,at);p.price=p.fair.value;}
+ else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,accepted,at);p.price=p.fair.value;}
  p.status=Object.values(regs).some(r=>r.status!=='active')?'partial':'active';append(p,at);return p;
 }
 function eligible(seed,raw,at,season){
@@ -69,7 +70,7 @@ function stepETF(p,seed,raw,at){
    p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.selectionSeason=targetSeason;p.price=price;p.prevClose??=price;
    p.listing??={at,season:targetSeason,initialPrice:100,seriesId:p.symbol+':'+at,price:100};
  }else{
-   let active=0;for(const c of p.constituents){const fresh=byId.get(c.id);if(!fresh){c.status='unobserved';continue}
+   let active=0;for(const c of p.constituents){const fresh=byId.get(c.id);if(!fresh||!Object.entries(fresh.obs).some(([s,r])=>r.at>(c.fair.observations[s]?.at??-1))){c.status='unobserved';continue}
     c.fair=stepFair(c.fair,fresh.obs,at);c.price=c.fair.value;c.regions=fresh.obs;c.best=fresh.best;c.status='active';active++;
    }
    if(!active){p.status='stale';p.coverage=0;return p}

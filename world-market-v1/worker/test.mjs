@@ -112,3 +112,12 @@ test('staggered regional reset exposes separate collection timestamps without in
  const b=advance(seed,a,{AP:{error:'timeout'}},null,t+1000,{fairness:true,formalOpen:true}),p2=publicSummary(seed,b);
  assert.equal(p2.regionObservations.AP.status,'unavailable');assert.equal(p2.regionObservations.AP.at,t);assert.equal(p2.regionSeasons.AP,159);
 });
+test('over-age or replayed region snapshots cannot produce fresh breadth or a candle',async()=>{
+ const {historyPoint}=await import('./engine.mjs');
+ const t=Date.parse('2027-01-01T08:00:00+08:00'),p=seed.members.find(x=>x.market==='KRMI'&&x.type==='rank'&&x.ranks.AP&&!x.identityPolicy);
+ const raw={AP:snap('AP',[[p.lookup,1]],t,159)};
+ const a=advance(seed,init(),raw,null,t+1,{fairness:true,formalOpen:true});assert.equal(readIndices(seed,a).KRMI.activeCount,1);
+ const b=advance(seed,a,raw,null,t+300000);assert.equal(readIndices(seed,b).KRMI.activeCount,0);assert.equal(b.regionObservations.AP.status,'unavailable');assert.equal(historyPoint(seed,b).points.KRMI,undefined);
+ const stale={AP:snap('AP',[[p.lookup,2]],t+1,159)},c=advance(seed,b,stale,null,t+900000);assert.equal(readIndices(seed,c).KRMI.activeCount,0);assert.equal(c.members[seed.members.indexOf(p)].value,a.members[seed.members.indexOf(p)].value);assert.equal(historyPoint(seed,c).points.KRMI,undefined);
+ const fresh={AP:snap('AP',[[p.lookup,2]],t+900001,159)},d=advance(seed,c,fresh,null,t+900002);assert.equal(readIndices(seed,d).KRMI.activeCount,1);assert.ok(historyPoint(seed,d).points.KRMI);
+});

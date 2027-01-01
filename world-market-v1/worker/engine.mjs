@@ -126,7 +126,7 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
  }
  
  const snaps={};for(const server of SER){const x=raw[server];if(!x||x.error){snaps[server]={error:true};continue}
-  if(!Number.isInteger(x.season)||!Number.isSafeInteger(x.at)||x.at>at+120000||x.season<state.regionSeasons[server]){snaps[server]={error:true};continue}
+  if(!Number.isInteger(x.season)||!Number.isSafeInteger(x.at)||x.at>at+120000||at-x.at>12*60000||x.at<=(state.regionObservations?.[server]?.at??-1)||x.season<state.regionSeasons[server]){snaps[server]={error:true};continue}
   const byName=new Map;for(const row of x.rows){if(!valid(row.rank)||typeof row.name!=='string')continue;const a=byName.get(row.name)||[];if(!a.includes(row.rank))a.push(row.rank);byName.set(row.name,a);}
   snaps[server]={...x,byName};
  }
