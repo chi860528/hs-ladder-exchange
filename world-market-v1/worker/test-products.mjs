@@ -144,3 +144,20 @@ test('replaying same JS5 and TW10 source timestamp does not append fictitious sa
  const c=advanceProducts(seed,b,snaps(t+300001,159,{AP:rows}),t+300001);
  for(const k of ['JS5','TW10']){assert.equal(c.products[k].status,'active');assert.equal(c.products[k].history.length,2)}
 });
+
+test('ETF candidate display reuses the qualified unique current-season roster, never publishing unknowns, stale names or trial prices',()=>{
+ const watch=tw.slice(0,3);
+ const raw=snaps(t,159,{AP:[...watch.map((m,i)=>({name:m.lookup,rank:i+3})),{name:'Unverified',rank:1}],EU:[{name:watch[2].lookup,rank:1}]});
+ const pre=advanceProducts(seed,initialState(),raw,t),show=publicProduct(pre,'TW10',t);
+ assert.equal(show.candidatesCurrent,true);
+ assert.equal(show.candidateCount,3);
+ assert.deepEqual(show.selectionCandidates.map(c=>c.name),[watch[2].name,watch[0].name,watch[1].name]);
+ assert.deepEqual(show.selectionCandidates[0].regions,{AP:5,EU:1});
+ assert.deepEqual(show.selectionBoards,{AP:4,NA:0,EU:1});
+ assert.equal(show.price,null);assert.deepEqual(show.constituents,[]);
+ const stale=publicProduct(pre,'TW10',t+720001);
+ assert.equal(stale.candidatesCurrent,false);assert.equal(stale.selectionCandidates,undefined);
+ const listed=advanceProducts(seed,pre,snaps(t+1,159,{AP:tw.map((m,i)=>({name:m.lookup,rank:1+i}))}),t+1);
+ const full=publicProduct(listed,'TW10',t+1);
+ assert.equal(full.price,100);assert.equal(full.selectionCandidates,undefined);assert.equal(full.constituents.length,10);
+});

@@ -132,6 +132,15 @@ function stepETF(p,seed,raw,at,support,extra){
    if(!newSeason||candidates.length<PRODUCTS.TW10.size){
      p.status=p.listing?'stale':'pending-season';p.coverage=0;
      p.candidateCount=newSeason?candidates.length:0;p.candidateSeason=newSeason?targetSeason:null;p.selectionWaiting=true;
+     // Candidate progress is a separate, read-only projection of this exact
+     // selection set. Never expose unverified identities or treat them as holdings.
+     p.selectionCandidates=newSeason?candidates.slice(0,PRODUCTS.TW10.size).map(c=>({
+       name:c.name,best:c.best,regions:Object.fromEntries(Object.entries(c.obs).map(([region,r])=>[region,r.rank]))
+     })):[];
+     p.selectionBoards=newSeason?Object.fromEntries(servers.map(region=>{
+       const board=raw[region];
+       return [region,good(board,at)&&board.season===targetSeason?board.rows.length:null];
+     })):{};
      for(const c of p.constituents??[])c.status='unobserved';
      return p;
    }
@@ -153,6 +162,7 @@ function stepETF(p,seed,raw,at,support,extra){
    if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
    applySupport(p,p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor,support,at);
  }
+ delete p.selectionCandidates;delete p.selectionBoards;
  p.quoteSeason=targetSeason;p.selectionWaiting=false;p.candidateSeason=targetSeason;p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
 }
 export function advanceProducts(seed,state,raw,at,extra={},targetScan=null,support=null){
@@ -188,6 +198,11 @@ export function publicProduct(state,k,now=Date.now(),support=null){
  if(stale){
   out.regions=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
   if(constituents)out.coverage=0;
+ }
+ if(k==='TW10'&&p.selectionWaiting){
+  out.candidatesCurrent=Number.isSafeInteger(state.at)&&state.at<=now+10000&&now-state.at<=720000&&
+   Number.isSafeInteger(p.candidateSeason)&&p.candidateSeason>=minimumSeason(now)&&Array.isArray(p.selectionCandidates);
+  if(!out.candidatesCurrent){delete out.selectionCandidates;delete out.selectionBoards}
  }
  out.supportState=appliedState(p,now,support);
  out.supportExpiresAt=expiry(p)||null;
