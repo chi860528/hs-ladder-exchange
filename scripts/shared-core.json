@@ -81,5 +81,7 @@
   "worker/player-locator.mjs",
   "worker/worker.mjs",
   "world-market-v1/worker/support-contract.mjs",
-  "world-market-v1/worker/support-client.mjs"
+  "world-market-v1/worker/support-client.mjs",
+  "world-market-v1/worker/ticker.html",
+  "world-market-v1/worker/version.mjs"
 ]

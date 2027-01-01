@@ -1,5 +1,7 @@
 # V34.0.0 整合審查
 
+本文保留移植階段的測試結果。現行版本、OBS 及部署請見[發布指南](release.md)。
+
 2027-01-02 · 測試分支 `v34-integration` · [完整程式差異](https://github.com/chi860528/hs-ladder-exchange/compare/dc8e64f359eb2f7b478b8441ecf4e32f10a05154...626838f2f07cfab37aa9e3f90b31b626d6ec5c34) · [逐檔清單](v34-files.md) · [原始 PR #1](https://github.com/chi860528/hs-ladder-exchange/pull/1)
 
 基準為 [V33.14.0 的 world-market-v1](https://github.com/chi860528/hs-ladder-exchange/tree/dc8e64f359eb2f7b478b8441ecf4e32f10a05154)。核心採用 [lamb-liver 的重構](https://github.com/lamb-liver/hs-ladder-exchange/tree/64d8ccf639cedd6903dade02b8f9c83896c6fb8c)，在此架構上補入 V29 計價、平倉、正 2 與六檔應援。PR 的原基準是 V26。此分支依功能移植，保留來源對照，不會把 PR 標成已合併。上面「完整程式差異」止於程式提交，最後一個提交只增加本頁及逐檔清單。

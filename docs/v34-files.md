@@ -1,6 +1,6 @@
 # V34 逐檔清單
 
-[回到審查指南](v34-integration.md) · [從 V33.14.0 比對測試分支](https://github.com/chi860528/hs-ladder-exchange/compare/dc8e64f359eb2f7b478b8441ecf4e32f10a05154...v34-integration)
+[回到審查指南](v34-integration.md) · [從 V33.14.0 比對 V34.0.0](https://github.com/chi860528/hs-ladder-exchange/compare/dc8e64f359eb2f7b478b8441ecf4e32f10a05154...c746f0aac5f33c85bb51df86d538711bbba7d186)
 
 共 183 個 GitHub 變更項目，包含新增 107、修改 71、搬移 5。最後兩份交接文件也計入清單。路徑以儲存庫根目錄為準。個人頭像與歷史榜單樣本未納入。
 

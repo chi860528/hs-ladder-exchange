@@ -13,8 +13,8 @@ try {
     cpSync(join(source,file),join(tmp,file),{recursive:true})
   }
   execFileSync(process.execPath,['build.mjs'],{cwd:tmp,stdio:'inherit'})
-  for (const file of ['worker/public-views.mjs','worker/studio-view.mjs']) {
+  for (const file of ['worker/public-views.mjs','worker/studio-view.mjs','worker/ticker-view.mjs']) {
     assert(readFileSync(join(tmp,file)).equals(readFileSync(join(source,file))),file+' requires regeneration')
   }
-  console.log('PASS isolated Worker build and byte-identical public and studio views')
+  console.log('PASS isolated Worker build and byte-identical public, studio and OBS views')
 } finally {rmSync(tmp,{recursive:true,force:true})}

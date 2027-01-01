@@ -1,0 +1,13 @@
+{
+  "version": "34.1.0",
+  "date": "2027-01-02",
+  "stage": "release",
+  "baseVersion": "33.14.0",
+  "baseCommit": "dc8e64f359eb2f7b478b8441ecf4e32f10a05154",
+  "branch": "main",
+  "reviewedPullRequest": "https://github.com/chi860528/hs-ladder-exchange/pull/1",
+  "reviewedHead": "64d8ccf639cedd6903dade02b8f9c83896c6fb8c",
+  "upstreamVersion": "33.8.1",
+  "schemaMigration": "0015_session_revocation.sql",
+  "productionBranch": "world-market-v1"
+}

@@ -1,12 +1,15 @@
 # 皓賢 NAGI｜爐石天梯交易所
 
-**V34.0.0 整合測試分支**　以 V33.14.0 的 `world-market-v1` 分支為基礎移植 [lamb-liver 的 PR #1](https://github.com/chi860528/hs-ladder-exchange/pull/1)。請先看 [變更清單與驗收方式](docs/v34-integration.md)。可用 Node.js 24 執行 `npm run verify:integration`。
+**V34.1.0**　[正式站](https://hs-global-indices.chi860528.workers.dev/) · [正式站版本](https://hs-global-indices.chi860528.workers.dev/api/release) · [六檔 OBS 雙欄 490 × 183](https://hs-global-indices.chi860528.workers.dev/overlay?layout=grid) · [發布與驗收](docs/release.md)
 
-根目錄與 Windows 主播端使用同一份 [六檔行情核心](stream/market-core.mjs)。根目錄的開發預覽只接入精簡帳本，預設使用獨立的 `.nagi-local-v34-preview`。勿將 `NAGI_DATA_DIR` 指向主播資料。六檔全球行情程式在 [world-market-v1](world-market-v1/)。Windows 主播安裝包另外交付。
+主線為 `main`。Cloudflare 從 `world-market-v1` 分支發布 [全球站](world-market-v1/)。以 V33.14.0 為基礎整合 [lamb-liver 的重構](docs/v34-integration.md)。Node.js 24 可執行 `npm run verify:integration`。
 
-本版預覽用 HS 字樣，沒有附加個人頭像及 PR 的歷史榜單樣本。未取得官方資料且沒有同頁快取時回傳 503。原有市場資料仍依原權限管理。
+Windows 主播端與全球站共用[六檔 OBS 模板](world-market-v1/worker/ticker.html)。Windows 安裝包另行交付。根目錄的 [行情核心](stream/market-core.mjs) 與主播版共用，開發預覽的帳本和舊版看板只供測試，使用獨立的 `.nagi-local-v34-preview`，勿指向主播資料。
 
-以下保留根目錄工具的歷史使用方式。舊版指令、路徑與歷史測試資料僅供追溯，現行操作以 V34 交接文件為準。非官方、無金錢交易。
+非官方模擬交易所，無金錢交易。
+
+<details>
+<summary>歷史工具與舊版操作說明</summary>
 
 ## 本機
 Node.js 22+，不需要相依套件即可執行或測試：
@@ -253,3 +256,5 @@ V22.1 僅修正 /quotes 的人氣欄位、說明與版號，不更改 V22 計價
 - 每人可查看當期、累計模擬已實現及未實現損益，與歷史月結。收益率分母為可比較的期初市值／各次建倉基準（含換倉建倉），不是現金報酬；缺行情或舊基準不可比較會標記未能估值，不填零。月結資料與原始持倉分開，按舊收盤時間重建，不會被之後認股回填。
 - 月結不會退還、增發或扣除 Twitch 點數，不會發放獎品或可交換的虛擬幣。既有私有名冊、Twitch 登入、配對碼和公開唯讀行情連結不變。
 - 請在第一次新賽季有效報價出現前升級。先暫停兌換、關閉舊 CMD、解壓新版本，啟動後使用既有 Client ID 重新授權、勾選六個獎勵並開始監聽。自動保留第一次升級前行情檔備份。不要同時運行兩個版本；不要刪除舊資料目錄。
+
+</details>

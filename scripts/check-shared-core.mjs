@@ -15,8 +15,10 @@ for (const name of files) {
  const bytes=readFileSync(resolve(root,name));
  // Windows render.mjs adds a provenance line to the two generated modules.
  const header=Buffer.from('// Generated from 全球行情/worker/'+basename(name)+' by render.mjs.\n');
- expected.set(target,target===name?bytes:Buffer.concat([header,bytes]));
+ expected.set(target,target.startsWith('stream/support-') && target!==name?Buffer.concat([header,bytes]):bytes);
 }
+const version=JSON.parse(readFileSync(resolve(root,'release.json'))).version;
+if(JSON.parse(readFileSync(resolve(folder,'package.json'))).version!==version) throw Error('Release package mismatch');
 const errors=[];
 for (const [name,source] of expected) {
  const file=resolve(folder,name);

@@ -10,7 +10,9 @@
     "stream:live": "node stream/server.mjs --live",
     "stream:twitch": "node stream/twitch-server.mjs",
     "check:deps": "npm --prefix independent-host run build && node --experimental-vm-modules --no-warnings scripts/dependency-audit.mjs . --strict",
-    "verify:integration": "npm run check && npm --prefix independent-host run check && node market-design/thmi/thmi.test.mjs && node scripts/check-market-build.mjs && npm --prefix world-market-v1 test && node --test scripts/dependency-audit.test.mjs worker/test-products.mjs && node --experimental-vm-modules --no-warnings scripts/dependency-audit.mjs . --strict"
+    "verify:integration": "npm run verify:release && npm run check && npm --prefix independent-host run check && node market-design/thmi/thmi.test.mjs && node scripts/check-market-build.mjs && npm --prefix world-market-v1 test && node --test scripts/dependency-audit.test.mjs worker/test-products.mjs && node --experimental-vm-modules --no-warnings scripts/dependency-audit.mjs . --strict",
+    "verify:release": "node scripts/verify-release.mjs",
+    "verify:desktop": "node scripts/check-shared-core.mjs"
   },
-  "version": "34.0.0"
+  "version": "34.1.0"
 }

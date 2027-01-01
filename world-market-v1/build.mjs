@@ -1,6 +1,8 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {buildTicker} from './worker/build-ticker.mjs';
 import {renderStudio} from './build-studio.mjs';
 import {initialize,advance,publicSummary,historyPoint} from './worker/engine.mjs';
+buildTicker();
 const rd=p=>readFileSync(p,'utf8');mkdirSync('dist',{recursive:true});
 const seed=JSON.parse(rd('data/seed.json')),raw=JSON.parse(rd('data/first-snapshot.json')),initial=initialize(seed),state=advance(seed,initial,raw.raw,raw.linked,raw.at),hist=[historyPoint(seed,initial),historyPoint(seed,state)],summary=publicSummary(seed,state);
 const inject=s=>s
