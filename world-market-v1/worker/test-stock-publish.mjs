@@ -1,3 +1,4 @@
+import {minimumSeason} from './season.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -13,7 +14,7 @@ function setup(){
  const DB={prepare(sql){let args=[];return {bind(...a){args=a;return this},async run(){writes++;return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}},async first(){return db.prepare(sql).get(...args)||null}}}};
  return {db,env:{DB,STOCK_PUBLISH_HASH:createHash('sha256').update(key).digest('hex')},writes:()=>writes};
 }
-const payload=(t=now,quote=t,observed=t)=>({syncedAt:t,token:'private foo',feed:{season:159,observedAt:observed,quoteAt:quote,fresh:true,long:{price:100,change:0,uid:'private user'},inverse:{price:95,change:-5},regions:[{region:'AP',status:'found',rank:3,observedAt:observed}],points:[{t:quote,long:100,inverse:95,secret:'private x'}],daily:[{t:quote,side:'long',o:99,h:100,l:98,c:100}],holders:['private user']}});
+const payload=(t=now,quote=t,observed=t)=>({syncedAt:t,token:'private foo',feed:{season:Math.max(159,minimumSeason(now)),observedAt:observed,quoteAt:quote,fresh:true,long:{price:100,change:0,uid:'private user'},inverse:{price:95,change:-5},regions:[{region:'AP',status:'found',rank:3,observedAt:observed}],points:[{t:quote,long:100,inverse:95,secret:'private x'}],daily:[{t:quote,side:'long',o:99,h:100,l:98,c:100}],holders:['private user']}});
 const req=(body=payload(),token=key,extra={})=>new Request(url.origin+'/api/stock-publish',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json',...extra},body:typeof body==='string'?body:JSON.stringify(body)});
 const fail=async()=>{throw Error('no upstream')};
 test('fail closed, deny wrong token and browser requests before any database writes; public method read-only',async()=>{

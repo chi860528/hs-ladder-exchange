@@ -1,3 +1,4 @@
+import {minimumSeason} from './season.mjs';
 import {cleanPublicFeed} from './public-feed.mjs';
 const SOURCE='https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/market';
 const MAX_BYTES=512000,MAX_AGE=24*3600000,FUTURE_TOLERANCE=10000;
@@ -7,7 +8,7 @@ export function sanitizeLinkedMarket(body,now=Date.now(),collector=false,archive
  if(!archive&&(now-body.syncedAt>MAX_AGE||now-body.feed.quoteAt>MAX_AGE))throw Error('expired source');
  const feed=cleanPublicFeed(body.feed);
  // Source timestamps are preserved, and only the freshness flag can be demoted.
- feed.fresh=feed.fresh&&(collector?now-body.syncedAt<=720000&&now-feed.quoteAt<=720000:now-body.syncedAt<90000&&now-feed.observedAt<=120000&&now-feed.quoteAt<=120000);
+ feed.fresh=feed.fresh&&feed.season>=minimumSeason(now)&&feed.settlement?.openedAt!==null&&(collector?now-body.syncedAt<=720000&&now-feed.quoteAt<=720000&&now-feed.observedAt<=720000:now-body.syncedAt<90000&&now-feed.observedAt<=120000&&now-feed.quoteAt<=120000);
  return {syncedAt:body.syncedAt,feed};
 }
 export async function boundedBody(res){

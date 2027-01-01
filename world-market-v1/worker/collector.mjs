@@ -1,3 +1,4 @@
+import {minimumSeason} from './season.mjs';
 const api='https://hearthstone.blizzard.com/en-us/api/community/leaderboardsData';
 import {readLinkedMarket,readDirectMarket} from './linked-public.mjs';
 const REGIONS={AP:'AP',NA:'US',EU:'EU'};
@@ -10,18 +11,24 @@ async function requestJson(url,fetcher){
 async function getPage(server,page,season,fetcher){
  const u=new URL(api);u.searchParams.set('region',REGIONS[server]);u.searchParams.set('leaderboardId','standard');u.searchParams.set('page',String(page));if(season!==undefined)u.searchParams.set('seasonId',String(season));
  const d=await requestJson(u,fetcher);
- if(d.region!==REGIONS[server]||!Number.isInteger(d.seasonId)||!Array.isArray(d.leaderboard?.rows))throw Error('invalid page');
+ if(d.region!==REGIONS[server]||!Number.isSafeInteger(d.seasonId)||d.seasonId<1||!Array.isArray(d.leaderboard?.rows))throw Error('invalid page');
  if(season!==undefined&&d.seasonId!==season)throw Error('season changed');
  const rows=d.leaderboard.rows.map(r=>({name:r.accountid,rank:r.rank}));if(rows.some(x=>typeof x.name!=='string'||!Number.isInteger(x.rank)||x.rank<1))throw Error('invalid row');
  const pg=d.leaderboard.pagination;
  if(!pg||!Number.isInteger(pg.totalPages)||pg.totalPages<0)throw Error('invalid pagination');
+ if(rows.length&&pg.totalPages<page)throw Error('page exceeds total');
  if(!rows.length&&(page!==1||pg.totalSize!==0||![0,1].includes(pg.totalPages)))throw Error('unverified empty page');
  if(rows.some(x=>x.rank<1+(page-1)*25||x.rank>page*25)||new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('unreliable rank page');
  return {season:d.seasonId,rows,totalPages:pg.totalPages};
 }
 export async function collectRegion(server,fetcher=fetch,{minSeason=null}={}){
  try{
- let first=await getPage(server,1,undefined,fetcher),explicitSeasonProbe=false;
+ let first,explicitSeasonProbe=false;
+ try{first=await getPage(server,1,undefined,fetcher)}
+ catch(e){
+  if(!Number.isInteger(minSeason))throw e;
+  first=await getPage(server,1,minSeason,fetcher);explicitSeasonProbe=true;
+ }
  // Defaults switch only after the first player appears in a realm. The exact
  // requested current season can already be valid and EMPTY. Query the official
  // season explicitly, verify the response, and keep old header only on failure.
@@ -47,8 +54,11 @@ export async function collectLinked(fetcher=fetch,env){
  }catch{return null}
 }
 export async function collectAll(fetcher=fetch,env,options={}){
- const raw={}; // sequential regions, each page group at most four external requests, 31 external subrequests total.
- for(const s of Object.keys(REGIONS))raw[s]=await collectRegion(s,fetcher,options);
+ const raw={};
+ for(const s of Object.keys(REGIONS)){
+  const minSeason=Math.max(options.minSeason??0,options.previousSeasons?.[s]??0,minimumSeason(Date.now()));
+  raw[s]=await collectRegion(s,fetcher,{minSeason});
+ }
  const linked=await collectLinked(fetcher,env);return {raw,linked,at:Date.now()};
 }
 
@@ -59,23 +69,42 @@ export async function collectAll(fetcher=fetch,env,options={}){
 export async function collectProductTargets(raw,products,fetcher=fetch){
  const names={JS5:'js5',SHAXY:'Shaxy'},extras={JS5:{},SHAXY:{}},scan={...products.targetScan};
  for(const s of Object.keys(REGIONS)){
-  const snap=raw[s];if(!snap||snap.error||snap.season<159||snap.totalPages<=MAX_PAGE)continue;
+  const snap=raw[s];if(!snap||snap.error||snap.oldSeasonProbe||snap.season<Math.max(159,minimumSeason(snap.at),products.regionSeasons?.[s]??0)||snap.totalPages<=MAX_PAGE)continue;
   const pending=Object.keys(names).filter(k=>!snap.rows.some(r=>r.name===names[k]));
   if(!pending.length)continue;
   const previous=scan[s],max=snap.totalPages,first=MAX_PAGE+1;
   let cursor=previous?.season===snap.season&&Number.isInteger(previous.nextPage)&&previous.nextPage>=first&&previous.nextPage<=max?previous.nextPage:first;
   const cycle=(previous?.season===snap.season?previous.cycle??0:0)+1,chosen=new Set();
-  // Reserve one near-last-rank slot per missing player. Alternate adjacent
-  // pages on subsequent polls; one shared early-range sweep covers new entrants.
-  for(const k of pending){
-   const p=products.products[k],last=p.regions?.[s]??p.references?.[s];if(!last||last.rank<=250)continue;
-   const atPage=Math.ceil(last.rank/25),offset=[0,-1,0,1][(cycle-1)%4];
-   for(const n of [atPage+offset,atPage])if(n>=first&&n<=max&&!chosen.has(n)){chosen.add(n);break}
+  // First check every known page. A neighbouring page is a fallback for a
+  // miss, never a replacement for the exact page. Keep a bounded shared sweep.
+  const rows={JS5:[],SHAXY:[]},times={},near=new Map();let failed=0;
+  async function probe(page){
+   if(chosen.size>=4||chosen.has(page)||page<first||page>max)return;
+   chosen.add(page);
+   try{
+    const r=await getPage(s,page,snap.season,fetcher),at=Date.now();
+    for(const k of Object.keys(names)){
+     const found=r.rows.filter(x=>x.name===names[k]);
+     if(found.length){rows[k].push(...found);times[k]=at}
+    }
+   }catch{failed++}
   }
-  const sweep=[];for(let n=0;n<Math.min(2,max-first+1);n++){const p=cursor;cursor=p>=max?first:p+1;sweep.push(p);chosen.add(p)}
-  const rows={JS5:[],SHAXY:[]};let at=0,failed=0;
-  for(const p of chosen){try{const r=await getPage(s,p,snap.season,fetcher);for(const k of Object.keys(names))rows[k].push(...r.rows.filter(x=>x.name===names[k]));at=Date.now()}catch{failed++}}
-  for(const k of Object.keys(names))if(rows[k].length)extras[k][s]={season:snap.season,at,rows:rows[k]};
+  for(const k of pending){
+   const p=products.products[k],last=p.regions?.[s]??p.references?.[s];
+   if(!last||last.rank<=250)continue;
+   const page=Math.min(max,Math.ceil(last.rank/25));
+   near.set(k,page);await probe(page);
+  }
+  for(const [k,page] of near){
+   if(rows[k].length||chosen.size>=3)continue;
+   const direction=cycle%2?-1:1;
+   const n=page+direction;
+   await probe(n<first||n>max||chosen.has(n)?page-direction:n);
+  }
+  for(let n=0;n<Math.min(2,max-first+1)&&chosen.size<4;n++){
+   const p=cursor;cursor=p>=max?first:p+1;await probe(p);
+  }
+  for(const k of Object.keys(names))if(rows[k].length)extras[k][s]={season:snap.season,at:times[k],rows:rows[k]};
   scan[s]={season:snap.season,nextPage:cursor,cycle,checkedPages:[...chosen],failedPages:failed};
  }
  return {extras,scan};

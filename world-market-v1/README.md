@@ -1,9 +1,18 @@
-# Hearthstone Global Exchange (index-only observation stage)
+# 爐石全球交易所 V32.8 全球行情
 
-Separate Worker and D1 database; existing original NAGI and inverse, Twitch OAuth, loyalty points, OBS and holder ledger are untouched. No simulated orders/trading enabled here. Not real securities.
+全球服務以 Cloudflare Worker 與 D1 提供六個區域指數、六檔商品、匿名人氣與公開撮合簿。正式帳戶、Twitch 授權及個人帳務由其他服務處理。此資料夾供本機重建與驗收，未連結正式部署。
 
-302 fixed, user-approved display-name groups from season 158 HSGuru 12/31 PDF exports. Six regional indices (exchange itself has no index) use 10,000 base, equally normalized initial constituent capital; fixed units and changing price imply variable capitalization weights. The exchange only presents market capitalization shares of the 302 constituents and six separate indices; it has no index price. Explicit HK override for 皓賢; existing actual public 皓賢 price normalized using actual 21:29:48 quote. Other players use each server's relative rank ^0.25 with equal weighting of observed regions. Newly observed region reanchors to current established mean, and season reset reanchors each confirmed region with no jump. Missing observations freeze prior marked value and expose coverage. Rex(kr) only selected AP rank #2 identity; new season requires review, don't guess NA/EU. API lookup batches first 250 ranks per server, never equate absence to no legend or zero. Source acquisition timestamp, not necessarily game timestamp. Three servers refreshed every five minutes, 31 external requests per run. D1 independently stores current state, observation history and daily bars; no private holder data. On failure preserve last level and mark inactive data.
+## 建置與測試
 
-皓賢正2 is separate observation instrument, no holders yet: day-relative 100*(1+1.7*return(皓賢正股)+0.3*return(台港澳指數)) then daily reset to previous actual close. At inception 100. Existing inverse is excluded from all indices and unchanged. No fabricated trade volume. Price chart uses actual baseline and observations, no synthetic history. Designed for PC/mobile.
+使用 Node.js 24 在本資料夾依序執行下列命令。
 
-Build: node build.mjs; node --test worker/test.mjs. Deploy under separate Workers free-plan project with schema.sql tables initialized; npx wrangler@4.177.0 deploy. Cloudflare cron schedule */5 * * * *; production branch world-market-v1, root world-market-v1, not existing independent-host-v27. Free plan may limit CPU or external requests; check health asOf and flags, verify first actual persisted cron run. Source feed outside Worker includes public original NAGI API only. No config secrets or tokens.
+```sh
+node build.mjs
+npm test
+```
+
+- `data` 是已核定的公開名冊及起始快照，禁止當作新季即時名次。更新頁面或支援模組後須重建 `worker/generated.mjs`。
+- `worker/season.mjs` 設定台北月界線與應援到期。有效名次仍須由官方回應確認，API 使用 US，美服在全球內部沿用 NA。
+- `worker/collector.mjs` 管理首頁、已知頁及輪掃。`engine.mjs` 與 `products.mjs` 各自處理指數、正2與其他商品。正式正2的每日目標是正股報酬的兩倍。原始觀察期資料只供歷史用途。
+- `worker/support-view.js` 和 `public-book-panel.js` 各自讀取人氣與撮合簿。兩者中斷不應冒充有效的零票或零成交。
+- 可回到套件根目錄執行 `node 離線行情預覽/server.mjs`，以合成資料檢查兩種模式。上線順序見上一層的 README.txt。

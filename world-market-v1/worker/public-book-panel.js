@@ -9,12 +9,36 @@
  function empty(id,msg,columns){const tr=row([msg]);tr.firstChild.colSpan=columns;find(id).replaceChildren(tr)}
  let inFlight=false;
  function unavailable(){find('pbMetrics').hidden=true;find('pbDetails').hidden=true;for(const id of ['pbLast','pbVolume','pbBid','pbAsk','pbBidQty','pbAskQty'])write(id,'—');write('pbLastTime','未取得');write('pbCount','未取得');write('pbTime','暫時無法讀取撮合簿');write('pbNote','公開撮合暫不可用，不將缺值當成零成交。天梯與應援參考行情仍獨立顯示。');empty('pbDepth','未取得委託資料',4);empty('pbTape','未取得成交資料',3)}
+ // Only whitelisted, anonymous market data may cross the two public sites.
+ const activeSymbol=sym==='NAGIL'?'NAGI2':sym;
+ const day=stamp=>new Date(stamp+28800000).toISOString().slice(0,10);
+ const integer=(x,min=0)=>Number.isSafeInteger(x)&&x>=min;
+ function readDepth(row){
+  if(!integer(row?.priceCents,1)||!integer(row.quantity,1))throw Error('invalid depth');
+  return {priceCents:row.priceCents,quantity:row.quantity};
+ }
+ async function readBook(direct){
+  const url=direct?'https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/exchange/book?symbol='+sym:'/api/public-book?symbol='+sym;
+  const options={cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'};
+  if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)options.signal=AbortSignal.timeout(direct?9000:5000);
+  const response=await fetch(url,options);
+  if(!response.ok)throw Error('unavailable');
+  const x=await response.json(),now=Date.now(),onTime=t=>integer(t,1)&&t<=now+10000;
+  if(x?.symbol!==(direct?activeSymbol:sym)||!onTime(x.asOf)||now-x.asOf>90000)throw Error('stale book');
+  const bids=x.bids.slice(0,5).map(readDepth),asks=x.asks.slice(0,5).map(readDepth);
+  const trades=x.trades.slice(0,8).map(v=>{if(!onTime(v.at))throw Error('invalid time');return {...readDepth(v),at:v.at}});
+  const d=x.daily;
+  const daily=d&&integer(d.volume)&&integer(d.count)&&(!direct||d.day===day(x.asOf))&&day(x.asOf)===day(now)?{volume:d.volume,count:d.count}:null;
+  const q=x.reference;
+  const reference=integer(q?.priceCents,1)&&onTime(q.at)&&now-q.at<=720000?{priceCents:q.priceCents,at:q.at}:null;
+  return {bids,asks,trades,daily,reference,asOf:x.asOf,lastTrade:trades[0]||null};
+ }
  async function refreshBook(){
   if(inFlight)return;inFlight=true;
   try{
-   const r=await fetch('/api/public-book?symbol='+sym,{cache:'no-store'});if(!r.ok)throw Error();const b=await r.json();
-   if(b.symbol!==sym||!Number.isSafeInteger(b.asOf)||Date.now()-b.asOf>90000||b.asOf>Date.now()+10000)throw Error();
-   find('pbMetrics').hidden=false;find('pbDetails').hidden=false;const bid=b.bids[0],ask=b.asks[0],last=b.lastTrade;write('pbTime','撮合簿 '+clock(b.asOf));
+   let b,source='撮合簿 ';
+   try{b=await readBook(false)}catch{b=await readBook(true);source='獨立撮合簿 ';}
+   find('pbMetrics').hidden=false;find('pbDetails').hidden=false;const bid=b.bids[0],ask=b.asks[0],last=b.lastTrade;write('pbTime',source+clock(b.asOf));
    write('pbLast',cash(last?.priceCents));write('pbLastTime',last?clock(last.at):'尚無成交');
    write('pbVolume',qty(b.daily?.volume));write('pbCount',b.daily?qty(b.daily.count)+' 筆・台北日界':'今日統計待取得');
    write('pbBid',cash(bid?.priceCents));write('pbBidQty',bid?qty(bid.quantity)+' 股':'無買單');

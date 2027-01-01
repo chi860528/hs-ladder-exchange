@@ -1,3 +1,4 @@
+import {minimumSeason} from './season.mjs';
 import {startFair,stepFair,continuityDivisor} from './fairness-state.mjs';
 export const SER=['AP','NA','EU'];
 export const NAGI2_IPO_PRICE=54.08;
@@ -60,9 +61,8 @@ function pickRank(spec,reg,snap,server){
 function stepMember(spec,prev,snaps,linked,at){
  if(spec.type==='linked'){
   // Existing 皓賢正股 only. Never use inverse or change existing ledger.
-  if(linked?.fresh&&valid(linked.price)&&linked.at>=prev.linkedAt&&linked.at<=at+120000&&at-linked.at<=12*60000){
-   if(linked.at===prev.linkedAt&&linked.price!==prev.linkedPrice)return {...prev,status:'stale',freshRegions:0};
-   return {...prev,value:100*linked.price/spec.linkedBase.price,linkedPrice:linked.price,linkedAt:linked.at,status:'active',freshRegions:1,regions:Object.fromEntries(SER.filter(s=>linked.ranks?.[s]!=null).map(s=>[s,{rank:linked.ranks[s],at:linked.at,season:linked.season,status:'linked'}]))};
+  if(linked?.fresh&&valid(linked.price)&&linked.at>prev.linkedAt&&linked.at<=at+120000&&at-linked.at<=12*60000){
+   return {...prev,value:100*linked.price/spec.linkedBase.price,linkedPrice:linked.price,linkedAt:linked.at,linkedSeason:linked.season,status:'active',freshRegions:1,regions:Object.fromEntries(SER.filter(s=>linked.ranks?.[s]!=null).map(s=>[s,{rank:linked.ranks[s],at:linked.at,season:linked.season,status:'linked'}]))};
   }
   return {...prev,status:'stale',freshRegions:0};
  }
@@ -136,10 +136,11 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
    const capitalization=state.members.reduce((sum,m,i)=>sum+(seed.members[i].market===k?cap(m):0),0);
    return [k,continuityDivisor(capitalization,v.level)];
  }))):state.divisors;
+ const floor=state.indexListing?Math.max(seed.season+1,minimumSeason(at)):minimumSeason(at);
+ const inputs=Object.fromEntries(SER.map(k=>[k,snaps[k]?.season>=floor&&!snaps[k].oldSeasonProbe?snaps[k]:{error:true}]));
  const members=seed.members.map((s,i)=>{
   const old=state.members[i];
-  const inputs=state.indexListing?Object.fromEntries(SER.map(k=>[k,snaps[k]?.season>seed.season?snaps[k]:{error:true}])):snaps;
-  const source=state.indexListing&&!(linked?.season>seed.season)?null:linked;
+  const source=linked?.season>=Math.max(floor,old.linkedSeason??0)?linked:null;
   let m=stepMember(s,old,inputs,source,at);
   if(state.indexListing&&s.type==='linked'){
    if(m.status==='active'){const base=old.listingBasePrice??m.linkedPrice;m={...m,listingBasePrice:base,value:100*m.linkedPrice/base};}
@@ -166,7 +167,7 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
    continue;
   }
   regionSeasons[s]=snap.season;
-  regionObservations[s]={season:snap.season,at:snap.at,rows:snap.rows.length,totalPages:snap.totalPages??null,status:'observed',...(snap.oldSeasonProbe?{oldSeasonProbe:true}:{}),...(snap.explicitSeasonProbe?{explicitSeasonProbe:true}:{})};
+  regionObservations[s]={season:snap.season,at:snap.at,rows:snap.rows.length,totalPages:snap.totalPages??null,status:'observed',...(snap.oldSeasonProbe||snap.season<floor?{oldSeasonProbe:true}:{}),...(snap.explicitSeasonProbe?{explicitSeasonProbe:true}:{})};
  }
  let lever={...state.leveraged};
  // Derivative support is display only, never priced or treated as trading volume.
@@ -193,6 +194,6 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
 }
 export function publicSummary(seed,state){
  const ind=readIndices(seed,state),l=state.leveraged;
- return {rosterRevision:state.rosterRevision??null,pricingModel:state.pricingModel??'legacy',indexListing:state.indexListing??null,baseAt:state.indexListing?.at??seed.baseAt,basePoint:state.indexListing?null:10000,asOf:state.lastAt,sourceTimes:seed.sourceTimes,referenceSourceTimes:seed.sourceTimes,regionSeasons:state.regionSeasons,regionObservations:Object.fromEntries(SER.map(s=>[s,state.regionObservations?.[s]??{season:state.regionSeasons[s],at:null,status:'unknown'}])),indices:ind,linked:{name:'皓賢正2',symbol:'NAGIL',legacySymbol:'NAGI2',listing:l.listing??null,recognition:l.stats&&state.lastAt-l.stats.at<=12*60000?l.stats:null,support:l.support??null,phase:l.listing?'listed':'pre-ipo',ipoPrice:NAGI2_IPO_PRICE,price:l.price,pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,at:l.at,status:l.status,underlying:l.lastUnderlying,underlyingDayBase:l.baseUnderlying,underlyingPct:100*(l.lastUnderlying/l.baseUnderlying-1),index:l.lastIndex,indexDayBase:l.baseIndex,indexPct:100*(l.lastIndex/l.baseIndex-1),stockWeight:l.listing?1:0.85,indexWeight:l.listing?0:0.15,stockExposure:l.listing?2:1.7,indexExposure:l.listing?0:0.3,officialStockWeight:1,officialIndexWeight:0,officialStockExposure:2,officialIndexExposure:0,note:l.listing?'皓賢正股100%追蹤，單日200%曝險，每日重設；模擬商品無金錢價值。':'上市前試算採85%皓賢正股＋15%台港澳；正式IPO改為皓賢正股單日200%。'},members:seed.members.map((s,i)=>{const m=state.members[i];return {id:s.id,name:s.name,lookup:s.lookup,market:s.market,country:s.country,regionMarker:s.regionMarker,status:m.status,activeServers:m.activeServers??null,normalized:m.value,pct:(m.value/100-1)*100,delta:m.delta??0,ranks:Object.fromEntries(SER.map(k=>[k,{rank:m.regions[k]?.rank??null,status:m.regions[k]?.status??'unobserved',season:m.regions[k]?.season??null,at:m.regions[k]?.at??null}]))}})};
+ return {rosterRevision:state.rosterRevision??null,pricingModel:state.pricingModel??'legacy',indexListing:state.indexListing??null,baseAt:state.indexListing?.at??seed.baseAt,basePoint:state.indexListing?null:10000,asOf:state.lastAt,sourceTimes:seed.sourceTimes,referenceSourceTimes:seed.sourceTimes,regionSeasons:state.regionSeasons,regionObservations:Object.fromEntries(SER.map(s=>[s,state.regionObservations?.[s]??{season:state.regionSeasons[s],at:null,status:'unknown'}])),indices:ind,linked:{name:'皓賢正2',symbol:'NAGIL',legacySymbol:'NAGI2',quoteSeason:state.members.find(m=>m.linkedPrice)?.linkedSeason??null,listing:l.listing??null,recognition:l.stats&&state.lastAt-l.stats.at<=12*60000?l.stats:null,support:l.support??null,phase:l.listing?'listed':'pre-ipo',ipoPrice:NAGI2_IPO_PRICE,price:l.price,pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,at:l.at,status:l.status,underlying:l.lastUnderlying,underlyingDayBase:l.baseUnderlying,underlyingPct:100*(l.lastUnderlying/l.baseUnderlying-1),index:l.lastIndex,indexDayBase:l.baseIndex,indexPct:100*(l.lastIndex/l.baseIndex-1),stockWeight:l.listing?1:0.85,indexWeight:l.listing?0:0.15,stockExposure:l.listing?2:1.7,indexExposure:l.listing?0:0.3,officialStockWeight:1,officialIndexWeight:0,officialStockExposure:2,officialIndexExposure:0,note:l.listing?'皓賢正股100%追蹤，單日200%曝險，每日重設；模擬商品無金錢價值。':'上市前試算採85%皓賢正股＋15%台港澳；正式IPO改為皓賢正股單日200%。'},members:seed.members.map((s,i)=>{const m=state.members[i];return {id:s.id,name:s.name,lookup:s.lookup,market:s.market,country:s.country,regionMarker:s.regionMarker,status:m.status,activeServers:m.activeServers??null,normalized:m.value,pct:(m.value/100-1)*100,delta:m.delta??0,ranks:Object.fromEntries(SER.map(k=>[k,{rank:m.regions[k]?.rank??null,status:m.regions[k]?.status??'unobserved',season:m.regions[k]?.season??null,at:m.regions[k]?.at??null}]))}})};
 }
 export function historyPoint(seed,state){const x=readIndices(seed,state);return {at:state.lastAt,points:Object.fromEntries(Object.entries(x).filter(([,v])=>v.status!=='paused').map(([k,v])=>[k,{v:v.level,coverage:v.coverage,status:v.status,seriesId:state.indexListing?.seriesId??null}])),leveraged:state.leveraged.status==='stale'||state.leveraged.status==='halted'?null:{v:state.leveraged.price,status:state.leveraged.status,phase:state.leveraged.listing?'listed':'pre-ipo',seriesId:state.leveraged.listing?.seriesId??null}}}

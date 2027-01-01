@@ -1,10 +1,11 @@
+import {minimumSeason} from './season.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler from './handler.mjs';
 import {linkedMarketRoute,sanitizeLinkedMarket} from './linked-public.mjs';
 import {collectLinked} from './collector.mjs';
 const now=Date.now(),url=new URL('https://owner.example/api/market');
-const valid=(t=now)=>({syncedAt:t,secret:'no',feed:{season:159,observedAt:t,quoteAt:t,fresh:true,long:{price:100,change:0,uid:'not public'},inverse:{price:95,change:-5},regions:[{region:'AP',status:'found',rank:3,observedAt:t}],points:[{t,long:100,inverse:95,secret:'no'}],daily:[{t,side:'long',o:99,h:100,l:98,c:100}],support:{enabled:true,listening:true,at:t,week:t-100,nextReset:t-100+7*86400000,symbols:Object.fromEntries(['NAGI','NAGIR','NAGIL'].map(k=>[k,{up:1,down:0,accounts:1,weightedUp:1,weightedDown:0,pressure:1,adjustment:0,username:'no'}]))},holderNames:['no'],password:'no'}});
+const valid=(t=now)=>({syncedAt:t,secret:'no',feed:{season:Math.max(159,minimumSeason(now)),observedAt:t,quoteAt:t,fresh:true,long:{price:100,change:0,uid:'not public'},inverse:{price:95,change:-5},regions:[{region:'AP',status:'found',rank:3,observedAt:t}],points:[{t,long:100,inverse:95,secret:'no'}],daily:[{t,side:'long',o:99,h:100,l:98,c:100}],support:{enabled:true,listening:true,at:t,week:t-100,nextReset:t-100+7*86400000,symbols:Object.fromEntries(['NAGI','NAGIR','NAGIL'].map(k=>[k,{up:1,down:0,accounts:1,weightedUp:1,weightedDown:0,pressure:1,adjustment:0,username:'no'}]))},holderNames:['no'],password:'no'}});
 const fetcher=body=>async(u,init)=>{assert.ok(u.startsWith('https://nagi-market-live.'));assert.equal(init.redirect,'error');assert.deepEqual(init.headers,{accept:'application/json'});return new Response(JSON.stringify(body))};
 const mockCache=()=>{let r;return {match:async()=>r?.clone(),put:async(k,v)=>r=v.clone()}};
 test('both stock routes, original Kline controls, same-host products, separate holder login',async()=>{

@@ -1,7 +1,10 @@
+import {minimumSeason,supportCutoff} from './season.mjs';
 import {startFair,stepFair} from './fairness-state.mjs';
 export const PRODUCTS={JS5:{name:'賊克股',lookup:'js5',type:'stock',memberId:'H291'},SHAXY:{name:'薛喜股',lookup:'Shaxy',type:'stock'},TW10:{name:'台灣Top10 ETF',type:'etf',size:10}};
 const servers=['AP','NA','EU'],day=t=>new Date(t+28800000).toISOString().slice(0,10),month=t=>day(t).slice(0,7);
-const copy=x=>structuredClone(x),good=(x,at)=>x&&x.season>=159&&x.at<=at+10000&&at-x.at<=720000;
+const copy=x=>structuredClone(x),good=(x,at)=>x&&!x.error&&!x.oldSeasonProbe&&Number.isSafeInteger(x.season)
+ &&x.season>=Math.max(159,minimumSeason(at))&&Number.isSafeInteger(x.at)
+ &&x.at<=at+10000&&at-x.at<=720000&&Array.isArray(x.rows);
 const CREATE='CREATE TABLE IF NOT EXISTS gx_products(id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL)';
 const prior=(seed,raw,k)=>{
  let rows={};const cfg=PRODUCTS[k];if(!cfg.lookup)return rows;
@@ -16,9 +19,13 @@ export function initializeProducts(seed,raw,shaxyEvidence=null){
 function observations(raw,lookup,at,extra={}){
  const out={};for(const s of servers){
    const snap=raw[s];if(!good(snap,at))continue;
-   const extras=extra[s];const all=[...(snap.rows||[]),...(extras&&extras.season===snap.season?extras.rows||[]:[])];
-   const candidates=[...new Set(all.filter(x=>x.name===lookup).map(x=>x.rank))];
-   if(candidates.length===1&&Number.isSafeInteger(candidates[0])&&candidates[0]>0)out[s]={rank:candidates[0],season:snap.season,at:Math.max(snap.at,extras?.at||0)};
+   const extras=good(extra[s],at)&&extra[s].season===snap.season?extra[s]:null;
+   const main=snap.rows.filter(x=>x.name===lookup);
+   const more=extras?.rows.filter(x=>x.name===lookup)??[];
+   const candidates=[...new Set([...main,...more].map(x=>x.rank))];
+   // A new top-250 snapshot cannot refresh the time of an earlier deep-page match.
+   const observedAt=Math.max(main.length?snap.at:0,more.length?extras.at:0);
+   if(candidates.length===1&&Number.isSafeInteger(candidates[0])&&candidates[0]>0)out[s]={rank:candidates[0],season:snap.season,at:observedAt};
  }
  return out;
 }
@@ -29,39 +36,95 @@ function append(p,at){
  if(prev?.day===d){prev.h=Math.max(prev.h,p.price);prev.l=Math.min(prev.l,p.price);prev.c=p.price}else bars.push({day:d,at,o:p.price,h:p.price,l:p.price,c:p.price});
  p.daily=bars.slice(-60);
 }
-function supportFor(s,k){const v=s?.symbols?.[k];return s?.fresh&&s.enabled&&s.configured?.includes(k)&&Number.isFinite(v?.adjustment)?v:null}
-function applySupport(p,fundamental,support,first=false){
+// Only a fresh authenticated heartbeat supplies actual weights. During a
+// disconnect the last adjustment is identified as held, without inventing
+// votes. Every held value has a hard cutoff, including legacy aggregates.
+function supportFor(s,k,at){
+ const v=s?.symbols?.[k];
+ if(!s?.fresh||!s.enabled||!s.configured?.includes(k)||!Number.isFinite(v?.adjustment))return null;
+ if(s.at>at+10000||at-s.at>120000||at>=Math.min(supportCutoff(s.at),v.expiresAt??Infinity))return null;
+ return v;
+}
+function expiry(p){
+ return Math.min(supportCutoff(p.supportAppliedAt),p.supportExpiresAt??Infinity);
+}
+function appliedState(p,at,support){
+ if(!p.listing||p.carryAt)return 'pending';
+ if(!p.supportAppliedAt)return 'none';
+ const live=!!supportFor(support,p.symbol,at);
+ if(at>=expiry(p))return live?'pending':'expired';
+ return !live&&at-p.supportAppliedAt>120000?'held':'live';
+}
+function applySupport(p,fundamental,support,at,{first=false,carry=false}={}){
  p.fundamentalPrice=fundamental;
- const v=supportFor(support,p.symbol);
- p.supportAdjustment=first?0:v?Math.max(-.02,Math.min(.02,v.adjustment)):(p.supportAdjustment??0);
- if(v&&!first)p.supportAppliedAt=support.at;
- p.price=fundamental*(1+p.supportAdjustment);
+ // Crossing a season is a neutral anchor, even if old votes have expired.
+ // Record it as a carry, not a new application of an expired premium.
+ if(carry){
+  p.carryAt=at;
+  if(at>=expiry(p))p.supportAdjustment=0;
+  return;
+ }
+ delete p.carryAt;
+ const v=supportFor(support,p.symbol,at);
+ if(first||at>=expiry(p))p.supportAdjustment=0;
+ if(!first&&v&&support.at>=(p.supportAppliedAt??0)){
+  p.supportAdjustment=Math.max(-.02,Math.min(.02,v.adjustment));
+  p.supportAppliedAt=support.at;
+  p.supportExpiresAt=Math.min(supportCutoff(support.at),v.expiresAt??Infinity);
+ }
+ p.price=fundamental*(1+(p.supportAdjustment??0));
 }
 function stepStock(p,incoming,at,support){
  const regs=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
- for(const [s,o] of Object.entries(incoming))if(!regs[s]||o.at>regs[s].at)regs[s]={...o,status:'active'};
+ for(const [s,o] of Object.entries(incoming)){
+  const old=regs[s],prior=p.fair?.observations?.[s];
+  if(old&&(o.at<=old.at||o.season<old.season))continue;
+  if(prior&&(o.at<=prior.at||o.season<prior.season))continue;
+  regs[s]={...o,status:'active'};
+ }
  p.regions=regs;
  const accepted=Object.fromEntries(Object.entries(incoming).filter(([s])=>regs[s]?.status==='active'));
  if(!Object.keys(accepted).length){p.status=p.listing?'stale':'pending-season';return p}
- if(!p.listing){p.listing={at,season:Math.min(...Object.values(incoming).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};p.prevClose=100;p.fair=startFair({price:100,at,observations:incoming});applySupport(p,100,support,true);}
- else{if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;p.fair=stepFair(p.fair,accepted,at);applySupport(p,p.fair.value,support);}
- p.status=Object.values(regs).some(r=>r.status!=='active')?'partial':'active';append(p,at);return p;
+ const first=!p.listing;
+ if(first){
+  p.listing={at,season:Math.min(...Object.values(accepted).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};
+  p.prevClose=100;p.fair=startFair({price:100,at,observations:accepted});
+ }else p.fair=stepFair(p.fair,accepted,at);
+ // A newly seen region can be observed before it receives any monthly weight.
+ // Its absence must not halt the actual pricing regions, nor can it trade alone.
+ const active=p.fair.eligible.filter(s=>accepted[s]);
+ if(!active.length){p.status='stale';return p}
+ const last=p.history.at(-1)?.at??p.listing.at;
+ if(day(at)!==day(last))p.prevClose=p.price;
+ const carry=!first&&month(at)!==month(last);
+ applySupport(p,p.fair.value,support,at,{first,carry});
+ p.quoteSeason=Math.min(...active.map(s=>accepted[s].season));
+ p.status=active.length<p.fair.eligible.length?'partial':'active';
+ append(p,at);return p;
 }
-function eligible(seed,raw,at,season){
+function eligible(seed,raw,at,season,extra){
  const result=[],seen=new Set;for(const m of seed.members.filter(x=>x.country==='TW'&&x.type==='rank'&&!x.identityPolicy)){
-  if(seen.has(m.lookup))continue;seen.add(m.lookup);const obs=Object.fromEntries(Object.entries(observations(raw,m.lookup,at)).filter(([,r])=>r.season===season));if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
+  if(seen.has(m.lookup))continue;seen.add(m.lookup);
+  const target=Object.keys(PRODUCTS).find(k=>PRODUCTS[k].lookup===m.lookup);
+  const obs=Object.fromEntries(Object.entries(observations(raw,m.lookup,at,target?extra[target]:undefined)).filter(([,r])=>r.season===season));if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
  }
  return result.sort((a,b)=>a.best-b.best||a.id.localeCompare(b.id));
 }
-function stepETF(p,seed,raw,at,support){
+function stepETF(p,seed,raw,at,support,extra){
  const currentMonth=month(at);
  const latestSeason=Math.max(0,...servers.filter(s=>good(raw[s],at)).map(s=>raw[s].season));
  // Old stored versions had no selectionSeason. Preserve the selected season
  // from constituent observations (or their original fairness anchor/listing).
  if(p.listing&&!p.selectionSeason)p.selectionSeason=Math.max(p.listing.season??0,...(p.constituents??[]).flatMap(c=>Object.values(c.fair?.anchors??c.regions??{}).map(r=>r.season??0)));
- const reselect=p.selectionMonth!==currentMonth;
+ // Repair a pre-upgrade basket that used the preceding season for this month.
+ // If a realm opened early and this basket already belongs to the
+ // incoming season, carry that identical basket into its calendar month.
+ if(p.listing&&p.selectionSeason===minimumSeason(at)&&p.selectionMonth!==currentMonth&&latestSeason===p.selectionSeason){
+  p.selectionMonth=currentMonth;
+ }
+ const reselect=p.selectionMonth!==currentMonth||p.selectionSeason<minimumSeason(at);
  const targetSeason=reselect?latestSeason:p.selectionSeason;
- const candidates=eligible(seed,raw,at,targetSeason),byId=new Map(candidates.map(x=>[x.id,x]));
+ const candidates=eligible(seed,raw,at,targetSeason,extra),byId=new Map(candidates.map(x=>[x.id,x]));
  // Monthly fixed ten from approved Taiwan-only cohort. Never combine ranks
  // from different seasons or rebalance on a fresh snapshot of an OLD season.
  if(reselect){
@@ -75,23 +138,36 @@ function stepETF(p,seed,raw,at,support){
    const chosen=candidates.slice(0,PRODUCTS.TW10.size),price=p.fundamentalPrice??p.price??100,first=!p.listing;
    if(p.listing&&day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
    p.constituents=chosen.map(x=>({id:x.id,name:x.name,best:x.best,regions:x.obs,fair:startFair({price:100,at,observations:x.obs}),price:100,status:'active'}));
-   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.selectionSeason=targetSeason;applySupport(p,price,support,first);p.prevClose??=p.price;
+   p.divisor=100*chosen.length/price;p.selectionMonth=currentMonth;p.selectionSeason=targetSeason;applySupport(p,price,support,at,{first,carry:!first});p.prevClose??=p.price;
    p.listing??={at,season:targetSeason,initialPrice:100,seriesId:p.symbol+':'+at,price:100};
  }else{
    let active=0;for(const c of p.constituents){const fresh=byId.get(c.id);if(!fresh||!Object.entries(fresh.obs).some(([s,r])=>r.at>(c.fair.observations[s]?.at??-1))){c.status='unobserved';continue}
-    c.fair=stepFair(c.fair,fresh.obs,at);c.price=c.fair.value;c.regions=fresh.obs;c.best=fresh.best;c.status='active';active++;
+    const prior=c.fair;
+    c.fair=stepFair(prior,fresh.obs,at);
+    if(!c.fair.eligible.some(s=>fresh.obs[s]&&fresh.obs[s].at>(prior.observations[s]?.at??-1))){
+     c.status='unobserved';continue;
+    }
+    c.price=c.fair.value;c.regions=fresh.obs;c.best=fresh.best;c.status='active';active++;
    }
    if(!active){p.status='stale';p.coverage=0;return p}
    if(day(at)!==day(p.history.at(-1)?.at??p.listing.at))p.prevClose=p.price;
-   applySupport(p,p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor,support);
+   applySupport(p,p.constituents.reduce((s,c)=>s+c.price,0)/p.divisor,support,at);
  }
- p.selectionWaiting=false;p.candidateSeason=targetSeason;p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
+ p.quoteSeason=targetSeason;p.selectionWaiting=false;p.candidateSeason=targetSeason;p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
 }
 export function advanceProducts(seed,state,raw,at,extra={},targetScan=null,support=null){
  if(at<=state.at)return state;
  const next=copy(state);next.at=at;if(targetScan)next.targetScan=targetScan;
- for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(raw,PRODUCTS[k].lookup,at,extra[k]),at,support);
- next.products.TW10=stepETF(next.products.TW10,seed,raw,at,support);return next;
+ const accepted={};
+ next.regionSeasons??={};
+ for(const s of servers){
+  const floor=Math.max(next.regionSeasons[s]??0,...['JS5','SHAXY'].map(k=>next.products[k].regions?.[s]?.season??0));
+  const r=raw[s];
+  if(!good(r,at)||r.season<floor)continue;
+  accepted[s]=r;next.regionSeasons[s]=r.season;
+ }
+ for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(accepted,PRODUCTS[k].lookup,at,extra[k]),at,support);
+ next.products.TW10=stepETF(next.products.TW10,seed,accepted,at,support,extra);return next;
 }
 export async function readProducts(env,seed,initialRaw){
  try{const row=await env.DB.prepare('SELECT payload FROM gx_products WHERE id=1').first();if(row)return JSON.parse(row.payload)}catch{}
@@ -106,8 +182,17 @@ export async function pollProducts(env,seed,raw,at,extra,initial,targetScan=null
 export function publicProduct(state,k,now=Date.now(),support=null){
  const p=state.products[k];if(!p)return null;
  const {fair,divisor,history,daily,constituents,...out}=p;
- const stale=now-state.at>720000||p.status==='stale';
- const cheer=support?.symbols?.[k],popularity=cheer&&support?.configured?.includes(k)?{...cheer,at:support.at,fresh:support.fresh===true,listening:support.listening,enabled:support.enabled}:null;
+ const last=history.at(-1)?.at;
+ const stale=now-state.at>720000||p.status==='stale'||!last||now-last>720000||
+  minimumSeason(now)>(p.quoteSeason??p.selectionSeason??minimumSeason(last));
+ if(stale){
+  out.regions=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
+  if(constituents)out.coverage=0;
+ }
+ out.supportState=appliedState(p,now,support);
+ out.supportExpiresAt=expiry(p)||null;
+ out.pricingServers=fair?.eligible??null;
+ const cheer=support?.symbols?.[k],popularity=cheer&&support?.configured?.includes(k)?{...cheer,at:support.at,fresh:!!supportFor(support,k,now),listening:support.monitoring?.includes(k)??support.listening,enabled:support.enabled}:null;
  return {...PRODUCTS[k],...out,popularity,phase:p.listing?'listed':'pre-ipo',status:!p.listing?'pending':stale?'stale':p.status,asOf:state.at||null,at:p.history.at(-1)?.at??null,change:p.price!=null&&p.prevClose!=null?p.price-p.prevClose:null,pct:p.price!=null&&p.prevClose?p.price/p.prevClose*100-100:null,
-   constituents:constituents?.map(({fair,...v})=>v)??[],history,daily};
+   constituents:constituents?.map(({fair,...v})=>stale?{...v,status:'unobserved'}:v)??[],history,daily};
 }

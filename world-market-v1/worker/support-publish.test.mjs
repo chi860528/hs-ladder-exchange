@@ -18,3 +18,13 @@ test('pre-IPO popularity is visible without fictional quote; independent stock p
  raw.AP.at=t+2000;const next=advanceProducts(seed,first,raw,t+2000,{},null,v);assert.equal(next.products.JS5.fundamentalPrice,100);assert.ok(next.products.JS5.price>100);assert.ok(next.products.SHAXY.price>next.products.JS5.price);assert.equal(next.products.TW10.price,null);
  const stale=advanceProducts(seed,next,{},t+3000,{},null,v);assert.equal(stale.products.JS5.price,next.products.JS5.price);assert.equal(stale.products.JS5.history.length,next.products.JS5.history.length);
 });
+test('TW10 after real ten-name cohort: price adds own popularity, constituent fundamental unchanged; rebalance continuous',()=>{
+ const seed=JSON.parse(readFileSync('data/seed.json')),initial=JSON.parse(readFileSync('data/first-snapshot.json')).raw,state=initializeProducts(seed,initial),v={...sanitizeSupport(support,t),fresh:true};
+ const names=seed.members.filter(m=>m.country==='TW'&&m.type==='rank'&&!m.identityPolicy).slice(0,10);
+ const rows=names.map((m,i)=>({name:m.lookup,rank:i+1})),raw={AP:{season:159,at:t+1000,rows}};
+ const a=advanceProducts(seed,state,raw,t+1000,{},null,v);assert.equal(a.products.TW10.price,100);
+ raw.AP.at=t+2000;const b=advanceProducts(seed,a,raw,t+2000,{},null,v);const p=b.products.TW10;
+ assert.equal(p.fundamentalPrice,100);assert.ok(p.price>100);assert.equal(p.supportAdjustment,.02*3/5);assert.ok(p.constituents.every(c=>c.price===100));
+ const next=Date.parse('2027-02-01T00:10:00+08:00');const r={AP:{season:160,at:next,rows}};
+ const c=advanceProducts(seed,b,r,next,{},null,null);assert.equal(c.products.TW10.price,p.price);assert.equal(c.products.TW10.fundamentalPrice,100);assert.equal(c.products.TW10.listing.seriesId,p.listing.seriesId);
+});

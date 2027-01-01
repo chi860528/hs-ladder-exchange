@@ -1,3 +1,4 @@
+import {minimumSeason} from './season.mjs';
 import {advance,publicSummary,historyPoint} from './engine.mjs';
 import {loadMarketContext,revisionGuard} from './roster-storage.mjs';
 import {handleStudio} from './studio-admin.mjs';
@@ -8,7 +9,7 @@ import {publishSupport,readSupport,supportRoute} from './support-publish.mjs';
 import {linkedMarketRoute} from './linked-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIAL_RAW} from './generated.mjs';
-const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
+const json=(x,status=200,cacheable=true)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cacheable&&status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
 const err=e=>String(e?.message||e).slice(0,100);
 // An old successful poll still has real historical prices but cannot testify
@@ -47,13 +48,23 @@ export async function persist(env,context,next){
  return result[0]?.meta?.changes>0;
 }
 async function poll(env){
- const context=await loadMarketContext(env),prev=context.state,live=await collectAll(fetch,env,{minSeason:Date.now()>=Date.parse('2027-01-01T00:00:00+08:00')?context.seed.season+1:null});
+ const context=await loadMarketContext(env),prev=context.state;
+ const live=await collectAll(fetch,env,{minSeason:minimumSeason(Date.now()),previousSeasons:prev.regionSeasons});
  if(live.at<=prev.lastAt)return false;
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
  const next=advance(context.seed,prev,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
- next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error).map(([s,x])=>[s,x.error])); 
+ next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error||x.oldSeasonProbe).map(([s,x])=>[s,x.error||'current season unavailable']));
+ const health=sourceStatus(next,live.at);
+ if(health.ok)next.lastSuccessAt=live.at;
  const persisted=await persist(env,context,next);
- try{const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW),targets=await collectProductTargets(live.raw,p);await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan,await readSupport(env))}catch(e){console.error('products poll',err(e))}
+ // A rejected or superseded index snapshot cannot change product history.
+ if(!persisted)return false;
+ try{
+  const p=await readProducts(env,context.seed,PRODUCT_INITIAL_RAW);
+  const targets=await collectProductTargets(live.raw,p);
+  const support=await readSupport(env);
+  await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan,support);
+ }catch(e){console.error('products poll',err(e))}
  return persisted;
 }
 async function history(env,range=1){
@@ -71,6 +82,27 @@ async function history(env,range=1){
  for(const p of points)if(p.points)delete p.points.GLOBAL;for(const v of initialDays.values())delete v.GLOBAL;
  return {points,days:[...initialDays.entries()].map(([day,values])=>({day,values})).sort((a,b)=>a.day.localeCompare(b.day)).slice(-30)};
 }
+// Distinguish a reachable service from successful collection. A verified
+// empty board is healthy even when none of the products can be priced.
+export function sourceStatus(state,now=Date.now()){
+ const minimum=minimumSeason(now),sources={};
+ for(const k of ['AP','NA','EU']){
+  const r=state.regionObservations?.[k];
+  const valid=r?.status==='observed'&&!r.oldSeasonProbe&&r.season>=minimum&&
+   Number.isSafeInteger(r.at)&&r.at<=now+10000&&now-r.at<720000;
+  sources[k]={valid,season:r?.season??null,at:r?.at??null,rows:valid?r.rows:null};
+ }
+ const count=Object.values(sources).filter(r=>r.valid).length;
+ return {ok:count===3,collector:count===3?'recent':count?'partial':'stale',minimumSeason:minimum,sources};
+}
+function pageResponse(body,path){
+ const book=path.startsWith('/stock/')?' https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/exchange/book':'';
+ const img=body===STOCK_PAGE?" img-src 'self' data:;":'';
+ return new Response(body,{headers:{
+  'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff',
+  'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"+book+";"+img+" base-uri 'none'; frame-ancestors 'none'"
+ }});
+}
 export default {
  async scheduled(event,env,ctx){ctx.waitUntil(poll(env).catch(e=>console.error('global index poll',err(e))))},
  async fetch(req,env,ctx){
@@ -81,23 +113,44 @@ export default {
   if(req.method!=='GET')return json({error:'read only'},405);
   if(path==='/api/support')return supportRoute(env);
   const productMatch=/^\/stock\/(JS5|SHAXY|TW10)$/.exec(path);
-  if(productMatch)return new Response(PRODUCT_PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
+  if(productMatch)return pageResponse(PRODUCT_PAGE,path);
   if(path==='/api/products'||/^\/api\/products\/(JS5|SHAXY|TW10)$/.test(path)){
    const support=await readSupport(env),now=Date.now();
-   try{const c=await loadMarketContext(env),state=await readProducts(env,c.seed,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k,now,support):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k,now,support)]))});}
-   catch{const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW),k=path.split('/')[3];return json(k?publicProduct(state,k,now,support):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,publicProduct(state,k,now,support)]))});}
+   const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW),k=path.split('/')[3];
+   const one=symbol=>publicProduct(state,symbol,now,support);
+   return json(k?one(k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(key=>[key,one(key)]))},200,false);
   }
   if(path==='/api/market')return linkedMarketRoute(url,ctx,{env});
   if(path==='/api/public-book')return publicBookRoute(url,ctx);
-  if(path==='/stock/NAGI'||path==='/stock/NAGIR')return new Response(STOCK_PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'"}});
-  if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return new Response(PAGE,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
+  if(path==='/stock/NAGI'||path==='/stock/NAGIR')return pageResponse(STOCK_PAGE,path);
+  if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return pageResponse(PAGE,path);
   if(path==='/api/summary'){
-   const cacheKey=new Request(url.origin+'/api/summary');const cache=globalThis.caches?.default;const hit=cache?await cache.match(cacheKey):null;if(hit)return hit;
-   try{const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state);out.storage='connected';out.collector=Date.now()-state.lastAt<12*60000?'recent':'stale';if(out.collector==='stale')markPublicStale(out);const response=json(out);if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));return response}
+   const cacheKey=new Request(url.origin+'/api/summary?month='+minimumSeason(Date.now()));const cache=globalThis.caches?.default;const hit=cache?await cache.match(cacheKey):null;if(hit)return hit;
+   try{
+    const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state),now=Date.now();
+    const health=sourceStatus(state,now);
+    out.storage='connected';out.rankCollector=health.collector;
+    const linkedLive=out.linked.status==='active'&&out.linked.quoteSeason>=health.minimumSeason&&now-out.linked.at<720000;
+    if(!linkedLive)out.linked.status='stale';
+    out.collector=health.collector!=='stale'||linkedLive?'recent':'stale';
+    if(out.collector==='stale')markPublicStale(out);
+    const response=json(out);
+    if(cache&&ctx)ctx.waitUntil(cache.put(cacheKey,response.clone()).catch(()=>{}));
+    return response;
+   }
    catch(e){const out=publicSummary(SEED,INITIAL);out.storage='fallback';return json(markPublicStale(out))}
   }
   if(path==='/api/history'){const range=url.searchParams.get('range')==='5'?5:1,key=new Request(url.origin+'/api/history?range='+range),cache=globalThis.caches?.default,hit=cache?await cache.match(key):null;if(hit)return hit;const response=json(await history(env,range));if(cache&&ctx)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));return response}
-  if(path==='/health')try{const c=await loadMarketContext(env),s=c.state;return json({ok:true,asOf:s.lastAt,regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError})}catch{return json({ok:false},503)}
+  if(path==='/health')try{
+   const c=await loadMarketContext(env),s=c.state,now=Date.now(),health=sourceStatus(s,now);
+   const p=await readProducts(env,c.seed,PRODUCT_INITIAL_RAW);
+   const products=Object.fromEntries(Object.keys(PRODUCTS).map(k=>{
+    const x=publicProduct(p,k,now);return [k,{status:x.status,at:x.at,season:x.quoteSeason??null}];
+   }));
+   return json({...health,service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
+    regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
+    productsAt:p.at||null,products},health.ok?200:503,false);
+  }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}
   return json({error:'not found'},404)
  }
 };
