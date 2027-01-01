@@ -4,7 +4,7 @@ import {flags} from './flag-evidence.mjs';
 import {discoveryView} from './discovery.mjs';
 import {reconcileRoster,readIndices} from './engine.mjs';
 import {loadMarketContext,commitRoster,listRosterAudit} from './roster-storage.mjs';
-import {STUDIO_PAGE} from './generated.mjs';
+import {STUDIO_PAGE} from './studio-view.mjs';
 
 const encoder=new TextEncoder();
 const privateHeaders={'cache-control':'no-store, private, max-age=0','pragma':'no-cache','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"};

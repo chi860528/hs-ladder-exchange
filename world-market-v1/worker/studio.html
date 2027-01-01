@@ -38,16 +38,19 @@
 #flagBox summary{cursor:pointer;color:var(--gold);font-size:14px}
 #flagInput{width:100%;padding:10px;min-height:80px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;resize:vertical;font:14px/1.5 system-ui}
 #flagList{max-height:210px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+/*__HEALTH_CSS__*/
 </style>
 </head>
 <body><main>
-<header><div><h1>券商後台工作室</h1><p>核定成分股名冊 · 私人管理 · 市值除數連續</p></div><div class="row"><a href="/">返回公開交易所 ↗</a><button id="logout" hidden>登出</button></div></header>
+<header><div><h1>券商後台工作室</h1><p>爐石全球交易所 · 私人管理</p></div><div class="row"><a href="/">返回公開交易所 ↗</a><button id="logout" hidden>登出</button></div></header>
 <section id="loginPanel" class="panel">
 <h2>管理員登入</h2><p>輸入專屬管理存取碼。存取碼只保留在當前頁面記憶體，不寫入 Cookie 或瀏覽器儲存；離開頁面需重新登入。</p>
 <label>管理存取碼<div id="loginActions"><input id="accessCode" type="password" autocomplete="off" spellcheck="false" aria-label="管理存取碼"><button id="login" class="primary" type="button">驗證</button></div></label>
 </section>
 <div id="notice" class="banner" role="status">等待管理員登入。</div>
 <section id="dashboard" hidden>
+<!--__HEALTH_PANEL__-->
+<div id="rosterPanel">
 <p class="row"><span id="revision" class="chip"></span><span id="asOf" class="muted"></span><button id="refresh" class="spacer" type="button">重新讀取名冊</button></p>
 <div id="cards" class="cards"></div>
 <p id="phaseNote" class="phase-note"></p>
@@ -100,10 +103,12 @@
 </section>
 <section class="panel"><h2>封存成分</h2><p>退場不會刪除歷史行情；如要恢復同一選手，保留原代碼並以新上市基準 100 點銜接。</p><div class="tableWrap"><table><thead><tr><th>代碼</th><th>名稱</th><th>市場</th><th>退場時間</th><th>操作</th></tr></thead><tbody id="retired"></tbody></table></div></section>
 <section class="panel"><h2>異動紀錄 · 最近 50 筆</h2><div class="tableWrap"><table><thead><tr><th>版本</th><th>時間</th><th>異動</th><th>理由</th></tr></thead><tbody id="audit"></tbody></table></div></section>
+</div>
 </section>
 </main>
 <script>
 'use strict';
+/*__HEALTH_JS__*/
 let key='',snapshot=null,mode='add',selected=null,previewData=null,busy=false;
 const $=id=>document.getElementById(id),fmt=(x,d=2)=>Number.isFinite(x)?x.toLocaleString('zh-TW',{maximumFractionDigits:d,minimumFractionDigits:d}):'—',when=t=>Number.isFinite(t)?new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';
 const labels={flags:'提供旗幟',add:'新增',remove:'移除',update:'調整',restore:'恢復',auto:'自動納入'};
@@ -114,7 +119,7 @@ function invalidate(){previewData=null;$('previewChanged').hidden=true;$('previe
 async function api(path,body,signal){const options={method:body===undefined?'GET':'POST',headers:{authorization:'Bearer '+key},cache:'no-store',referrerPolicy:'no-referrer',signal};if(body!==undefined){options.headers['content-type']='application/json';options.body=JSON.stringify(body)}
  const r=await fetch('/api/studio/'+path,options);let b;try{b=await r.json()}catch{b={error:'回應格式異常'}}signal?.throwIfAborted();if(r.status===401){logout(false);notice('管理存取碼無效，請重新登入','error');throw Error('管理存取碼無效，請重新登入')}if(!r.ok||b.error)throw Error(b.error||'操作未完成');return b}
 function stopBackground(){background?.abort();background=null}
-function locked(on){if(on)stopBackground();busy=on;for(const id of ['login','logout','refresh','preview','commit','newMember','cancel','discard','flagPreview','flagCommit','flagInput'])$(id).disabled=on||(id==='commit'&&(!previewData||!$('previewChanged').hidden));for(const e of document.querySelectorAll('input,select,#members button,#retired button,#scanRows button'))e.disabled=on}
+function locked(on){if(on)stopBackground();busy=on;for(const id of ['login','logout','rosterView','healthView','refresh','preview','commit','newMember','cancel','discard','flagPreview','flagCommit','flagInput'])$(id).disabled=on||(id==='commit'&&(!previewData||!$('previewChanged').hidden));for(const e of document.querySelectorAll('input,select,#members button,#retired button,#scanRows button'))e.disabled=on}
 let flagData=null;
 function resetFlags(clear=false){
  flagData=null;$('flagCommit').hidden=true;$('flagList').textContent='';
@@ -144,6 +149,7 @@ async function sendFlags(confirm){
 }
 $('flagPreview').onclick=()=>sendFlags(false);$('flagCommit').onclick=()=>sendFlags(true);
 function logout(show=true){
+ healthPage.leave();
  resetFlags(true);
  stopBackground();
  for(const id of ['scanRows','scanCount','scanStatus','scanTime','scanFacts','scanRegions','scanError','country','market','filter','editorHint'])$(id).replaceChildren();
@@ -252,7 +258,7 @@ async function autoRefresh(){
 }
 $('scanSearch').oninput=()=>renderScanRows(true);
 for(const id of ['scanFilter','scanServer'])$(id).onchange=()=>renderScanRows(true);
-setInterval(autoRefresh,60000);
+setInterval(() => {autoRefresh(); healthPage.update()},60000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBackground();else autoRefresh()});
 function renderMembers(){
  if(!snapshot)return;const q=$('search').value.trim().toLocaleLowerCase(),f=$('filter').value;
@@ -274,7 +280,7 @@ function choose(op,m,focus=true){
  if(focus)$('reason').focus();
 }
 function operation(){const x={op:mode,id:$('memberId').value.trim(),reason:$('reason').value.trim()};if(mode==='add'||mode==='update')Object.assign(x,{name:$('memberName').value,lookup:$('lookup').value,country:$('country').value,market:$('market').value});if(mode==='add'||mode==='restore')x.identityConfirmed=$('identity').checked;return x}
-async function login(){if(busy)return;key=$('accessCode').value.trim();$('accessCode').value='';if(!key){notice('請輸入管理碼','error');return}locked(true);try{applySnapshot(await api('roster'));notice('授權確認。工作室已載入。','success')}catch(e){key='';notice(e.message,'error')}finally{locked(false)}}
+async function login(){if(busy)return;key=$('accessCode').value.trim();$('accessCode').value='';if(!key){notice('請輸入管理碼','error');return}locked(true);try{applySnapshot(await api('roster'));healthPage.enter();notice('授權確認。工作室已載入。','success')}catch(e){key='';notice(e.message,'error')}finally{locked(false)}}
 async function refresh(){if(busy)return;locked(true);try{applySnapshot(await api('roster'),true);notice('名冊已重新讀取。','success')}catch(e){notice(e.message,'error')}finally{locked(false)}}
 async function preview(){if(busy||!snapshot)return;
  if((mode==='add'||mode==='update')&&!$('country').value){$('country').focus();notice('請先核對並選擇國旗或地區。','error');return}
