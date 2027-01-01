@@ -1,4 +1,4 @@
-(function(){
+;(function(){
  const ticker=location.pathname.split('/').pop().toUpperCase(),sym=ticker==='NAGI2'?'NAGIL':ticker;
  if(!['NAGI','NAGIL','NAGIR','JS5','SHAXY','TW10'].includes(sym))return;
  const find=id=>document.getElementById(id),write=(id,v)=>find(id).textContent=v;

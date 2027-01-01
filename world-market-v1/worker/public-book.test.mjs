@@ -22,3 +22,10 @@ test('public global UI failure compacts unavailable metrics and links to authori
  vm.runInNewContext(script,ctx);await new Promise(r=>setTimeout(r,5));assert.equal(nodes.pbDirect.href,'https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol=NAGIL');assert.equal(nodes.pbMetrics.hidden,true);assert.equal(nodes.pbDetails.hidden,true);assert.equal(nodes.pbVolume.textContent,'—');
  mode=true;await refresh();assert.equal(nodes.pbMetrics.hidden,false);assert.equal(nodes.pbDetails.hidden,false);assert.equal(nodes.pbVolume.textContent,'0');assert.equal(nodes.pbLast.textContent,'—');
 });
+test('stock page appended panel is a separate statement after timer, not invocation of timer handle',async()=>{
+ const fs=await import('node:fs'),vm=await import('node:vm');const html=await(await handler.fetch(new Request('https://test.example/stock/NAGI'),{},null)).text();
+ const marker='initMarketView();initSessionChart();load();setInterval(load,15000);';assert.ok(html.includes(marker));
+ const tail=html.slice(html.indexOf(marker)+marker.length,html.indexOf('</script>'));
+ assert.match(tail,/^\s*;\(function\(/);
+ const fake={location:{pathname:'/stocks'},setInterval:()=>1};vm.runInNewContext('setInterval(()=>{},15000)\n'+tail,fake);
+});

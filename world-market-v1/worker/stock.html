@@ -253,7 +253,7 @@ function marketURL(s,m){
 function setTradeLinks(symbol){const base="https://nagi-market-live.bloomycocoa1024.chatgpt.site/holders?view=trade&symbol="+encodeURIComponent(symbol);$("tradeBuy").href=base+"&side=buy";$("tradeSell").href=base+"&side=sell";$("tradeEntry").hidden=false;}
 function showMarket(s,m){
  setTradeLinks(s==="inverse"?"NAGIR":"NAGI");
- side=s;marketViewMode=m;const title=$("marketTitle");if(title)title.textContent=s==="inverse"?"皓賢反1｜NAGIR":"皓賢正股｜NAGI";for(const [id,which] of [["navNagi","long"],["navNagir","inverse"]]){const a=$(id);if(a){if(s===which)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}}
+ side=s;marketViewMode=m;const title=$("marketTitle");if(title)title.textContent=s==="inverse"?"皓賢反1｜NAGIR":"皓賢正股｜NAGI";document.title=(s==="inverse"?"皓賢反1｜NAGIR":"皓賢正股｜NAGI")+" - 爐石全球交易所";for(const [id,which] of [["navNagi","long"],["navNagir","inverse"]]){const a=$(id);if(a){if(s===which)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}}
  const q=$("quoteView"),k=$("klineView"),qb=$("quoteTab"),kb=$("klineTab");if(!q||!k||!qb||!kb)return;
  q.hidden=m!=="quote";k.hidden=m!=="kline";qb.classList.toggle("active",m==="quote");kb.classList.toggle("active",m==="kline");qb.setAttribute("aria-selected",String(m==="quote"));kb.setAttribute("aria-selected",String(m==="kline"));
  for(const [id,v] of [["mobileQuote","quote"],["mobileKline","kline"]]){const a=$(id);if(!a)continue;a.href=marketURL(s,v);if(m===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
@@ -295,7 +295,7 @@ function marketChangeText(price,pct){
  return (pct>0?"▲ ":pct<0?"▼ ":"")+sign(diff)+" ("+sign(pct)+"%)";
 }
 
-document.querySelectorAll("[data-history-days]").forEach(b=>b.onclick=()=>{rangeDays=+b.dataset.historyDays;minutes=1440;document.querySelectorAll("[data-history-days]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("[data-min]").forEach(x=>x.classList.toggle("active",+x.dataset.min===1440));render()});initMarketView();initSessionChart();load();setInterval(load,15000)
+document.querySelectorAll("[data-history-days]").forEach(b=>b.onclick=()=>{rangeDays=+b.dataset.historyDays;minutes=1440;document.querySelectorAll("[data-history-days]").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll("[data-min]").forEach(x=>x.classList.toggle("active",+x.dataset.min===1440));render()});initMarketView();initSessionChart();load();setInterval(load,15000);
 
 /*__PUBLIC_BOOK_JS__*/
 </script></html>
