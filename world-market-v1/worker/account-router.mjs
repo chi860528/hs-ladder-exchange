@@ -1,3 +1,4 @@
+import {fundedAt,fundLegacy} from './book-margin.mjs';
 import {readMirroredCapital,cleanCapital} from './receiver.mjs';
 import {boundedBody} from './linked-public.mjs';
 import {actionPath} from './channel.mjs';
@@ -21,6 +22,14 @@ async function ready(env){
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')===r.key_check;
  }catch{return false}
 }
+export async function scheduledMargin(env){
+ if(!env.TRADE_DB||env.TRADE_DB===env.DB)return;
+ const state=await destinationState(env);
+ if(state.mode!=='native')return;
+ const active=env.TRADE_SWITCH??('active:'+state.id);
+ if(active!=='active:'+state.id||!await ready({...env,TRADE_SWITCH:active}))return;
+ await fundLegacy(env.TRADE_DB,state.id,Date.now());
+}
 const pages=/^\/(?:stocks|stock\/[A-Z0-9]+)?$/;
 const allowed=new Set(['/api/market','/api/summary','/api/products']);
 export async function routeAccounts(req,env,ctx,market){
@@ -42,9 +51,11 @@ export async function routeAccounts(req,env,ctx,market){
  }
  const active=await ready(env);
  if(p==='/api/public-book'&&env.TRADE_SWITCH&&!active)return unavailable();
+ const needMargin=active&&(p==='/api/account-status'||p==='/api/public-book'||p.startsWith('/api/exchange/')||p.startsWith('/api/paper/'));
+ const marginAt=needMargin?await fundedAt(env.TRADE_DB):null;
  if(p==='/api/account-status')return Response.json({mode:active?'native':env.TRADE_SWITCH?'maintenance':'original',
-  access:active,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
- const go=async request=>trading.fetch(request,{DB:env.TRADE_DB,PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
+  access:active,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
+ const go=async request=>trading.fetch(request,{DB:env.TRADE_DB,BOOK_MARGIN:marginAt?'active':'pending',PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
   MARKET_FETCH:async target=>{
    const u=new URL(target);
    if(u.origin!==origin||!allowed.has(u.pathname)||u.search||u.hash||u.username||u.password)throw Error('bad market read');

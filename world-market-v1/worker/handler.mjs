@@ -1,5 +1,5 @@
 import {acceptBookSnapshot,readMirroredBook} from './receiver.mjs';
-import {routeAccounts} from './account-router.mjs';
+import {routeAccounts,scheduledMargin} from './account-router.mjs';
 import {minimumSeason} from './season.mjs';
 import {advance,publicSummary,historyPoint} from './engine.mjs';
 import {discover,discoveryHealth} from './discovery.mjs';
@@ -234,6 +234,9 @@ const marketWorker={
 };
 
 export default {
- scheduled:marketWorker.scheduled,
+ async scheduled(event,env,ctx){
+  if(env.TRADE_DB)ctx.waitUntil(scheduledMargin(env).catch(()=>console.error('short margin receipt unavailable')));
+  return marketWorker.scheduled(event,env,ctx);
+ },
  fetch(req,env,ctx){return routeAccounts(req,env,ctx,marketWorker)}
 };
