@@ -1,7 +1,7 @@
 // Native ledger only. There is no HTTP write route to fund a legacy position.
 // A single authorized issuer trade is identified by its public fill and IPO.
 // Any unexpected open exposure, different wallet basis or replay fails closed.
-const ddl=[
+export const BOOK_MARGIN_DDL=Object.freeze([
  `CREATE TABLE IF NOT EXISTS exchange_short_margin_events(
   trade_id TEXT NOT NULL,intent TEXT NOT NULL CHECK(intent IN ('short','cover')),
   account_id TEXT NOT NULL,symbol TEXT NOT NULL,delta_cents INTEGER NOT NULL,
@@ -14,7 +14,7 @@ const ddl=[
   cash_before INTEGER NOT NULL,cash_after INTEGER NOT NULL CHECK(cash_after>=0),
   margin_cents INTEGER NOT NULL CHECK(margin_cents=999*9500 AND cash_after=cash_before-margin_cents),
   at INTEGER NOT NULL)`
-];
+]);
 const receipt=`SELECT r.at AS fundedAt
  FROM exchange_short_rollout r JOIN exchange_short_margin_events e ON e.trade_id=r.trade_id
  JOIN exchange_trades t ON t.id=r.trade_id JOIN exchange_issuance i ON i.symbol=t.symbol
@@ -58,7 +58,7 @@ export async function fundLegacy(db,sourceId,now){
  const done=await fundedAt(db);
  if(done)return done;
  if(now<Date.parse('2027-01-01T16:00:00+08:00')||now>=Date.parse('2027-01-02T00:00:00+08:00'))throw Error('outside transition');
- await db.batch(ddl.map(s=>db.prepare(s)));
+ await db.batch(BOOK_MARGIN_DDL.map(s=>db.prepare(s)));
  const id='short-margin:'+crypto.randomUUID();
  const once='SELECT * FROM exchange_short_rollout WHERE id=1 AND marker=?';
  const writes=[

@@ -80,8 +80,8 @@ export async function auditStaged(db,staged){
 // the selected CASE arm. abs(INT64_MIN) aborts the batch on a failed condition.
 const guard=where=>'SELECT CASE WHEN '+where+' THEN 1 ELSE abs(-9223372036854775808) END AS require_match';
 const freshSQL=guard("NOT EXISTS(SELECT 1 FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' AND name <> '_cf_KV')");
-const markerDDL='CREATE TABLE exchange_cutover(id INTEGER PRIMARY KEY, source_id TEXT, account_count INTEGER, receipt_count INTEGER, confirmed_at INTEGER, key_check TEXT)';
-const auditDDL='CREATE TABLE transfer_audit(id INTEGER PRIMARY KEY, sha256 TEXT NOT NULL)';
+export const markerDDL='CREATE TABLE exchange_cutover(id INTEGER PRIMARY KEY, source_id TEXT, account_count INTEGER, receipt_count INTEGER, confirmed_at INTEGER, key_check TEXT)';
+export const auditDDL='CREATE TABLE transfer_audit(id INTEGER PRIMARY KEY, sha256 TEXT NOT NULL)';
 // A left-associated chain of 50 predicates can exceed the Worker's SQL
 // expression depth. Balance the tree without changing parameter order.
 function conjunction(terms){

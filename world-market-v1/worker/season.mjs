@@ -1,10 +1,8 @@
+import {marketRules} from './market-rules.mjs'
 // The Taipei month determines the minimum season to request, never a rank or a
 // successful observation. Only a validated response can advance the saved season.
-const TAIPEI=8*3600000,DAY=86400000;
-export function minimumSeason(at){
- const d=new Date(at+TAIPEI);
- return 159+12*(d.getUTCFullYear()-2027)+d.getUTCMonth();
-}
+const TAIPEI=marketRules.taipeiOffset,DAY=86400000;
+export const minimumSeason=marketRules.seasonAt;
 export function supportCutoff(at){
  if(!Number.isSafeInteger(at)||at<=0)return 0;
  const day=Math.floor((at+TAIPEI)/DAY);

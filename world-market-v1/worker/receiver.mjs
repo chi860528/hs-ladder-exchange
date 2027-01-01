@@ -1,16 +1,17 @@
 import {sanitizePublicBook} from './public-book.mjs';
 import {boundedBody} from './linked-public.mjs';
 import {PUBLIC_JWK} from './book-verification.mjs';
+import {marketRules} from './market-rules.mjs';
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
 const CREATE='CREATE TABLE IF NOT EXISTS gx_public_book(symbol TEXT PRIMARY KEY,as_of INTEGER NOT NULL,payload TEXT NOT NULL)';
-const publicTicker=s=>s==='NAGI2'?'NAGIL':s;
-const symbols=new Set(['NAGI','NAGIR','NAGIL','JS5','SHAXY','TW10']);
+const publicTicker=marketRules.toPublic;
+const symbols=new Set(marketRules.tickers);
 const validTime=(at,now)=>Number.isSafeInteger(at)&&at>0&&at<=now+5000&&now-at<=90000;
 
 // Use the trading Worker's six internal symbols. Only the public book ticker
 // converts NAGI2 to NAGIL. A capital update always replaces all six totals.
-const capitalSymbols=['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'];
+const capitalSymbols=marketRules.symbols;
 const createCapital='CREATE TABLE IF NOT EXISTS gx_public_capital(id INTEGER PRIMARY KEY CHECK(id=1),as_of INTEGER NOT NULL,payload TEXT NOT NULL)';
 const capRequired=['available','reserved','inventory','longHoldings','sellReserved','shortDebt','coverReserved','pendingShort','tradeVolume','shortSold','covered','financed','marginShort','borrowed','borrowShort','daytradeShort'];
 const capOptional=['tradeCount','shortProceedsCents','preIssueVolume','preIssueShortSold'];
@@ -71,16 +72,16 @@ export async function readMirroredCapital(env,envelope=false){
  }catch{return null}
 }
 
-async function verify(snapshot,proof){
+async function verify(snapshot,proof,verificationKey){
  if(typeof proof!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(proof))return false;
- const key=await crypto.subtle.importKey('jwk',PUBLIC_JWK,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+ const key=await crypto.subtle.importKey('jwk',verificationKey,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
  const bytes=new TextEncoder().encode('hs-public-book-v1\n'+JSON.stringify(snapshot));
  return crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,Uint8Array.from(atob(proof),c=>c.charCodeAt(0)),bytes);
 }
 
 function cleanSnapshot(snapshot){
  const {at,books}=snapshot;
- if(!Array.isArray(books)||![1,6].includes(books.length))throw Error('invalid update');
+ if(!Array.isArray(books)||![1,capitalSymbols.length].includes(books.length))throw Error('invalid update');
  const unique=new Set();
  return books.map(b=>{
   const symbol=publicTicker(b.symbol);
@@ -96,7 +97,9 @@ function cleanSnapshot(snapshot){
   return {symbol,payload:JSON.stringify(b)};
  });
 }
-export async function acceptBookSnapshot(req,env){
+// The optional key is internal dependency injection for isolated tests only.
+// No HTTP request can supply it; the production handler passes two arguments.
+export async function acceptBookSnapshot(req,env,{verificationKey=PUBLIC_JWK}={}){
  if(req.method!=='POST')return reply({error:'method'},405);
  if(req.headers.has('origin'))return reply({error:'origin'},403);
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return reply({error:'type'},415);
@@ -104,7 +107,7 @@ export async function acceptBookSnapshot(req,env){
  try{
   ({snapshot,proof}=await boundedBody(req));
   if(snapshot?.version!==1||!validTime(snapshot.at,Date.now()))return reply({error:'invalid or expired'},400);
-  if(!await verify(snapshot,proof))return reply({error:'invalid signature'},401);
+  if(!await verify(snapshot,proof,verificationKey))return reply({error:'invalid signature'},401);
   rows=cleanSnapshot(snapshot);
  }catch{return reply({error:'invalid snapshot'},400)}
  try{

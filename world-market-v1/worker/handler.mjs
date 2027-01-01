@@ -1,3 +1,5 @@
+import {marketRules} from './market-rules.mjs'
+import {releaseVersion,releaseInfo} from './version.mjs'
 import {acceptBookSnapshot,readMirroredBook} from './receiver.mjs';
 import {routeAccounts,scheduledMargin,scheduledMaker} from './account-router.mjs';
 import {minimumSeason} from './season.mjs';
@@ -17,7 +19,7 @@ import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PRODUCT_INITIAL_RAW} from './generated.mjs';
 import {PAGE,STOCK_PAGE,PRODUCT_PAGE} from './public-views.mjs';
 // Match the existing 8 minute limit enforced by the order book and trade confirmation.
-const LEVERAGED_MAX_AGE=480000;
+const LEVERAGED_MAX_AGE=marketRules.quoteAge('NAGI2');
 const leveragedCurrent=(at,now)=>Number.isSafeInteger(at)&&at<=now&&now-at<=LEVERAGED_MAX_AGE;
 const json=(x,status=200,cacheable=true)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cacheable&&status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
@@ -145,11 +147,11 @@ export function sourceStatus(state,now=Date.now()){
 }
 // Use the routed instrument for the initial browser title and links even
 // before the client script runs. NAGI2 is an internal alias only.
-const productTitles={NAGI:'皓賢正股',NAGIR:'皓賢反1',NAGIL:'皓賢正2',JS5:'賊克股',SHAXY:'薛喜股',TW10:'台灣Top10 ETF'};
+const productTitles=marketRules.publicLabels;
 function pageResponse(body,path){
  const book=path.startsWith('/stock/')?' https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/exchange/book':'';
  const img=body===STOCK_PAGE?" img-src 'self' data:;":'';
- const ticker=path.split('/')[2],symbol=ticker==='NAGI2'?'NAGIL':ticker;
+ const symbol=marketRules.toPublic(path.split('/')[2]);
  if(path==='/stocks')body=body.replace(/<title>[^<]*<\/title>/,'<title>個股行情｜爐石全球交易所</title>');
  if(book&&Object.hasOwn(productTitles,symbol)){
   const label=productTitles[symbol]+'｜'+symbol;
@@ -179,12 +181,18 @@ const marketWorker={
   if(path==='/api/stock-publish')return publishStock(req,env);
   if(path==='/api/support-publish')return publishSupport(req,env);
   if(req.method!=='GET')return json({error:'read only'},405);
+  if(path==='/api/release')return json(releaseInfo,200,false);
   if(path==='/api/support')return supportRoute(env);
-  const productMatch=/^\/stock\/(JS5|SHAXY|TW10)$/.exec(path);
-  if(productMatch)return pageResponse(PRODUCT_PAGE,path);
-  if(path==='/api/products'||/^\/api\/products\/(JS5|SHAXY|TW10)$/.test(path)){
+  const stockKey=/^\/stock\/([A-Z0-9]+)$/.exec(path)?.[1];
+  const product=marketRules.products(stockKey);
+  if(product){
+   const views={products:PRODUCT_PAGE,market:STOCK_PAGE,summary:PAGE};
+   return pageResponse(views[product.source],path);
+  }
+  const k=/^\/api\/products\/([A-Z0-9]+)$/.exec(path)?.[1];
+  if(path==='/api/products'||Object.hasOwn(PRODUCTS,k)){
    const support=await readSupport(env),now=Date.now();
-   const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW),k=path.split('/')[3];
+   const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW);
    const one=symbol=>publicProduct(state,symbol,now,support);
    return json(k?one(k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(key=>[key,one(key)]))},200,false);
   }
@@ -198,8 +206,7 @@ const marketWorker={
    }catch{return json({error:'market unavailable'},503,false)}
   }
   if(path==='/api/public-book')return await readMirroredBook(url,env)??publicBookRoute(url,ctx);
-  if(path==='/stock/NAGI'||path==='/stock/NAGIR')return pageResponse(STOCK_PAGE,path);
-  if(path==='/'||path==='/stocks'||(path==='/stock/NAGI2'||path==='/stock/NAGIL'))return pageResponse(PAGE,path);
+  if(path==='/'||path==='/stocks')return pageResponse(PAGE,path);
   if(path==='/api/summary'){
    // Account quotes and public prices must share the same committed snapshot.
    try{
@@ -225,7 +232,7 @@ const marketWorker={
    const listing={leveragedMaxAgeMs:LEVERAGED_MAX_AGE,source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
     spot:publication.feed?.fresh?'active':publication.feed?'stale':'pending',
     leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt&&leveragedCurrent(s.leveraged.at,now)?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
-   return json({...health,version:'V33.8',listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
+   return json({...health,version:releaseVersion,listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
     productsAt:p.at||null,products},health.ok?200:503,false);
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}

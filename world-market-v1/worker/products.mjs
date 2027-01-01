@@ -1,10 +1,19 @@
+import {marketRules} from './market-rules.mjs'
 import {minimumSeason,supportCutoff} from './season.mjs';
 import {startFair,stepFair} from './fairness-state.mjs';
-export const PRODUCTS={JS5:{name:'賊克股',lookup:'js5',type:'stock',memberId:'H291'},SHAXY:{name:'薛喜股',lookup:'Shaxy',type:'stock'},TW10:{name:'台灣Top10 ETF',type:'etf',size:10}};
-const servers=['AP','NA','EU'],day=t=>new Date(t+28800000).toISOString().slice(0,10),month=t=>day(t).slice(0,7);
+export const PRODUCTS = Object.fromEntries(
+  marketRules.catalog
+    .filter(p => p.source === 'products')
+    .map(({id, label, lookup, memberId, size}) => [
+      id, size ? {name:label, type:'etf', size} :
+        {name:label, type:'stock', lookup, ...(memberId ? {memberId} : {})}
+    ])
+)
+const stockKeys=Object.keys(PRODUCTS).filter(key=>PRODUCTS[key].type==='stock');
+const servers=['AP','NA','EU'],day=t=>new Date(t+marketRules.taipeiOffset).toISOString().slice(0,10),month=t=>day(t).slice(0,7);
 const copy=x=>structuredClone(x),good=(x,at)=>x&&!x.error&&!x.oldSeasonProbe&&Number.isSafeInteger(x.season)
- &&x.season>=Math.max(159,minimumSeason(at))&&Number.isSafeInteger(x.at)
- &&x.at<=at+10000&&at-x.at<=720000&&Array.isArray(x.rows);
+ &&x.season>=Math.max(marketRules.firstSeason,minimumSeason(at))&&Number.isSafeInteger(x.at)
+ &&x.at<=at+10000&&at-x.at<=marketRules.ttl.normal&&Array.isArray(x.rows);
 const CREATE='CREATE TABLE IF NOT EXISTS gx_products(id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL)';
 const prior=(seed,raw,k)=>{
  let rows={};const cfg=PRODUCTS[k];if(!cfg.lookup)return rows;
@@ -171,12 +180,12 @@ export function advanceProducts(seed,state,raw,at,extra={},targetScan=null,suppo
  const accepted={};
  next.regionSeasons??={};
  for(const s of servers){
-  const floor=Math.max(next.regionSeasons[s]??0,...['JS5','SHAXY'].map(k=>next.products[k].regions?.[s]?.season??0));
+  const floor=Math.max(next.regionSeasons[s]??0,...stockKeys.map(k=>next.products[k].regions?.[s]?.season??0));
   const r=raw[s];
   if(!good(r,at)||r.season<floor)continue;
   accepted[s]=r;next.regionSeasons[s]=r.season;
  }
- for(const k of ['JS5','SHAXY'])next.products[k]=stepStock(next.products[k],observations(accepted,PRODUCTS[k].lookup,at,extra[k]),at,support);
+ for(const k of stockKeys)next.products[k]=stepStock(next.products[k],observations(accepted,PRODUCTS[k].lookup,at,extra[k]),at,support);
  next.products.TW10=stepETF(next.products.TW10,seed,accepted,at,support,extra);return next;
 }
 export async function readProducts(env,seed,initialRaw){

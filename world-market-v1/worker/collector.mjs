@@ -1,8 +1,12 @@
-import {PRODUCTS} from './products.mjs';
-// Derive supplementary lookups from the active products, with the linked
-// stock included only when its current observation record is available.
-const targetCatalog=[...Object.entries(PRODUCTS).map(([symbol,p])=>({symbol,lookup:p.lookup,quoteEngine:'ladder'})),
- {symbol:'NAGI',lookup:'Nagitololz',quoteEngine:'linked'}];
+import {marketRules} from './market-rules.mjs'
+const targetCatalog = marketRules.catalog
+  .filter(p => p.lookup)
+  .map(p => ({
+    symbol:p.id,
+    lookup:p.lookup,
+    quoteEngine:p.source === 'products' ? 'ladder' : 'linked'
+  }))
+  .sort((a, b) => Number(a.quoteEngine === 'linked') - Number(b.quoteEngine === 'linked'))
 import {minimumSeason} from './season.mjs';
 const api='https://hearthstone.blizzard.com/en-us/api/community/leaderboardsData';
 import {readLinkedMarket,readDirectMarket} from './linked-public.mjs';
@@ -77,7 +81,7 @@ export async function collectProductTargets(raw,products,fetcher=fetch,catalog=t
  const names=Object.fromEntries(catalog.filter(p=>p.lookup&&(p.quoteEngine==='ladder'||products.products?.[p.symbol])).map(p=>[p.symbol,p.lookup])),
  extras=Object.fromEntries(Object.keys(names).map(k=>[k,{}])),scan={...products.targetScan};
  for(const s of Object.keys(REGIONS)){
-  const snap=raw[s];if(!snap||snap.error||snap.oldSeasonProbe||snap.season<Math.max(159,minimumSeason(snap.at),products.regionSeasons?.[s]??0)||snap.totalPages<=MAX_PAGE)continue;
+  const snap=raw[s];if(!snap||snap.error||snap.oldSeasonProbe||snap.season<Math.max(marketRules.firstSeason,minimumSeason(snap.at),products.regionSeasons?.[s]??0)||snap.totalPages<=MAX_PAGE)continue;
   const pending=Object.keys(names).filter(k=>!snap.rows.some(r=>r.name===names[k]));
   if(!pending.length)continue;
   const previous=scan[s],max=snap.totalPages,first=MAX_PAGE+1;

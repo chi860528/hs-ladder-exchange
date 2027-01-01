@@ -1,3 +1,8 @@
+import {createNativeSchema,exportNativeLedger,restoreNativeLedger,NATIVE_TABLES} from '../test-support/native-backup.mjs';
+import {sessionSchemaSQL} from './session-schema.mjs';
+import {markerDDL,auditDDL} from './d1.mjs';
+import {brokerStatus,splitBroker} from './broker-split.mjs';
+import {TRANSFER_PROBE_DDL} from './probe.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,9 +13,10 @@ import {checkKey,target} from './channel.mjs';
 import {DDL} from './ddl.mjs';
 const now=Date.parse('2027-01-01T16:10:00+08:00'),at=1798787059533,ipo=1798788508607;
 const A='a'.repeat(64),B='b'.repeat(64),key=createHash('sha256').update('C'.repeat(43)).digest('hex'),source='hs159-'+'1'.repeat(32);
-async function setup(t){
+async function setup(t,{fullNative=false}={}){
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());t.mock.method(Date,'now',()=>now);
- for(const s of DDL)db.exec(s);
+ if(fullNative)createNativeSchema(db);
+ else for(const s of [...DDL,markerDDL,auditDDL])db.exec(s);
  const run=(s,...args)=>db.prepare(s).run(...args);
  const read=(s,...args)=>db.prepare(s).get(...args);
  const acct=()=>read('SELECT * FROM paper_accounts WHERE account_id=?',A);
@@ -20,11 +26,9 @@ async function setup(t){
    run:()=>({success:true,meta:{changes:Number(run(sql,...args).changes)}})};
  }
  const ledger={prepare,async batch(q){db.exec('BEGIN');try{const r=q.map(x=>x.run());db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}}};
- db.exec(`CREATE TABLE exchange_cutover(id INTEGER PRIMARY KEY,source_id TEXT,key_check TEXT,account_count INTEGER,receipt_count INTEGER,confirmed_at INTEGER);
- CREATE TABLE transfer_audit(id INTEGER PRIMARY KEY,sha256 TEXT);
- INSERT INTO exchange_state VALUES(1,4,'fixture');`);
+ db.exec("INSERT INTO exchange_state VALUES(1,4,'fixture')");
  run('INSERT INTO transfer_audit VALUES(1,?)','d'.repeat(64));
- run('INSERT INTO exchange_cutover VALUES(1,?,?,2,1,?)',source,await checkKey(source,key),ipo+1000);
+ run('INSERT INTO exchange_cutover(id,source_id,key_check,account_count,receipt_count,confirmed_at) VALUES(1,?,?,2,1,?)',source,await checkKey(source,key),ipo+1000);
  run("INSERT INTO holder_feed VALUES(1,?,?)",now,JSON.stringify({clientId:'x'.repeat(30)}));
  const holdings=(quantity,costCents)=>JSON.stringify({TW10:{quantity,costCents,lots:[{quantity,costCents,day:'2027-01-01'}]}});
  const inventory={};
@@ -55,7 +59,7 @@ async function setup(t){
   const out=await r.json();assert.equal(r.status,code,JSON.stringify(out));return out;
  }
  const order=(k,side,n,code)=>request('/api/exchange/order',k,{orderId:randomUUID(),symbol:'TW10',side,quantity:n,priceCents:10000,shortMarginPct:100,trialSeason:159},code);
- return {env,ledger,run,read,acct,request,order,market};
+ return {db,env,ledger,run,read,acct,request,order,market};
 }
 test('verified native transition charges only issuer collateral and partial fill + cancel releases only the filled amount',async t=>{
  const {env,ledger,read,acct,request,order}=await setup(t);
@@ -183,17 +187,123 @@ test('scheduled maker requires checked custody; authenticated order replenishes 
  assert.equal((await request('/api/exchange/issuer','broker')).issuer.balanceCents,500000);
 });
 
-test('only the verified scheduled ledger installs 0015, public reads and standby do not',async t=>{
- const {env,request,read}=await setup(t)
- const count=()=>read("SELECT COUNT(*) n FROM sqlite_master WHERE name='holder_session_revocations'").n
- await scheduledMargin(env)
- assert.equal((await request('/api/account-status')).sessionSchemaReady,false)
- await scheduledMargin({...env,DB:env.TRADE_DB})
- await scheduledMargin({...env,TRADE_SWITCH:'maintenance'})
- assert.equal(count(),0)
- const before=read('SELECT * FROM exchange_state')
- await scheduledMargin(env)
- assert.equal((await request('/api/account-status')).sessionSchemaReady,true)
- assert.deepEqual(read('SELECT * FROM exchange_state'),before)
- assert.equal(count(),1)
-})
+test('complete native ledger restore preserves current broker split, margin receipts, open orders, trades, session revocations and private balances',async t=>{
+ const {db,env,ledger,run,read,request,order}=await setup(t,{fullNative:true});
+ await scheduledMargin(env);
+ assert.equal(await fundedAt(ledger),now);
+ assert.equal((await request('/api/account-status')).brokerReadCheck,true);
+ // Keep an outstanding cover order and its escrow in the snapshot.
+ await order(A,'cover',500);
+ const revision=read('SELECT revision FROM paper_accounts WHERE account_id=?',B).revision;
+ await request('/api/paper/credits/broker/grant','broker',{account:B,grantId:randomUUID(),amountPoints:50,reason:'isolated backup fixture',revision});
+ run("INSERT INTO holder_session_revocations VALUES(?,?)",'f'.repeat(64),now+10000);
+ const snapshot=exportNativeLedger(db);
+ assert.deepEqual(Object.keys(snapshot.rows),NATIVE_TABLES);
+ assert.equal(NATIVE_TABLES.length,35);
+ for(const name of ['exchange_broker_split','exchange_short_margin_events','exchange_short_rollout','holder_session_revocations','exchange_orders','exchange_trades','paper_accounts','paper_credit_grants'])assert.ok(snapshot.rows[name].length>0,name);
+ const targetDB=new DatabaseSync(':memory:');t.after(()=>targetDB.close());
+ restoreNativeLedger(targetDB,snapshot);assert.deepEqual(exportNativeLedger(targetDB),snapshot);
+ const readonly={prepare(sql,args=[]){return {bind:(...v)=>readonly.prepare(sql,v),first:async()=>targetDB.prepare(sql).get(...args)??null}}};
+ assert.equal(await fundedAt(readonly),now);assert.equal((await brokerStatus(readonly)).checked,1);
+ assert.throws(()=>restoreNativeLedger(targetDB,snapshot),/empty/);
+ const damaged=structuredClone(snapshot);damaged.rows.exchange_short_margin_events=[];
+ const blank=new DatabaseSync(':memory:');t.after(()=>blank.close());assert.throws(()=>restoreNativeLedger(blank,damaged),/digest/);
+ assert.equal(blank.prepare("SELECT count(*) n FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'").get().n,0);
+ db.exec('CREATE TABLE unknown_table(id INTEGER)');assert.throws(()=>exportNativeLedger(db),/schema/);
+});
+
+test('an explicit 34-table native backup restores before 0015 and upgrades once without changing any prior row',async t=>{
+ const {db,env,request,order,run}=await setup(t,{fullNative:true});
+ // Remove only the newly introduced table from this private fixture. The
+ // scheduled job then populates genuine split and margin receipts.
+ run('DROP TABLE holder_session_revocations');
+ await scheduledMargin(env);
+ assert.ok((await request('/api/account-status')).brokerReadCheck);
+ await order(A,'cover',500);
+ const prior={migration:'0014'};
+ assert.throws(()=>exportNativeLedger(db),/schema/);
+ const snapshot=exportNativeLedger(db,prior);
+ assert.equal(Object.keys(snapshot.rows).length,34);
+ assert.ok(snapshot.rows.exchange_short_margin_events.length);
+ assert.ok(snapshot.rows.exchange_broker_split.length);
+ const restored=new DatabaseSync(':memory:');
+ t.after(()=>restored.close());
+ assert.throws(()=>restoreNativeLedger(restored,snapshot),/schema/);
+ restoreNativeLedger(restored,JSON.parse(JSON.stringify(snapshot)),prior);
+ assert.deepEqual(exportNativeLedger(restored,prior),snapshot);
+ restored.exec(sessionSchemaSQL);
+ const after=exportNativeLedger(restored);
+ assert.deepEqual(after.rows,{...snapshot.rows,holder_session_revocations:[]});
+ assert.throws(()=>exportNativeLedger(restored,prior),/schema/);
+ assert.throws(()=>exportNativeLedger(restored,{migration:'unknown'}),/Unsupported/);
+ restored.prepare('INSERT INTO holder_session_revocations VALUES(?,?)').run('f'.repeat(64),now+10000);
+ const inUse=exportNativeLedger(restored);
+ restored.exec(sessionSchemaSQL);
+ assert.deepEqual(exportNativeLedger(restored),inUse);
+});
+
+test('backup refuses ambiguous values, incomplete schemas, nonempty targets and inconsistent rows',t=>{
+ const source=new DatabaseSync(':memory:'),target=new DatabaseSync(':memory:');
+ t.after(()=>{source.close();target.close()});
+ createNativeSchema(source);
+ const insert=source.prepare('INSERT INTO exchange_state VALUES(1,5,?)');
+ for(const invalid of ['broken\0value',new Uint8Array([0x61])]){
+  insert.run(invalid);
+  assert.throws(()=>exportNativeLedger(source),/Unsupported/);
+  source.exec('DELETE FROM exchange_state');
+ }
+ insert.run('\uFEFF交易 📈');
+ const snapshot=exportNativeLedger(source);
+ assert.equal(snapshot.rows.exchange_state[0][2],'\uFEFF交易 📈');
+ target.exec('CREATE TABLE d1_migrations(id INTEGER)');
+ assert.throws(()=>restoreNativeLedger(target,snapshot),/empty/);
+ target.exec('DROP TABLE d1_migrations');
+ // A valid envelope does not excuse a UNIQUE violation during restore.
+ const {sha256,...invalid}=structuredClone(snapshot);
+ invalid.rows.exchange_state.push(invalid.rows.exchange_state[0]);
+ invalid.sha256=createHash('sha256').update(JSON.stringify(invalid)).digest('hex');
+ assert.throws(()=>restoreNativeLedger(target,invalid),/UNIQUE/);
+ assert.equal(target.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name NOT GLOB 'sqlite_*'").get().n,0);
+ restoreNativeLedger(target,snapshot);
+ assert.deepEqual(exportNativeLedger(target),snapshot);
+ source.exec('DROP INDEX holder_session_revocations_expiry');
+ assert.throws(()=>exportNativeLedger(source),/schema/);
+});
+
+test('optional staging receipt survives native restores on both sides of 0015 and cannot mask schema drift',t=>{
+ const db=new DatabaseSync(':memory:');
+ t.after(()=>db.close());
+ const prior={migration:'0014'};
+ createNativeSchema(db,prior);
+ db.exec(TRANSFER_PROBE_DDL);
+ db.prepare('INSERT INTO transfer_probe VALUES (1,?,?)').run('SyntheticClientForProbeOnly',now);
+ for(const options of [prior,{migration:'0015'}]){
+  if(options.migration==='0015')db.exec(sessionSchemaSQL);
+  const backup=exportNativeLedger(db,options);
+  assert.equal(Object.keys(backup.rows).length,options.migration==='0015'?36:35);
+  assert.deepEqual(backup.rows.transfer_probe,[[1,'SyntheticClientForProbeOnly',now]]);
+  const target=new DatabaseSync(':memory:');
+  t.after(()=>target.close());
+  restoreNativeLedger(target,backup,options);
+  assert.deepEqual(exportNativeLedger(target,options),backup);
+ }
+ db.exec('ALTER TABLE transfer_probe ADD COLUMN extra TEXT');
+ assert.throws(()=>exportNativeLedger(db),/schema/);
+});
+
+test('broker split requires all six original receipts at their exact IPO basis before moving shares',async t=>{
+ const {ledger,read,run,acct}=await setup(t);
+ await fundLegacy(ledger,source,now);
+ const owner=acct(),book=read('SELECT * FROM exchange_state');
+ const unchanged=async()=>{
+  await assert.rejects(splitBroker(ledger,now),/reconciliation/);
+  assert.deepEqual(acct(),owner);
+  assert.deepEqual(read('SELECT * FROM exchange_state'),book);
+  assert.equal(read('SELECT COUNT(*) n FROM paper_accounts').n,2);
+ };
+ run("UPDATE exchange_issuance SET ipo_price_cents=10000,cost_cents=quantity*10000 WHERE symbol='NAGI2'");
+ await unchanged();
+ run("UPDATE exchange_issuance SET ipo_price_cents=5408,cost_cents=quantity*5408 WHERE symbol='NAGI2'");
+ run("DELETE FROM exchange_issuance WHERE symbol='SHAXY'");
+ await unchanged();
+});

@@ -1,5 +1,6 @@
-import {prepareSessions} from './prepare-sessions.mjs';
-import {sessionSchemaReady} from './session-readiness.mjs';
+import {sessionSchemaReady} from './session-readiness.mjs'
+import {marketRules} from './market-rules.mjs'
+import {releaseVersion} from './version.mjs'
 import {splitBroker,brokerStatus} from './broker-split.mjs';
 import {fundedAt,fundLegacy} from './book-margin.mjs';
 import {readMirroredCapital,cleanCapital} from './receiver.mjs';
@@ -8,7 +9,7 @@ import {actionPath} from './channel.mjs';
 import {destinationState,verificationPage,handleTransfer} from './destination.mjs';
 // Account operations always have one ledger. No proxy, data import or
 // account creation is performed by this router. Staging fails closed.
-import trading,{verifyInstitutionReads,runMarketMaker} from './account-runtime.mjs';
+import trading,{verifyInstitutionReads,runMarketMaker,purgeExpiredSessions} from './account-runtime.mjs';
 import {publicBookRoute} from './public-book.mjs';
 const origin='https://hs-global-indices.chi860528.workers.dev';
 const original='https://nagi-market-live.bloomycocoa1024.chatgpt.site';
@@ -33,9 +34,10 @@ export async function scheduledMargin(env){
  if(active!=='active:'+state.id||!await ready({...env,TRADE_SWITCH:active}))return;
  await fundLegacy(env.TRADE_DB,state.id,Date.now());
  const split=await splitBroker(env.TRADE_DB,Date.now());
- if(split.checked===1&&await fundedAt(env.TRADE_DB)){
-  try{await prepareSessions(env.TRADE_DB)}
-  catch{console.error('Session schema preflight deferred')}
+ // Expiry cleanup is optional and must not interrupt the ordinary maker cycle.
+ if(split.checked===1&&new Date(Date.now()).getUTCMinutes()<5){
+  try{await purgeExpiredSessions(env.TRADE_DB,Date.now())}
+  catch{console.error('Expired session cleanup deferred')}
  }
  if(!split.checked){
   const valid=await verifyInstitutionReads(env.TRADE_DB,split.owner);
@@ -44,7 +46,7 @@ export async function scheduledMargin(env){
 }
 // Even an older cached mirror is re-projected through the same four counters.
 function minimalCapital({products,asOf}){
- return {version:'V33.8',asOf,products:products.map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}))};
+ return {version:marketRules.capitalSchema,asOf,products:products.map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}))};
 }
 const pages=/^\/(?:stocks|stock\/[A-Z0-9]+)?$/;
 const allowed=new Set(['/api/market','/api/summary','/api/products']);
@@ -92,7 +94,7 @@ export async function routeAccounts(req,env,ctx,market){
  const marginAt=needMargin?await fundedAt(env.TRADE_DB):null;
  const split=needMargin?await brokerStatus(env.TRADE_DB):null;
  if(p==='/api/account-status')return Response.json({mode:active?'native':env.TRADE_SWITCH?'maintenance':'original',
-  access:active,version:'V33.8',sessionSchemaReady:active&&await sessionSchemaReady(env.TRADE_DB),autoMaker:!!marginAt&&split?.checked===1&&env.AUTO_MAKER!=='off',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
+  access:active,version:releaseVersion,sessionSchemaReady:active&&await sessionSchemaReady(env.TRADE_DB),autoMaker:!!marginAt&&split?.checked===1&&env.AUTO_MAKER!=='off',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
  const ledger=ledgerEnv(env,ctx,market,marginAt,split);
  const go=async request=>trading.fetch(request,ledger);
  if(accountPath(p)){
@@ -122,7 +124,7 @@ export async function routeAccounts(req,env,ctx,market){
   }
   if(!env.TRADE_SWITCH&&req.method==='GET'&&(p==='/holders'||p==='/book')){
    const suffix=new URLSearchParams();
-   for(const [key,values] of Object.entries({symbol:['NAGI','NAGIR','NAGIL','NAGI2','JS5','SHAXY','TW10'],view:['trade','reports','credit'],side:['buy','sell','short','cover']})){
+   for(const [key,values] of Object.entries({symbol:[...marketRules.symbols,...marketRules.tickers],view:['trade','reports','credit'],side:['buy','sell','short','cover']})){
     const v=url.searchParams.get(key);if(values.includes(v))suffix.set(key,v);
    }
    // No redirect of credentials or callback parameters across origins.

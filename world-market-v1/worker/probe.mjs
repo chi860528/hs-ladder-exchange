@@ -1,4 +1,5 @@
 // Staging-only Twitch callback check. No account key, account routes or ledger access.
+export const TRANSFER_PROBE_DDL='CREATE TABLE IF NOT EXISTS transfer_probe(id INTEGER PRIMARY KEY CHECK(id=1),client_id TEXT NOT NULL,verified_at INTEGER NOT NULL)';
 const origin='https://hs-global-indices.chi860528.workers.dev';
 const redirect=origin+'/holders';
 const provider='https://id.twitch.tv/oauth2/';
@@ -134,7 +135,7 @@ async function verify(req,db,clientId){
      !Number.isSafeInteger(identity.expires_in)||identity.expires_in<1)return json(401,'Twitch 登入資料不符或已過期。',true);
  }catch{return json(503,step+'時連線失敗或回應異常，請重新開始。',true)}
  try{
-  const created=await db.prepare('CREATE TABLE IF NOT EXISTS transfer_probe(id INTEGER PRIMARY KEY CHECK(id=1),client_id TEXT NOT NULL,verified_at INTEGER NOT NULL)').run();
+  const created=await db.prepare(TRANSFER_PROBE_DDL).run();
   if(created?.success===false)throw Error();
   const written=await db.prepare('INSERT INTO transfer_probe(id,client_id,verified_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET client_id=excluded.client_id,verified_at=excluded.verified_at WHERE excluded.verified_at>=transfer_probe.verified_at').bind(clientId,Date.now()).run();
   if(written?.success===false||written?.meta?.changes===0)throw Error();
