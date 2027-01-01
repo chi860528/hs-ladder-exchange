@@ -5,6 +5,7 @@ import {join} from "node:path";
 import {createStore} from "./store.mjs";
 import {createTwitchAuth} from "./twitch-auth.mjs";
 import {createTwitchServer} from "./twitch-server.mjs";
+import {createMarketEngine} from "./market-engine.mjs";
 import {createPublicSync} from "./public-sync.mjs";
 import {once} from "node:events";
 import http from "node:http";
@@ -28,6 +29,58 @@ try{
  writeFileSync(join(dir,"nagi-inverse-quotes-v1.json"),"invalid");
  assert.throws(()=>createStore(dir).readInitialState(),/反1行情紀錄異常/);assert.equal(readFileSync(join(dir,"nagi-inverse-quotes-v1.json"),"utf8"),"invalid");
 
+ // Clock-driven domain operations work independently of HTTP and current wall time.
+ let now=Date.parse("2024-01-01T00:00:00Z"),season=100;
+ const clock=()=>now,clockDir=join(dir,"clock");
+ const clockStore=createStore(clockDir,{clock}),clockInitial=clockStore.readInitialState();
+ assert.equal(clockInitial.ledger.sentimentResets[0].at,now);
+ const clockLedger=clockStore.loadLedger("123",{abc:10},{abc:"long"});
+ assert.equal(clockLedger.sentimentResets[0].at,now);
+ const path=join(clockDir,"twitch-123-multi.json"),oldLedger=structuredClone(clockLedger);
+ delete oldLedger.sentimentResets;
+ writeFileSync(path,JSON.stringify(oldLedger));
+ const engineStore=createStore(clockDir,{clock}),engineInitial=engineStore.readInitialState();
+ assert.equal(engineInitial.ledger.sentimentResets[0].at,now);
+ assert.deepEqual(JSON.parse(readFileSync(path+".before-v10-epoch-"+now+".bak","utf8")),oldLedger);
+ engineStore.savePublicKey("B".repeat(43));engineStore.savePublicKey("");
+ assert.equal(readFileSync(join(clockDir,"nagi-public-publish-key.txt"),"utf8"),"");
+ assert.equal(createStore(clockDir,{clock}).readInitialState().publicKey,"");
+ assert(!existsSync(join(clockDir,"nagi-public-publish-key.txt.tmp")));
+ const engine=createMarketEngine({store:engineStore,initial:engineInitial,clock,
+  search:async(_worker,_origin,region)=>({ok:true,data:{region,seasonId:season,observedAt:now,rows:[{accountid:"Nagitololz",rank:50}],totalPages:10}})});
+ const event={redemptionId:"abcd",status:"FULFILLED",reward:{id:"abc"},broadcaster:{id:"123"},user:{id:"111"}};
+ const initialLedger=structuredClone(engine.getSnapshot().ledger);
+ engine.recordEvent(event);assert.deepEqual(engine.getSnapshot().ledger,initialLedger);
+ engine.setConfig({broadcasterId:"123",rewardUnits:{abc:10},rewardProducts:{abc:"long"},sentiment:true});
+ engine.recordEvent(event);assert.equal(engine.getSnapshot().ledger.events["r:abcd"].state,"awaiting_quote");
+ await engine.poll();assert.equal(engine.getSnapshot().q.observedAt,now);assert.equal(engine.getSnapshot().regions.basket.at,now);
+ assert.equal(engine.getSnapshot().ledger.events["r:abcd"].state,"granted");
+ assert.equal(engine.getSnapshot().ledger.events["r:abcd"].fulfilledAt,now);
+ assert.equal(engine.getSnapshot().ledger.events["r:abcd"].referenceAt,now);
+ engine.setConfig(null);engine.recordEvent({...event,redemptionId:"efgh"});assert(!engine.getSnapshot().ledger.events["r:efgh"]);
+ now+=5000;
+ const reset={reset:true,requestId:"r".repeat(16),reason:"test"};
+ assert.throws(()=>engine.updateSentiment(reset),/請確認操作/);
+ engine.updateSentiment({...reset,confirmed:"yes"});
+ assert.equal(engine.getSnapshot().ledger.sentimentResets.at(-1).at,now);
+ assert.equal(engine.getSnapshot().q.market.resetObservedAt,now);
+ assert(existsSync(path+".before-sentiment-reset-"+now+".bak"));
+ now+=5000;
+ engine.updateSentiment({reset:false,confirmed:"yes",requestId:"c".repeat(16),uid:"111"});
+ assert.equal(engine.getSnapshot().ledger.sentimentConfirmations.at(-1).at,now);
+ const sw={confirmed:"yes",requestId:"s".repeat(16),uid:"111",from:"long",quantity:"2"};
+ assert.throws(()=>engine.switchPosition({...sw,quantity:"2.0"}),/正整數/);
+ engine.switchPosition(sw);
+ const savedSwitch=engine.getSnapshot().ledger.switches.at(-1);
+ assert.equal(savedSwitch.at,now);assert.equal(savedSwitch.referenceAt,now);assert.equal(savedSwitch.units,2);
+ assert(existsSync(path+".before-v8-switches-"+now+".bak"));
+ const savedLedger=structuredClone(engine.getSnapshot().ledger);
+ engine.switchPosition(sw);assert.deepEqual(engine.getSnapshot().ledger,savedLedger);
+ now+=24*60*60*1000;season++;
+ await engine.poll();assert.equal(engine.getSnapshot().q.season,season);
+ assert.equal(engine.getSnapshot().inverseState.continuity.closes.at(-1).detectedAt,now);
+ assert.equal(engine.getSnapshot().inverseState.continuity.closes.at(-1).openedAt,now);
+ assert.equal(engine.getSnapshot().regions.basket.at,now);
  const redirect="http://localhost:8789/oauth/callback",id="A".repeat(16);
  const res=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json"}});
  const valid={client_id:id,login:"linheng0310",user_id:"123",scopes:["channel:read:redemptions"],expires_in:3600};
@@ -75,5 +128,5 @@ try{
   const authPage=await get("/authorize",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded",origin:"http://localhost:8789"},body:new URLSearchParams({key,client:id})});assert.equal(authPage.status,200);assert((await authPage.text()).includes("前往 Twitch 官方授權"));
   assert.equal((await get("/oauth/callback?state=bad")).status,400);
  }finally{app.stopTimers();app.server.close();await once(app.server,"close")}
- console.log("PASS Twitch host: atomic file formats/backup/restart/error protection, stale OAuth refresh, paused sync, real local HTTP and CSRF/auth guards");
+ console.log("PASS Twitch host: atomic file formats/backup/restart/error protection, fake-clock market operations and null config, stale OAuth refresh, paused sync, real local HTTP and CSRF/auth guards");
 }finally{rmSync(dir,{recursive:true,force:true})}

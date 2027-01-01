@@ -22,7 +22,8 @@ export function createStore(dir,{warn=console.warn,clock=Date.now}={}){
  const saveRegions=state=>atomicWrite(regionalFile,JSON.stringify(state));
  const saveInverse=state=>atomicWrite(inverseFile,JSON.stringify(state));
  const saveLedger=ledger=>{if(file)atomicWrite(file,JSON.stringify(ledger,null,2))};
- const ensureInitialEpoch=l=>{if(l.sentimentResets?.some(r=>r.kind==="initial"))return false;appendReset(l,{id:random(),kind:"initial",reason:"比例人氣首次啟用"});return true};
+ const backupLedger=(tag,now=clock())=>{if(file)backupFile(file,tag,now)};
+ const ensureInitialEpoch=l=>{if(l.sentimentResets?.some(r=>r.kind==="initial"))return false;appendReset(l,{id:random(),kind:"initial",reason:"比例人氣首次啟用",at:clock()});return true};
  function readInitialState(){
   let inverseState=newInverse(),regions=newRegions(),ledger=newLedger(),holderSecret=null,viewerClientId="",publicKey="",connection="尚未授權 Twitch";
   if(existsSync(inverseFile)){try{inverseState=readJSON(inverseFile);if(inverseState.version!==1||!Array.isArray(inverseState.points))throw Error()}catch{throw Error("反1行情紀錄異常，停止以免覆寫。請保留備份。")}}
@@ -34,7 +35,7 @@ export function createStore(dir,{warn=console.warn,clock=Date.now}={}){
   try{const x=readFileSync(viewerClientFile,"utf8").trim();if(/^[A-Za-z0-9]{16,100}$/.test(x))viewerClientId=x}catch{}
   if(existsSync(publicKeyFile)){try{const k=readFileSync(publicKeyFile,"utf8").trim();if(/^[A-Za-z0-9_-]{43}$/.test(k))publicKey=k}catch{}}
   try{const files=readdirSync(dir).filter(x=>/^twitch-\d+-multi\.json$/.test(x));if(files.length>1)throw Error("多個頻道名冊，請先檢查備份");if(files.length===1){file=resolve(dir,files[0]);ledger=validateLedger(readJSON(file));if(files[0]!=="twitch-"+ledger.broadcasterId+"-multi.json")throw Error("名冊檔名與頻道不符");connection="已載入既有股東；尚未授權 Twitch"}}catch(e){throw Error("本機名冊無法安全載入："+e.message)}
-  if(ensureInitialEpoch(ledger)&&file){backupFile(file,"before-v10-epoch",clock());saveLedger(ledger)}
+  if(ensureInitialEpoch(ledger)&&file){backupLedger("before-v10-epoch");saveLedger(ledger)}
   return {inverseState,regions,ledger,holderSecret,viewerClientId,publicKey,connection};
  }
  function loadLedger(b,units,products){
@@ -47,6 +48,6 @@ export function createStore(dir,{warn=console.warn,clock=Date.now}={}){
   ensureInitialEpoch(l);validateLedger(l);atomicWrite(p,JSON.stringify(l,null,2));file=p;return l;
  }
  return {dir,readInitialState,loadLedger,saveLedger,saveInverse,saveRegions,hasLedger:()=>!!file,
-  backupLedger:(tag,now=clock())=>{if(file)backupFile(file,tag,now)},
+  backupLedger,
   savePublicKey:key=>atomicWrite(publicKeyFile,key),saveViewerClientId:id=>atomicWrite(viewerClientFile,id)};
 }

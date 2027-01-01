@@ -73,11 +73,11 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
    }
    if(req.method==="POST"&&["/admin/sentiment-reset","/admin/stance"].includes(u.pathname)){
     const proof=await adminForm(req);if(!proof)return noAdmin(res);
-    const reset=u.pathname==="/admin/sentiment-reset";engine.updateSentiment(proof.f,reset);
+    const reset=u.pathname==="/admin/sentiment-reset";const f=proof.f;engine.updateSentiment({confirmed:f.get("confirmed"),requestId:f.get("requestId"),uid:f.get("uid"),reason:f.get("reason"),reset});
     return jump(res,reset?"/admin?reset=1":"/admin?confirmed=1");
    }
    if(req.method==="POST"&&u.pathname==="/admin/switch"){
-    const proof=await adminForm(req);if(!proof)return noAdmin(res);engine.switchPosition(proof.f);return jump(res,"/admin?switched=1");
+    const proof=await adminForm(req);if(!proof)return noAdmin(res);const f=proof.f;engine.switchPosition({confirmed:f.get("confirmed"),requestId:f.get("requestId"),uid:f.get("uid"),from:f.get("from"),quantity:f.get("quantity")});return jump(res,"/admin?switched=1");
    }
    if(req.method==="GET"&&u.pathname==="/api/state"){
     const {ledger,q,connection}=engine.getSnapshot();
