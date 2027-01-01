@@ -74,3 +74,5 @@ if($LASTEXITCODE -ne 0) {throw 'bundled regression failed'}
 Push-Location (Join-Path $bundle '開發備份/全球行情')
 try { & npm test; if($LASTEXITCODE -ne 0){throw 'global regression failed'} } finally { Pop-Location }
 Write-Host 'PASS native Windows full QA'
+
+& (Join-Path $PSScriptRoot 'win-test/verify.ps1')
