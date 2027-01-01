@@ -1,4 +1,5 @@
 import {minimumSeason} from './season.mjs';
+import {canRepriceNative} from './native-quote.mjs';
 import {startFair,stepFair,continuityDivisor} from './fairness-state.mjs';
 export const SER=['AP','NA','EU'];
 export const NAGI2_IPO_PRICE=54.08;
@@ -59,11 +60,15 @@ function pickRank(spec,reg,snap,server){
  if(candidates.length!==1)return {reason:candidates.length?'identity-ambiguous':'outside-capture'};
  return {rank:candidates[0]};
 }
-function stepMember(spec,prev,snaps,linked,at){
+function linkedValue(spec,old,price,listed){
+ const base=listed?(old.listingBasePrice??price):spec.linkedBase.price;
+ return {value:100*price/base,...(listed?{listingBasePrice:base}:{})};
+}
+function stepMember(spec,prev,snaps,linked,at,listed){
  if(spec.type==='linked'){
   // Existing 皓賢正股 only. Never use inverse or change existing ledger.
   if(linked?.fresh&&valid(linked.price)&&linked.at>prev.linkedAt&&linked.at<=at+120000&&at-linked.at<=12*60000){
-   return {...prev,value:100*linked.price/spec.linkedBase.price,linkedPrice:linked.price,linkedAt:linked.at,linkedSeason:linked.season,status:'active',freshRegions:1,regions:Object.fromEntries(SER.filter(s=>linked.ranks?.[s]!=null).map(s=>[s,{rank:linked.ranks[s],at:linked.at,season:linked.season,status:'linked'}]))};
+   return {...prev,...linkedValue(spec,prev,linked.price,listed),linkedPrice:linked.price,linkedAt:linked.at,linkedSeason:linked.season,status:'active',freshRegions:1,regions:Object.fromEntries(SER.filter(s=>linked.ranks?.[s]!=null).map(s=>[s,{rank:linked.ranks[s],at:linked.at,season:linked.season,status:'linked'}]))};
   }
   return {...prev,status:'stale',freshRegions:0};
  }
@@ -142,11 +147,8 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
  const members=seed.members.map((s,i)=>{
   const old=state.members[i];
   const source=linked?.season>=Math.max(floor,old.linkedSeason??0)?linked:null;
-  let m=stepMember(s,old,inputs,source,at);
-  if(state.indexListing&&s.type==='linked'){
-   if(m.status==='active'){const base=old.listingBasePrice??m.linkedPrice;m={...m,listingBasePrice:base,value:100*m.linkedPrice/base};}
-   else m={...m,value:old.value,status:'pending-season'};
-  }
+  let m=stepMember(s,old,inputs,source,at,state.indexListing);
+  if(state.indexListing&&s.type==='linked'&&m.status!=='active')m={...m,value:old.value,status:'pending-season'};
   if(fairEnabled&&s.type!=='linked'){
    const obs=regs=>Object.fromEntries(Object.entries(regs).filter(([,r])=>Number.isSafeInteger(r.rank)&&r.rank>0&&Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.season)).map(([k,r])=>[k,{rank:r.rank,season:r.season,at:r.at}]));
    const previousObs=obs(old.regions);
@@ -187,16 +189,45 @@ export function advance(seed,state,raw,linked,at=Date.now(),{fairness=false,form
  if(ipoReady){
   lever={...lever,baseUnderlying:lm.linkedPrice,baseIndex:thmi.level,lastUnderlying:lm.linkedPrice,lastIndex:thmi.level,basePrice:NAGI2_IPO_PRICE,priorClose:NAGI2_IPO_PRICE,price:NAGI2_IPO_PRICE,trackingPrice:NAGI2_IPO_PRICE,supportAdjustment:0,at:lm.linkedAt,status:'active',listing:{shareExposure:2,indexExposure:0,seriesId:'NAGI2-IPO-2027',at,season:linked.season,initialPrice:NAGI2_IPO_PRICE}};
  }else if(canPrice){
+  lever=priceLeveraged(lever,lm,thmi,linked);
+ }else lever.status=lever.price>0?'stale':'halted';
+ return {...state,lastAt:at,day:nextDay,members,regionSeasons,regionObservations,prevClose,leveraged:lever,lastError:null,...(fairEnabled?{pricingModel:'fair-v1',divisors}: {})};
+}
+function priceLeveraged(lever,lm,thmi,linked){
   const rStock=lm.linkedPrice/lever.baseUnderlying-1,rIndex=thmi.level/lever.baseIndex-1;
   const trackingPrice=lever.basePrice*Math.max(0,1+(lever.listing?2*rStock:1.7*rStock+0.3*rIndex));
   const supportAdjustment=lever.listing&&linked?.fresh===true&&linked.at===lm.linkedAt&&Number.isFinite(linked.leveragedRate)&&Math.abs(linked.leveragedRate)<=.02?linked.leveragedRate:0;
   const price=trackingPrice*(1+supportAdjustment);
-  lever={...lever,trackingPrice,supportAdjustment,price,at:lm.linkedAt,lastUnderlying:lm.linkedPrice,lastIndex:thmi.level,status:price>0?(lever.listing||thmi.status==='active'?'active':'partial'):'halted'};
- }else lever.status=lever.price>0?'stale':'halted';
- return {...state,lastAt:at,day:nextDay,members,regionSeasons,regionObservations,prevClose,leveraged:lever,lastError:null,...(fairEnabled?{pricingModel:'fair-v1',divisors}: {})};
+  return {...lever,trackingPrice,supportAdjustment,price,at:lm.linkedAt,lastUnderlying:lm.linkedPrice,lastIndex:thmi.level,status:price>0?(lever.listing||thmi.status==='active'?'active':'partial'):'halted'};
+}
+
+// Do not run advance() here: empty ladder inputs would mark every other
+// constituent stale and replace real rank observations with a pricing clock.
+export function withMinuteQuote(seed,state,native,at){
+ const prior=state?.nativeQuote,f=native?.feed,linked=native?.linked;
+ if(!canRepriceNative(prior,at)||!f?.fresh||!linked?.fresh||native===prior||
+    !Number.isSafeInteger(state.lastAt)||Math.floor(at/60000)<=Math.floor(state.lastAt/60000)||
+    f.quoteAt!==at||linked.at!==at||linked.price!==f.long.price||!valid(linked.price)||
+    f.season!==prior.feed.season||linked.season!==f.season||f.observedAt!==prior.feed.observedAt||
+    native.fair?.at!==prior.fair.at||state.day!==day(at)||state.leveraged?.day!==state.day||
+    !state.leveraged.listing||state.leveraged.at!==prior.feed.quoteAt||
+    state.leveraged.status!=='active')return state;
+ const i=seed.members.findIndex(s=>s.type==='linked'),old=state.members[i];
+ if(!old||old.id!==seed.members[i].id||old.status!=='active'||old.linkedAt!==prior.feed.quoteAt||
+    old.linkedPrice!==prior.feed.long.price||old.linkedSeason!==f.season)return state;
+ const members=state.members.slice(),valuation=linkedValue(seed.members[i],old,linked.price,state.indexListing);
+ const lm={...old,...valuation,linkedPrice:linked.price,linkedAt:at,delta:valuation.value-old.value};
+ members[i]=lm;
+ const next={...state,members,lastAt:at,ladderAt:state.ladderAt??state.lastAt,nativeQuote:native};
+ next.leveraged=priceLeveraged(state.leveraged,lm,readIndices(seed,next).THMI,linked);
+ return next;
+}
+export function linkedSummary(state){
+ const l=state.leveraged;
+ return {name:'皓賢正2',symbol:'NAGIL',legacySymbol:'NAGI2',quoteSeason:state.members.find(m=>m.linkedPrice)?.linkedSeason??null,listing:l.listing??null,recognition:l.stats&&state.lastAt-l.stats.at<=12*60000?l.stats:null,support:l.support??null,supportAdjustment:l.supportAdjustment??0,phase:l.listing?'listed':'pre-ipo',ipoPrice:NAGI2_IPO_PRICE,price:l.price,pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,at:l.at,status:l.status,underlying:l.lastUnderlying,underlyingDayBase:l.baseUnderlying,underlyingPct:100*(l.lastUnderlying/l.baseUnderlying-1),index:l.lastIndex,indexDayBase:l.baseIndex,indexPct:100*(l.lastIndex/l.baseIndex-1),stockWeight:l.listing?1:0.85,indexWeight:l.listing?0:0.15,stockExposure:l.listing?2:1.7,indexExposure:l.listing?0:0.3,officialStockWeight:1,officialIndexWeight:0,officialStockExposure:2,officialIndexExposure:0,note:l.listing?'追蹤皓賢正股單日兩倍漲跌，每日重設，再計入正2自身應援。模擬商品無金錢價值。':'上市前試算採85%皓賢正股＋15%台港澳；正式IPO改為皓賢正股單日200%。'};
 }
 export function publicSummary(seed,state){
- const ind=readIndices(seed,state),l=state.leveraged;
- return {rosterRevision:state.rosterRevision??null,pricingModel:state.pricingModel??'legacy',indexListing:state.indexListing??null,baseAt:state.indexListing?.at??seed.baseAt,basePoint:state.indexListing?null:10000,asOf:state.lastAt,sourceTimes:seed.sourceTimes,referenceSourceTimes:seed.sourceTimes,regionSeasons:state.regionSeasons,regionObservations:Object.fromEntries(SER.map(s=>[s,state.regionObservations?.[s]??{season:state.regionSeasons[s],at:null,status:'unknown'}])),indices:ind,linked:{name:'皓賢正2',symbol:'NAGIL',legacySymbol:'NAGI2',quoteSeason:state.members.find(m=>m.linkedPrice)?.linkedSeason??null,listing:l.listing??null,recognition:l.stats&&state.lastAt-l.stats.at<=12*60000?l.stats:null,support:l.support??null,supportAdjustment:l.supportAdjustment??0,phase:l.listing?'listed':'pre-ipo',ipoPrice:NAGI2_IPO_PRICE,price:l.price,pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,at:l.at,status:l.status,underlying:l.lastUnderlying,underlyingDayBase:l.baseUnderlying,underlyingPct:100*(l.lastUnderlying/l.baseUnderlying-1),index:l.lastIndex,indexDayBase:l.baseIndex,indexPct:100*(l.lastIndex/l.baseIndex-1),stockWeight:l.listing?1:0.85,indexWeight:l.listing?0:0.15,stockExposure:l.listing?2:1.7,indexExposure:l.listing?0:0.3,officialStockWeight:1,officialIndexWeight:0,officialStockExposure:2,officialIndexExposure:0,note:l.listing?'追蹤皓賢正股單日兩倍漲跌，每日重設，再計入正2自身應援。模擬商品無金錢價值。':'上市前試算採85%皓賢正股＋15%台港澳；正式IPO改為皓賢正股單日200%。'},members:seed.members.map((s,i)=>{const m=state.members[i];return {id:s.id,name:s.name,lookup:s.lookup,market:s.market,country:s.country,regionMarker:s.regionMarker,status:m.status,activeServers:m.activeServers??null,normalized:m.value,pct:(m.value/100-1)*100,delta:m.delta??0,ranks:Object.fromEntries(SER.map(k=>[k,{rank:m.regions[k]?.rank??null,status:m.regions[k]?.status??'unobserved',season:m.regions[k]?.season??null,at:m.regions[k]?.at??null}]))}})};
+ const ind=readIndices(seed,state);
+ return {rosterRevision:state.rosterRevision??null,pricingModel:state.pricingModel??'legacy',indexListing:state.indexListing??null,baseAt:state.indexListing?.at??seed.baseAt,basePoint:state.indexListing?null:10000,asOf:state.lastAt,ladderAt:state.ladderAt??state.lastAt,sourceTimes:seed.sourceTimes,referenceSourceTimes:seed.sourceTimes,regionSeasons:state.regionSeasons,regionObservations:Object.fromEntries(SER.map(s=>[s,state.regionObservations?.[s]??{season:state.regionSeasons[s],at:null,status:'unknown'}])),indices:ind,linked:linkedSummary(state),members:seed.members.map((s,i)=>{const m=state.members[i];return {id:s.id,name:s.name,lookup:s.lookup,market:s.market,country:s.country,regionMarker:s.regionMarker,status:m.status,activeServers:m.activeServers??null,normalized:m.value,pct:(m.value/100-1)*100,delta:m.delta??0,ranks:Object.fromEntries(SER.map(k=>[k,{rank:m.regions[k]?.rank??null,status:m.regions[k]?.status??'unobserved',season:m.regions[k]?.season??null,at:m.regions[k]?.at??null}]))}})};
 }
 export function historyPoint(seed,state){const x=readIndices(seed,state);return {at:state.lastAt,points:Object.fromEntries(Object.entries(x).filter(([,v])=>v.status!=='paused').map(([k,v])=>[k,{v:v.level,coverage:v.coverage,status:v.status,seriesId:state.indexListing?.seriesId??null}])),leveraged:state.leveraged.status==='stale'||state.leveraged.status==='halted'?null:{v:state.leveraged.price,status:state.leveraged.status,phase:state.leveraged.listing?'listed':'pre-ipo',seriesId:state.leveraged.listing?.seriesId??null}}}

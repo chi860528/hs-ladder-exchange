@@ -3,24 +3,24 @@ import {releaseVersion,releaseInfo} from './version.mjs'
 import {acceptBookSnapshot,readMirroredBook} from './receiver.mjs';
 import {routeAccounts,scheduledMargin,scheduledMaker} from './account-router.mjs';
 import {minimumSeason} from './season.mjs';
-import {advance,publicSummary,historyPoint} from './engine.mjs';
+import {advance,publicSummary,historyPoint,linkedSummary,withMinuteQuote} from './engine.mjs';
 import {discover,discoveryHealth} from './discovery.mjs';
 import {loadMarketContext,revisionGuard,rosterStatements} from './roster-storage.mjs';
 import {handleStudio} from './studio-admin.mjs';
-import {PRODUCTS,readProducts,pollProducts,publicProduct} from './products.mjs';
+import {PRODUCTS,readProducts,pollProducts,publicProduct,refreshProductQuotes} from './products.mjs';
 import {collectAll,collectProductTargets} from './collector.mjs';
 import {publishStock} from './stock-publish.mjs';
 import {publishSupport,readSupport,supportRoute} from './support-publish.mjs';
 import {readDirectMarket} from './linked-public.mjs';
-import {advanceNative} from './native-quote.mjs';
+import {advanceNative,repriceNative} from './native-quote.mjs';
 import {OVERLAY,overlaySnapshot} from './overlay.mjs';
-import {nativePublication} from './native-public.mjs';
+import {nativePublication,currentLeveraged} from './native-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PRODUCT_INITIAL_RAW} from './generated.mjs';
 import {PAGE,STOCK_PAGE,PRODUCT_PAGE} from './public-views.mjs';
 // Match the existing 8 minute limit enforced by the order book and trade confirmation.
 const LEVERAGED_MAX_AGE=marketRules.quoteAge('NAGI2');
-const leveragedCurrent=(at,now)=>Number.isSafeInteger(at)&&at<=now&&now-at<=LEVERAGED_MAX_AGE;
+
 const json=(x,status=200,cacheable=true)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cacheable&&status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
 const err=e=>String(e?.message||e).slice(0,100);
@@ -64,8 +64,10 @@ export async function persist(env,context,next){
  ]);
  return result[0]?.meta?.changes>0;
 }
-export async function poll(env){
+export async function poll(env,scheduledAt=null){
  const base=await loadMarketContext(env),prev=base.state;
+ // A repeated or delayed cron delivery cannot re-observe the same ladder slot.
+ if(scheduledAt!==null&&Math.floor((prev.ladderAt??prev.lastAt)/300000)>=Math.floor(scheduledAt/300000))return false;
  const live=await collectAll(fetch,env,{minSeason:minimumSeason(Date.now()),previousSeasons:prev.regionSeasons});
  if(live.at<=prev.lastAt)return false;
  // No third-party calls or credentials on the pricing path. A failure in
@@ -105,6 +107,7 @@ export async function poll(env){
  // Even when all sources fail, explicitly mark stale and keep previous price. Never manufacture movements.
  const next=advance(context.seed,context.state,live.raw,live.linked,live.at,{fairness:live.at>=Date.parse('2027-01-01T00:00:00+08:00'),formalOpen:true});
  next.nativeQuote=native;
+ next.ladderAt=live.at;
  next.discovery=context.discovery;
  next.lastError=Object.fromEntries(Object.entries(live.raw).filter(([,x])=>x.error||x.oldSeasonProbe).map(([s,x])=>[s,x.error||'current season unavailable']));
  const health=sourceStatus(next,live.at);
@@ -113,14 +116,66 @@ export async function poll(env){
  // A rejected or superseded index snapshot cannot change product history.
  if(!persisted)return false;
  try{
-  await pollProducts(env,context.seed,live.raw,Date.now(),targets.extras,PRODUCT_INITIAL_RAW,targets.scan,support);
+  await pollProducts(env,context.seed,live.raw,live.at,targets.extras,PRODUCT_INITIAL_RAW,targets.scan,support);
  }catch(e){console.error('products poll',err(e))}
  return persisted;
+}
+// Between collections, use only the persisted rank observations and a
+// single, validated popularity snapshot. No ladder, discovery or IPO calls.
+export async function refreshMinute(env,scheduledAt=Date.now()){
+ const [context,support]=await Promise.all([loadMarketContext(env),readSupport(env)]);
+ const at=Date.now(),state=context.state;
+ if(Math.floor(at/60000)!==Math.floor(scheduledAt/60000)||Math.floor(at/60000)%5===0)return false;
+ const updateNative=async()=>{
+  const previous=state.nativeQuote;
+  if(!previous||!nativePublication(state,at).feed?.fresh)return false;
+  const native=repriceNative(previous,at,support);
+  if(native===previous)return false;
+  const next=withMinuteQuote(context.seed,state,native,at);
+  return next!==state&&await persist(env,context,next);
+ };
+ const results=await Promise.allSettled([updateNative(),refreshProductQuotes(env,at,support)]);
+ for(const r of results)if(r.status==='rejected')console.error('minute quote',err(r.reason));
+ return results.some(r=>r.value===true);
+}
+
+async function runCycle(event,env,ctx){
+ const scheduledAt=Number.isSafeInteger(event?.scheduledTime)?event.scheduledTime:null;
+ const slot=Math.floor((scheduledAt??Date.now())/60000);
+ if(slot!==Math.floor(Date.now()/60000))return;
+ const collect=scheduledAt===null||slot%5===0;
+ const prices=collect?poll(env,scheduledAt):refreshMinute(env,scheduledAt);
+ // Credit maintenance stays on the old cadence. Wait for both price groups
+ // before repricing the real book, including unchanged pre-listing trials.
+ await Promise.all([prices.catch(e=>console.error('market update',err(e))),
+  collect&&env.TRADE_DB?scheduledMargin(env).catch(e=>console.error('ledger maintenance',err(e))):null]);
+ if(env.TRADE_DB)await scheduledMaker(env,ctx,marketWorker);
+}
+
+function liveLinked(state,linked,now){
+ return linked.status==='active'&&linked.quoteSeason===minimumSeason(now)&&currentLeveraged(state,now);
+}
+function publicMarket(state,now){
+ const out=nativePublication(state,now);
+ if(!state?.leveraged||!out.feed)return out;
+ const linked=linkedSummary(state);
+ const fresh=out.feed.fresh&&liveLinked(state,linked,now)&&linked.at===out.feed.quoteAt&&linked.underlying===out.feed.long.price;
+ if(!fresh)linked.status='stale';
+ // Emit only the desktop's public quote fields. Never expose raw membership.
+ const {symbol,phase,quoteSeason,listing,price,at,status,pct,supportAdjustment,underlying,stockExposure,indexExposure}=linked;
+ const ladderAt=state.ladderAt??state.lastAt;
+ return {...out,ladderAt,leveragedSummary:{storage:'connected',collector:fresh?'recent':'stale',asOf:state.lastAt,ladderAt,
+  linked:{symbol,phase,quoteSeason,listing,price,at,status,pct,supportAdjustment,underlying,stockExposure,indexExposure}}};
 }
 async function history(env,range=1){
  const now=Date.now(),start=dkey(now),since=now-45*86400000;let points=[],days=[];
  try{
- const p=await env.DB.prepare('SELECT payload FROM gx_history WHERE day>=? ORDER BY at DESC LIMIT 1536').bind(dkey(now-(range===5?4:0)*86400000)).all();
+ // Retain a full session at minute resolution. For the five-day chart
+ // preserve the original five-minute sampling plus the newest live point.
+ const sql=range===5?
+  'SELECT payload FROM gx_history WHERE day>=? AND ((at/60000)%5=0 OR at=(SELECT MAX(at) FROM gx_history)) ORDER BY at DESC LIMIT 1536':
+  'SELECT payload FROM gx_history WHERE day>=? ORDER BY at DESC LIMIT 1536';
+ const p=await env.DB.prepare(sql).bind(dkey(now-(range===5?4:0)*86400000)).all();
  const d=await env.DB.prepare('SELECT day,payload FROM gx_daily WHERE day>=? ORDER BY day DESC LIMIT 30').bind(dkey(since)).all();
  points=p.results.map(x=>JSON.parse(x.payload)).reverse();days=d.results.map(x=>({day:x.day,values:JSON.parse(x.payload)})).reverse();
  }catch{}
@@ -173,7 +228,6 @@ function pageResponse(body,path){
  }});
 }
 const marketWorker={
- async scheduled(event,env,ctx){ctx.waitUntil(poll(env).catch(e=>console.error('global index poll',err(e))))},
  async fetch(req,env,ctx){
   const url=new URL(req.url),path=url.pathname;
   if(path==='/studio'||path.startsWith('/api/studio/'))return handleStudio(req,env,ctx);
@@ -194,7 +248,7 @@ const marketWorker={
    const support=await readSupport(env),now=Date.now();
    const state=await readProducts(env,SEED,PRODUCT_INITIAL_RAW);
    const one=symbol=>publicProduct(state,symbol,now,support);
-   return json(k?one(k):{asOf:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(key=>[key,one(key)]))},200,false);
+   return json(k?one(k):{asOf:state.quoteAt??(state.at||null),ladderAt:state.at||null,products:Object.fromEntries(Object.keys(PRODUCTS).map(key=>[key,one(key)]))},200,false);
   }
   if(path==='/overlay')return new Response(OVERLAY,{headers:{'content-type':'text/html;charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff',
     'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
@@ -202,7 +256,7 @@ const marketWorker={
    try{
     const row=await env.DB.prepare('SELECT payload FROM gx_state WHERE id=1').first();
     const state=row&&JSON.parse(row.payload);
-    return json(path==='/api/ticker'?overlaySnapshot(state,Date.now()):nativePublication(state,Date.now()),200,false);
+    return json(path==='/api/ticker'?overlaySnapshot(state,Date.now()):publicMarket(state,Date.now()),200,false);
    }catch{return json({error:'market unavailable'},503,false)}
   }
   if(path==='/api/public-book')return await readMirroredBook(url,env)??publicBookRoute(url,ctx);
@@ -213,7 +267,7 @@ const marketWorker={
     const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state),now=Date.now();
     const health=sourceStatus(state,now);
     out.storage='connected';out.rankCollector=health.collector;
-    const linkedLive=out.linked.status==='active'&&out.linked.quoteSeason===health.minimumSeason&&leveragedCurrent(out.linked.at,now);
+    const linkedLive=liveLinked(state,out.linked,now);
     if(!linkedLive)out.linked.status='stale';
     out.collector=health.collector!=='stale'||linkedLive?'recent':'stale';
     if(out.collector==='stale')markPublicStale(out);
@@ -221,7 +275,17 @@ const marketWorker={
    }
    catch(e){const out=publicSummary(SEED,INITIAL);out.storage='fallback';return json(markPublicStale(out))}
   }
-  if(path==='/api/history'){const range=url.searchParams.get('range')==='5'?5:1,key=new Request(url.origin+'/api/history?range='+range),cache=globalThis.caches?.default,hit=cache?await cache.match(key):null;if(hit)return hit;const response=json(await history(env,range));if(cache&&ctx)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));return response}
+  if(path==='/api/history'){
+   const range=url.searchParams.get('range')==='5'?5:1;
+   // Cache by committed quote, not by the visitor's first fetch time.
+   const row=await env.DB.prepare('SELECT at FROM gx_state WHERE id=1').first();
+   const key=new Request(url.origin+'/api/history?range='+range+'&at='+(row?.at??0)+'&day='+dkey(Date.now()));
+   const cache=globalThis.caches?.default,hit=cache?await cache.match(key):null;
+   const response=hit??json(await history(env,range));
+   if(!hit&&cache&&ctx)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));
+   const h=new Headers(response.headers);h.set('cache-control','no-store');
+   return new Response(response.body,{headers:h});
+  }
   if(path==='/health')try{
    const c=await loadMarketContext(env),s=c.state,now=Date.now(),health=sourceStatus(s,now);
    const p=await readProducts(env,c.seed,PRODUCT_INITIAL_RAW);
@@ -231,10 +295,10 @@ const marketWorker={
    const publication=nativePublication(s,now);
    const listing={leveragedMaxAgeMs:LEVERAGED_MAX_AGE,source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
     spot:publication.feed?.fresh?'active':publication.feed?'stale':'pending',
-    leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt&&leveragedCurrent(s.leveraged.at,now)?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
-   return json({...health,version:releaseVersion,listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
+    leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt&&currentLeveraged(s,now)?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
+   return json({...health,version:releaseVersion,listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.ladderAt??s.lastAt,quoteAt:s.lastAt,ladderIntervalSec:300,quoteIntervalSec:60,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
-    productsAt:p.at||null,products},health.ok?200:503,false);
+    productsAt:p.at||null,productsQuoteAt:p.quoteAt??(p.at||null),products},health.ok?200:503,false);
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}
   return json({error:'not found'},404)
  }
@@ -242,18 +306,11 @@ const marketWorker={
 
 export default {
  async scheduled(event,env,ctx){
-  if(!env.TRADE_DB)return marketWorker.scheduled(event,env,ctx);
-  ctx.waitUntil(Promise.all([
-   poll(env).catch(e=>console.error('global index poll',err(e))),
-   scheduledMargin(env)
-  ]).then(()=>scheduledMaker(env,ctx,marketWorker))
-    .catch(()=>console.error('ledger or market maker refresh deferred')));
+  ctx.waitUntil(runCycle(event,env,ctx).catch(e=>console.error('scheduled market cycle',err(e))));
  },
  async fetch(req,env,ctx){
-  const response=await routeAccounts(req,env,ctx,marketWorker);
-  // An authenticated support update can move the reference between polls.
-  if(req.method==='POST'&&new URL(req.url).pathname==='/api/support-publish'&&response.ok&&env.TRADE_DB&&ctx?.waitUntil)
-   ctx.waitUntil(scheduledMaker(env,ctx,marketWorker).catch(()=>console.error('market maker refresh deferred')));
-  return response;
+  // Heartbeats only report confirmed support. Orders and cancellations
+  // still trigger immediate matching and refill through the account router.
+  return routeAccounts(req,env,ctx,marketWorker);
  }
 };

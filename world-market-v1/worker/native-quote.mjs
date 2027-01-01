@@ -86,6 +86,49 @@ export function advanceNative(previous,raw,at,support=null){
   return held;
  }
  const observedAt=Math.max(...observed.map(s=>observations[s].at));
+ const regions=SERVERS.map(s=>{
+  const obs=observations[s],weight=fair.eligible.includes(s)?1/fair.eligible.length:0;
+  const index=obs&&weight?100*Math.exp(fair.appliedLogs[s]??0):null;
+  return {region:s==='NA'?'US':s,status:statuses[s],weight,rank:obs?.rank,
+   observedAt:obs?.at,price:index,change:index===null?null:index-100};
+ });
+ const ranks=Object.fromEntries(observed.map(s=>[s,observations[s].rank]));
+ return priceNative(previous,at,support,{season,fair,observedAt,regions,ranks,reset,transition});
+}
+
+// Minute ticks can reuse a successful ladder collection, never a previous
+// minute as evidence of a newer rank. fair.at records the original quote
+// time; regional snapshots can precede the collection by a few seconds.
+export function canRepriceNative(previous,at){
+ const f=previous?.feed,linked=previous?.linked,fair=previous?.fair;
+ if(!positiveInteger(at)||f?.fresh!==true||linked?.fresh!==true||!positiveInteger(f.quoteAt)||
+    !Array.isArray(f.regions)||!fair?.observations||!linked.ranks||!f.long||
+    !positiveInteger(fair?.at)||fair.at>f.quoteAt||!previous.base||
+    Math.floor(at/60000)<=Math.floor(f.quoteAt/60000)||
+    Math.floor(at/300000)!==Math.floor(fair.at/300000)||
+    dayStart(at)!==dayStart(f.quoteAt)||f.season!==minimumSeason(at)||
+    linked.at!==f.quoteAt||linked.season!==f.season||linked.price!==f.long.price)return false;
+ const found=f.regions.filter(r=>r.status==='found');
+ return found.some(r=>r.weight>0)&&Math.max(...found.map(r=>r.observedAt))===f.observedAt&&
+  found.every(r=>{
+   const server=r.region==='US'?'NA':r.region,obs=fair.observations[server];
+   return positiveInteger(r.rank)&&positiveInteger(r.observedAt)&&r.observedAt<=fair.at&&
+    dayStart(at)===dayStart(r.observedAt)&&at-r.observedAt<=480000&&
+    obs?.at===r.observedAt&&obs.rank===r.rank&&obs.season===f.season&&linked.ranks[server]===r.rank;
+  });
+}
+
+export function repriceNative(previous,at,support=null){
+ if(!canRepriceNative(previous,at))return previous;
+ const {season,observedAt,regions}=previous.feed;
+ const next=priceNative(previous,at,support,{season,observedAt,regions,
+  ranks:previous.linked.ranks,fair:previous.fair,reset:false,transition:false});
+ return next?.feed.fresh?next:previous;
+}
+
+// Both clocks use the same unadjusted fundamentals and daily tracking bases.
+function priceNative(previous,at,support,{season,fair,observedAt,regions,ranks,reset,transition}){
+ const prior=previous?.feed;
  const base=reset||dayStart(prior.quoteAt)!==dayStart(at)
   ?{long:prior?.long.price??100,inverse:prior?.inverse.price??100,
     inverseTracking:previous?.inverseTracking??prior?.inverse.price??100,
@@ -105,12 +148,6 @@ export function advanceNative(previous,raw,at,support=null){
  if(![price,inverse].every(v=>Number.isFinite(v)&&v>0))return stale(previous);
  const inverseSeriesId=reset?season+':'+at:prior.inverseSeriesId;
  const point={t:at,long:price,inverse};
- const regions=SERVERS.map(s=>{
-  const obs=observations[s],weight=fair.eligible.includes(s)?1/fair.eligible.length:0;
-  const index=obs&&weight?100*Math.exp(fair.appliedLogs[s]??0):null;
-  return {region:s==='NA'?'US':s,status:statuses[s],weight,rank:obs?.rank,
-   observedAt:obs?.at,price:index,change:index===null?null:index-100};
- });
  const settlement=transition
   ?{season:prior.season,nextSeason:season,closeAt:prior.quoteAt,openedAt:at}
   :prior?.settlement;
@@ -123,7 +160,6 @@ export function advanceNative(previous,raw,at,support=null){
   points:[...points,point],daily:dailyBars(prior,point,season,inverseSeriesId),
   intraday:[...intraday,[at,price,inverse,null,null]]
  });
- const ranks=Object.fromEntries(observed.map(s=>[s,observations[s].rank]));
  const leveragedRate=transition?(previous.linked.leveragedRate??0):(leverRate??0);
  return {feed,linked:{price,at,season,fresh:true,ranks,...(leveragedRate?{leveragedRate}:{})},fair,base,inverseTracking,
   supportAt:[premium,inverseRate,leverRate].some(v=>v!==null)?support.at:(previous?.supportAt??0)};

@@ -40,7 +40,7 @@ export function cleanPublicFeed(x){
  const support=cleanSupport(x.support);
  return {...(support?{support}:{}),...(nagi2?{nagi2}:{}),...(settlement?{settlement}:{}),season:x.season,inverseSeriesId:seriesId(x.inverseSeriesId,"inverse",x.season,x.quoteAt),observedAt:x.observedAt,quoteAt:x.quoteAt,fresh:x.fresh===true,long:side(x.long),inverse:side(x.inverse),
  regions:allowed.map(region=>{const r=array(x.regions,3).find(r=>r?.region===region);return {region,rank:pos(r?.rank),observedAt:ts(r?.observedAt),weight:num(r?.weight),price:pos(r?.price),change:num(r?.change),status:["found","notFound","unavailable","waiting"].includes(r?.status)?r.status:"waiting"}}),
- points:array(x.points,720).filter(p=>ts(p?.t)&&p.t<=x.quoteAt&&pos(p.long)).map(p=>({t:p.t,long:p.long,inverse:pos(p.inverse)})),
+ points:array(x.points,1440).filter(p=>ts(p?.t)&&p.t<=x.quoteAt&&pos(p.long)).map(p=>({t:p.t,long:p.long,inverse:pos(p.inverse)})),
  intraday:array(x.intraday,1440).filter(p=>Array.isArray(p)&&ts(p[0])&&p[0]<=x.quoteAt).map(p=>[p[0],pos(p[1]),pos(p[2]),int(p[3]),int(p[4])]),
  daily:cleanDaily(x.daily,x.quoteAt),
  total:int(x.total)};

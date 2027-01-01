@@ -15,6 +15,9 @@ const copy=x=>structuredClone(x),good=(x,at)=>x&&!x.error&&!x.oldSeasonProbe&&Nu
  &&x.season>=Math.max(marketRules.firstSeason,minimumSeason(at))&&Number.isSafeInteger(x.at)
  &&x.at<=at+10000&&at-x.at<=marketRules.ttl.normal&&Array.isArray(x.rows);
 const CREATE='CREATE TABLE IF NOT EXISTS gx_products(id INTEGER PRIMARY KEY CHECK(id=1),at INTEGER NOT NULL,payload TEXT NOT NULL)';
+const minute=t=>Math.floor(t/60000),windowId=t=>Math.floor(t/300000);
+// 28h48m at one point per minute. Keep the existing row bounded even on busy days.
+const HISTORY_LIMIT=1728;
 const prior=(seed,raw,k)=>{
  let rows={};const cfg=PRODUCTS[k];if(!cfg.lookup)return rows;
  for(const s of servers){const r=raw[s];const found=r?.rows?.filter(v=>v.name===cfg.lookup)||[];if(found.length===1)rows[s]={rank:found[0].rank,season:r.season,at:r.at,source:'official snapshot'};}
@@ -40,7 +43,7 @@ function observations(raw,lookup,at,extra={}){
 }
 function append(p,at){
  if(!Number.isFinite(p.price)||p.status==='stale'||p.status==='pending-season')return;
- p.history=[...p.history,{at,v:p.price}].slice(-1728);
+ p.history=[...p.history,{at,v:p.price}].slice(-HISTORY_LIMIT);
  const d=day(at),bars=p.daily,prev=bars.at(-1);
  if(prev?.day===d){prev.h=Math.max(prev.h,p.price);prev.l=Math.min(prev.l,p.price);prev.c=p.price}else bars.push({day:d,at,o:p.price,h:p.price,l:p.price,c:p.price});
  p.daily=bars.slice(-60);
@@ -175,8 +178,8 @@ function stepETF(p,seed,raw,at,support,extra){
  p.quoteSeason=targetSeason;p.selectionWaiting=false;p.candidateSeason=targetSeason;p.coverage=p.constituents.filter(c=>c.status==='active').length;p.candidateCount=candidates.length;p.status=p.coverage===PRODUCTS.TW10.size?'active':'partial';append(p,at);return p;
 }
 export function advanceProducts(seed,state,raw,at,extra={},targetScan=null,support=null){
- if(at<=state.at)return state;
- const next=copy(state);next.at=at;if(targetScan)next.targetScan=targetScan;
+ if(at<=Math.max(state.at,state.quoteAt??0))return state;
+ const next=copy(state);next.at=at;delete next.quoteAt;if(targetScan)next.targetScan=targetScan;
  const accepted={};
  next.regionSeasons??={};
  for(const s of servers){
@@ -193,16 +196,75 @@ export async function readProducts(env,seed,initialRaw){
  return initializeProducts(seed,initialRaw);
 }
 export async function pollProducts(env,seed,raw,at,extra,initial,targetScan=null,support=null){
- const old=await readProducts(env,seed,initial);if(at<=old.at)return;
- const next=advanceProducts(seed,old,raw,at,extra,targetScan,support);
  await env.DB.prepare(CREATE).run();
- await env.DB.prepare('INSERT INTO gx_products(id,at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload WHERE gx_products.at=? AND excluded.at>gx_products.at').bind(at,JSON.stringify(next),old.at).run();
+ // Both the ladder and the intervening quote can have changed since our read.
+ // Retry a racing minute once, preserving its candle, never a newer ladder.
+ let baseline;
+ for(let attempt=0;attempt<2;attempt++){
+  const old=await readProducts(env,seed,initial);
+  if(attempt&&old.at!==baseline)return;
+  baseline=old.at;
+  if(at<=Math.max(old.at,old.quoteAt??0))return;
+  const next=advanceProducts(seed,old,raw,at,extra,targetScan,support);
+  const result=await env.DB.prepare(`INSERT INTO gx_products(id,at,payload) VALUES(1,?,?)
+   ON CONFLICT(id) DO UPDATE SET at=excluded.at,payload=excluded.payload
+   WHERE gx_products.at=? AND excluded.at>gx_products.at
+   AND json_extract(gx_products.payload,'$.quoteAt') IS ?`).bind(at,JSON.stringify(next),old.at,old.quoteAt??null).run();
+  if(result.meta?.changes!==0)return;
+ }
+}
+
+// A support-only quote cannot promote a pending issue, advance the rank
+// clock, or reuse a prior observation after a missed five-minute collection.
+function currentRanks(p,at,ladderAt){
+ // The completed scan identifies the five-minute window. Regional fetches
+ // may precede this boundary, but their original expiry remains binding.
+ const etf=p.symbol==='TW10';
+ const members=etf?p.constituents?.filter(c=>c.status==='active'):[p];
+ return !p.selectionWaiting&&members?.length>0&&members.every(({fair,regions})=>{
+  if(fair?.at!==ladderAt)return false;
+  const live=fair.eligible.filter(s=>etf?regions?.[s]:regions?.[s]?.status==='active');
+  return live.length>0&&live.every(s=>{
+   const r=regions[s],obs=fair.observations?.[s];
+   return Number.isSafeInteger(r.at)&&r.at>0&&r.at<=ladderAt&&day(r.at)===day(at)&&
+    at-r.at<=marketRules.ttl.normal&&r.season===p.quoteSeason&&Number.isSafeInteger(r.rank)&&r.rank>0&&
+    obs?.at===r.at&&obs.rank===r.rank&&obs.season===r.season;
+  });
+ });
+}
+export async function refreshProductQuotes(env,at,support){
+ if(!Number.isSafeInteger(at)||at<=0||minute(at)%5===0)return false;
+ let row;
+ try{row=await env.DB.prepare('SELECT at,payload FROM gx_products WHERE id=1').first()}
+ catch(e){if(/no such table: (?:main[.])?gx_products/i.test(String(e?.message)))return false;throw e}
+ if(!row)return false;
+ const state=JSON.parse(row.payload),last=state.quoteAt??state.at;
+ if(!Number.isSafeInteger(state.at)||row.at!==state.at||!Number.isSafeInteger(last)||last<state.at||
+    windowId(at)!==windowId(state.at)||day(at)!==day(state.at)||minute(at)<=minute(last))return false;
+ let changed=false;
+ for(const k of Object.keys(PRODUCTS)){
+  const p=state.products?.[k];
+  if(!p?.listing||p.symbol!==k||!['active','partial'].includes(p.status)||
+     !Number.isFinite(p.fundamentalPrice)||p.fundamentalPrice<=0||
+     p.history?.at(-1)?.at!==last||p.quoteSeason!==minimumSeason(at)||!currentRanks(p,at,state.at))continue;
+  applySupport(p,p.fundamentalPrice,support,at);
+  append(p,at);
+  changed=true;
+ }
+ if(!changed)return false;
+ const previous=state.quoteAt??null;
+ state.quoteAt=at;
+ const result=await env.DB.prepare(`UPDATE gx_products SET payload=?
+  WHERE id=1 AND at=? AND json_extract(payload,'$.quoteAt') IS ?`)
+  .bind(JSON.stringify(state),state.at,previous).run();
+ return result.meta?.changes===1;
 }
 export function publicProduct(state,k,now=Date.now(),support=null){
  const p=state.products[k];if(!p)return null;
  const {fair,divisor,history,daily,constituents,...out}=p;
  const last=history.at(-1)?.at;
- const stale=now-state.at>720000||p.status==='stale'||!last||now-last>720000||
+ const stale=now-state.at>marketRules.ttl.normal||p.status==='stale'||!last||now-last>marketRules.ttl.normal||
+  (state.quoteAt&&last===state.quoteAt&&!currentRanks(p,now,state.at))||
   minimumSeason(now)>(p.quoteSeason??p.selectionSeason??minimumSeason(last));
  if(stale){
   out.regions=Object.fromEntries(Object.entries(p.regions).map(([s,r])=>[s,{...r,status:'unobserved'}]));
@@ -214,9 +276,11 @@ export function publicProduct(state,k,now=Date.now(),support=null){
   if(!out.candidatesCurrent){delete out.selectionCandidates;delete out.selectionBoards}
  }
  out.supportState=appliedState(p,now,support);
+ out.ladderAt=state.at||null;
  out.supportExpiresAt=expiry(p)||null;
  out.pricingServers=fair?.eligible??null;
  const cheer=support?.symbols?.[k],popularity=cheer&&support?.configured?.includes(k)?{...cheer,at:support.at,fresh:!!supportFor(support,k,now),listening:support.monitoring?.includes(k)??support.listening,enabled:support.enabled}:null;
- return {...PRODUCTS[k],...out,popularity,phase:p.listing?'listed':'pre-ipo',status:!p.listing?'pending':stale?'stale':p.status,asOf:state.at||null,at:p.history.at(-1)?.at??null,change:p.price!=null&&p.prevClose!=null?p.price-p.prevClose:null,pct:p.price!=null&&p.prevClose?p.price/p.prevClose*100-100:null,
+ const asOf=p.listing&&last&&last===state.quoteAt?last:state.at;
+ return {...PRODUCTS[k],...out,popularity,phase:p.listing?'listed':'pre-ipo',status:!p.listing?'pending':stale?'stale':p.status,asOf:asOf||null,at:last??null,change:p.price!=null&&p.prevClose!=null?p.price-p.prevClose:null,pct:p.price!=null&&p.prevClose?p.price/p.prevClose*100-100:null,
    constituents:constituents?.map(({fair,...v})=>stale?{...v,status:'unobserved'}:v)??[],history,daily};
 }

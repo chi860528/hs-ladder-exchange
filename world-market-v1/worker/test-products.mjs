@@ -86,7 +86,8 @@ test('paused market and pre-IPO leveraged quote labels do not misrepresent colle
  assert.match(s,/const allPaused=Object\.values\(data\.indices\)\.every\(x=>x\.status==='paused'\)/);
  assert.match(s,/行情暫停｜最近檢查/);
  assert.match(s,/正2行情暫停｜末次有效觀測/);
- assert.match(s,/clock\(isLever&&lq\.status!=='active'&&Number\.isFinite\(lq\.at\)\?lq\.at:data\.asOf\)/);
+ assert.match(s,/clock\(isLever&&lq\.status!=='active'&&Number\.isFinite\(lq\.at\)\?lq\.at:\(data\.ladderAt\?\?data\.asOf\)\)/);
+ assert.match(s,/lq\.status==='active'\?' ｜ 正2報價 '\+clock\(lq\.at\)/);
  assert.match(s,/上市前參考行情/);
 });
 test('existing left-top exchange branding navigates to canonical lobby on every public market template',()=>{

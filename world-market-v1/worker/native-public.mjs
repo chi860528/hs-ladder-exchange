@@ -1,3 +1,9 @@
+import {marketRules} from './market-rules.mjs';
+export function currentLeveraged(state,now){
+ const quote=state?.leveraged?.at,ladder=state?.ladderAt??quote;
+ return Number.isSafeInteger(quote)&&Number.isSafeInteger(ladder)&&ladder<=quote&&quote<=now&&
+  now-ladder<=marketRules.quoteAge('NAGI2')&&minimumSeason(ladder)===minimumSeason(now);
+}
 import {minimumSeason} from './season.mjs';
 import {cleanPublicFeed} from './public-feed.mjs';
 

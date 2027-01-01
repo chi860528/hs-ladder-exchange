@@ -1,6 +1,6 @@
 // The stream overlay is a read-only projection of one committed market row.
 // The independent desktop quote, legacy portfolio and order book never price it.
-import {nativePublication} from './native-public.mjs';
+import {nativePublication,currentLeveraged} from './native-public.mjs';
 export function overlaySnapshot(state,now){
  const {source,feed:f}=nativePublication(state,now);
  const pending={source,phase:'unknown',status:'unavailable',price:null};
@@ -15,7 +15,7 @@ export function overlaySnapshot(state,now){
  const listed=l?.listing?.seriesId==='NAGI2-IPO-2027'&&l.listing.shareExposure===2&&l.listing.indexExposure===0&&
   l.at===f.quoteAt&&l.lastUnderlying===f.long.price&&Number.isFinite(l.price)&&l.price>0;
  const nagi2=listed?{source,phase:'listed',seriesId:l.listing.seriesId,observedAt:l.at,price:l.price,
-   pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,status:f.fresh&&l.status==='active'&&now-l.at<=480000?'fresh':'stale'}
+   pct:l.priorClose>0?100*(l.price/l.priorClose-1):null,status:f.fresh&&l.status==='active'&&currentLeveraged(state,now)?'fresh':'stale'}
    :pending;
  return {source,fresh:f.fresh,quote,points,nagi2};
 }

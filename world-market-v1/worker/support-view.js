@@ -48,13 +48,13 @@
   put('svValue',pct(p?.supportAdjustment));
   let note=k==='NAGIR'?'反1先反向追蹤正股，再計入反1應援。看好反1會調高反1參考價。':
    k==='NAGIL'?'正2先追蹤正股單日報酬的兩倍，再計入正2應援。應援加成不加倍。':
-   '有效應援會在天梯報價更新時計入參考價。';
+   '有效應援會在下一輪有效報價時計入。';
   if(direct&&p?.carryAt===p?.at&&p?.carryAt)note='換月首筆承接前月收盤，下一次有效觀測恢復計價。';
   else if(direct&&p?.supportState==='held')note='人氣同步中斷，末筆報價暫留 '+time(p.supportAppliedAt)+' 的加成。';
   else if(direct&&p?.supportState==='expired')note='舊應援已到期，未收到新應援前不再加價。';
   if(!fresh)note='目前沒有可核對的即時票數。'+note;
   if(failed&&fresh)note='暫列最近一次同步的票數。'+note;
-  put('supportNote',note+' Twitch 確認完成後才核票。每檔獨立計算，調整上限 ±2%，應援不會自動成交。每帳號每檔 24 小時一票，票效逐步衰減，週一重置人氣。');
+  put('supportNote',note+' Twitch 確認完成後才核票。天梯每 5 分鐘更新，上市商品每分鐘重算，試撮價維持不變。每檔獨立計算，調整上限 ±2%，應援不會自動成交。每帳號每檔 24 小時一票，票效逐步衰減，週一重置人氣。');
  }
  function repaint(){for(const k of directory?names:[currentSymbol()])draw(k)}
  async function refreshSupport(){
