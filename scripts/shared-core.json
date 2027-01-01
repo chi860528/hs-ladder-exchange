@@ -83,5 +83,9 @@
   "world-market-v1/worker/support-contract.mjs",
   "world-market-v1/worker/support-client.mjs",
   "world-market-v1/worker/ticker.html",
-  "world-market-v1/worker/version.mjs"
+  "world-market-v1/worker/version.mjs",
+  "worker/leaderboard-query.mjs",
+  "stream/season-lookup.test.mjs",
+  "stream/fifo-reporting.test.mjs",
+  "stream/rank-provider-refactor-test.mjs"
 ]

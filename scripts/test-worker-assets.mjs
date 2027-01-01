@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {Script} from "node:vm";
 import worker from "../worker/node-worker.mjs";
+import cloudWorker from "../worker/index.js";
 import {createLeaderboardService} from "../worker/leaderboard-service.mjs";
 const root="https://test.local";
 for(const path of ["/","/stock/Nagitololz?archive=ap","/stream-demo"]){
@@ -15,6 +16,17 @@ for(const path of ["/","/stock/Nagitololz?archive=ap","/stream-demo"]){
 const style=await worker.fetch(new Request(root+"/styles/terminal.css"));
 assert.equal(style.headers.get("cache-control"),"no-cache");
 assert.deepEqual(Buffer.from(await style.arrayBuffer()),readFileSync(new URL("../public/styles/terminal.css",import.meta.url)));
+// Exercise the original PNG route with a synthetic transparent pixel in memory.
+const pixel=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=","base64");
+const ASSETS={async fetch(request){
+ assert.equal(request.url,root+"/assets/pixel.png");
+ return new Response(pixel,{headers:{"content-type":"image/png","cache-control":"no-cache"}});
+}};
+const png=await cloudWorker.fetch(new Request(root+"/assets/pixel.png"),{ASSETS});
+assert.equal(png.status,200);
+assert.equal(png.headers.get("cache-control"),"public, max-age=86400");
+assert.equal(png.headers.get("content-type"),"image/png");
+assert.deepEqual(Buffer.from(await png.arrayBuffer()),pixel);
 assert.equal((await worker.fetch(new Request(root+"/assets/avatar.png"))).status,404);
 assert.equal((await worker.fetch(new Request(root+"/index"))).status,302);
 assert.equal((await worker.fetch(new Request(root+"/archive.html"))).status,404);
@@ -40,4 +52,4 @@ for(const season of ["","158"]){
  const {locatePlayerByQuery}=await import("../worker/player-locator.mjs");
  assert.equal((await locatePlayerByQuery({region:"AP",season},service)).status,503);
 }
-console.log("PASS worker assets: separated page/style/script routes, cache headers, no old inline payload; service TTL/LRU and fallback");
+console.log("PASS worker assets: separated page/style/script/PNG routes, cache headers, no old inline payload; service TTL/LRU and fallback");

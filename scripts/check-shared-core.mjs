@@ -9,7 +9,7 @@ if (!folder || rest.length) throw Error('Usage: node scripts/check-shared-core.m
 const files=JSON.parse(readFileSync(resolve(root,'scripts/shared-core.json'),'utf8'));
 const expected=new Map();
 for (const name of files) {
- if (!/^(stream|public|worker|world-market-v1\/worker)\/[A-Za-z0-9_/-]+\.(mjs|js|html|css)$/.test(name)) throw Error('Bad path in shared-core.json');
+ if (!/^(stream|public|worker|world-market-v1\/worker)\/[A-Za-z0-9_/-]+\.(?:mjs|test\.mjs|js|html|css)$/.test(name)) throw Error('Bad path in shared-core.json');
  const target=name.startsWith('world-market-v1/')?'stream/'+basename(name):name;
  if (expected.has(target)) throw Error('Duplicate '+target);
  const bytes=readFileSync(resolve(root,name));

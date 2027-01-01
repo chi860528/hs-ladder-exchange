@@ -64,8 +64,8 @@ assert.deepEqual(direct,fromURL);assert.deepEqual(directCalls,urlCalls);
 assert.deepEqual(directCalls.map(q=>q.page),[2,1,3]);assert(directCalls.every(q=>q.season==="159"));assert.equal(direct.data.foundPage,1);
 const publicTrace=[];
 const miss=await locatePlayerByQuery({region:"US",hint:17},providerFor(q=>ok(payload(q)),publicTrace));
-assert.equal(miss.status,404);assert.deepEqual(miss.data.checkedPages,[17,16,18,1,2]);assert.deepEqual(publicTrace.map(q=>q.page),[17,16,18,1,2]);
-const scanTrace=[];await locatePlayerByQuery({region:"US",hint:5000,scan:true},providerFor(q=>ok(payload(q)),scanTrace));assert.deepEqual(scanTrace.map(q=>q.page),[5000]);
+assert.equal(miss.status,404);assert.deepEqual(miss.data.checkedPages,[1,17,16,18,2]);assert.deepEqual(publicTrace.map(q=>q.page),[1,17,16,18,2]);
+const scanTrace=[];await locatePlayerByQuery({region:"US",hint:5000,scan:true},providerFor(q=>ok(payload(q)),scanTrace));assert.deepEqual(scanTrace.map(q=>q.page),[1,5000]);
 const duplicate=q=>ok(payload(q,q.page===2?[row(2,"Nagitololz",1),row(2,"Nagitololz",2)]:q.page===1?[row(1,"Nagitololz")]:undefined));
 const conflictCalls=[];
 assert.equal((await locatePlayerByQuery(params,providerFor(duplicate,conflictCalls))).status,503);
@@ -90,3 +90,25 @@ assert.deepEqual(officialSearch.data,{...official.data,foundPage:2});assert.equa
 const localSearch=await searchRegionalFromProvider(service,region,{hint:2,scanning:false,last:null});
 assert.equal(localSearch.data.foundPage,1);assert.equal(localSearch.data.rows[0].rank,1);assert.equal(fetches,2,"the current first page is authoritative before any hint");
 console.log("PASS shared leaderboard provider, identical direct/HTTP traces, bounded public vs local search, exact-name conflicts, fallback/stale and season reset");
+
+// PR #1 used a previous-season anchor at page 17 and a new match on 14.
+// Keep the direct/HTTP parity check through the entire new-season sweep.
+{
+ const state=newRegions(),t=state.trackers.US;
+ Object.assign(t,{hint:17,scanning:false,last:{rank:413,foundPage:17,season:158}});
+ const answer=q=>ok(payload(q,q.page===14?[row(14,"Nagitololz",10)]:undefined));
+ for(const trace of [[1,2,3],[1,4,5,6],[1,7,8,9],[1,10,11,12],[1,13,14,15]]){
+  const a=[],b=[];
+  const direct=await searchRegionalFromProvider(providerFor(answer,a),region,t);
+  const viaHTTP=await searchRegional(httpMock(providerFor(answer,b)),origin,region,t);
+  assert.deepEqual(direct,viaHTTP);
+  assert.deepEqual(a,b);
+  assert.deepEqual(a.map(q=>q.page),trace);
+  assert(a.every((q,i)=>q.season===(i?"159":"")));
+  const hit=trace.includes(14);
+  assert.equal(direct.status,hit?200:404);
+  processRegional(state,region,direct,now);
+  assert.equal(t.last.season,hit?159:158);
+  assert.equal(t.last.rank,hit?335:413);
+ }
+}

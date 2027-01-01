@@ -1,4 +1,6 @@
-# V34.1.0 發布與驗收
+# V34.1.1 發布與驗收
+
+[PR #1 整合與跨版本測試](pr1-integration.md) · [自 V34.1.0 起的檔案差異](https://github.com/chi860528/hs-ladder-exchange/compare/103977a3c84d88306bd41b1dd76016ba6df649e7...main)
 
 [正式站](https://hs-global-indices.chi860528.workers.dev/) · [版本](https://hs-global-indices.chi860528.workers.dev/api/release) · [服務健康狀態](https://hs-global-indices.chi860528.workers.dev/health) · [V33.14.0 起的差異](https://github.com/chi860528/hs-ladder-exchange/compare/dc8e64f359eb2f7b478b8441ecf4e32f10a05154...main)
 
