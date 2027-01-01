@@ -1,5 +1,6 @@
 // Aggregate observed quotes and actual recognition/switch volume into five-minute intervals.
-const DAY=86400000,TW=28800000,STEP=300000;
+import {DAY_MS as DAY,TAIPEI_OFFSET_MS as TW} from "./time.mjs";
+const STEP=300000;
 const bucket=t=>Math.floor(t/STEP)*STEP,dayStart=t=>Math.floor((t+TW)/DAY)*DAY-TW;
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 export function intradaySeries(q,state,activity){

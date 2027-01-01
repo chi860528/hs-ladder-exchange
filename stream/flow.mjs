@@ -1,5 +1,5 @@
 import {marketQuoteV10,sentimentEpoch} from "./sentiment.mjs";
-import {entryInstrument} from "./ledger.mjs";
+import {entryInstrument,entryUnits} from "./ledger-core.mjs";
 import {computeFlowPressure,halfLifeDecay,MARKET_BUFFER} from "./flow-pricing.mjs";
 export const BUY_FLOW_HALF_LIFE=12*60*60*1000;
 const BUY_WEIGHT=.01,SWITCH_WEIGHT=.005;
@@ -10,7 +10,7 @@ export function purchaseFlow(ledger,now=Date.now(),epochId=sentimentEpoch(ledger
  for(const e of Object.values(ledger.events||{})){
   if(e.state!=="granted"||!e.reference||e.sentimentEpoch!==epochId)continue;
   const at=e.fulfilledEventAt??e.fulfilledAt??e.referenceAt;if(!Number.isFinite(at)||at>now)continue;
-  const units=Number.isSafeInteger(e.units)&&e.units>0?e.units:1,n=halfLifeDecay(units,now-at,BUY_FLOW_HALF_LIFE),side=entryInstrument(e);
+  const units=entryUnits(e),n=halfLifeDecay(units,now-at,BUY_FLOW_HALF_LIFE),side=entryInstrument(e);
   if(side==="long")decayedLong+=n;else decayedInverse+=n;
   accounts.set(e.uid,(accounts.get(e.uid)||0)+(side==="long"?n:-n));claims++;
  }

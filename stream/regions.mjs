@@ -1,4 +1,4 @@
-import {price} from "./ledger.mjs";
+import {price} from "./quote.mjs";
 export const REGIONS=["AP","US","EU"];
 export const newRegions=()=>({version:1,trackers:Object.fromEntries(REGIONS.map(r=>[r,{hint:r==="AP"?2:1,scanning:r!=="AP",status:"waiting",last:null,checkedPages:[]} ])),basket:null});
 export function validateRegionState(s){if(s?.version!==1||!s.trackers||REGIONS.some(r=>!s.trackers[r]||!Number.isSafeInteger(s.trackers[r].hint)||s.trackers[r].hint<1))throw Error("三區資料格式異常");if(s.basket&&(!Number.isFinite(s.basket.baseValue)||s.basket.baseValue<=0||!Array.isArray(s.basket.members)||!s.basket.members.length||s.basket.members.some(r=>!REGIONS.includes(r)||!Number.isSafeInteger(s.basket.baseRanks?.[r])||s.basket.baseRanks[r]<=0)))throw Error("三區基準異常");return s}

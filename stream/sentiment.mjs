@@ -1,20 +1,20 @@
-import {activeLots} from "./positions.mjs";
-import {price} from "./ledger.mjs";
-const DAY=86400000,TW=28800000;
-export function weekStart(now=Date.now()){const day=Math.floor((now+TW)/DAY),dow=(day+3)%7;return (day-dow)*DAY-TW}
+import {activeLots} from "./lots.mjs";
+import {price} from "./quote.mjs";
+import {DAY_MS as DAY,TAIPEI_OFFSET_MS as TW,localDay} from "./time.mjs";
+export function weekStart(now=Date.now()){const day=localDay(now),dow=(day+3)%7;return (day-dow)*DAY-TW}
 export function sentimentEpoch(ledger,now=Date.now()){
  const week=weekStart(now),latest=(ledger.sentimentResets||[]).filter(r=>r.at>=week&&r.at<=now).at(-1);
  return {id:"week:"+week+(latest?"|"+latest.id:""),at:latest?.at??week,kind:latest?.kind??"weekly",nextAt:week+7*DAY};
 }
-export function activatedAccounts(ledger,now=Date.now()){
- const id=sentimentEpoch(ledger,now).id,result=new Set();
+export function activatedAccounts(ledger,now=Date.now(),id=sentimentEpoch(ledger,now).id){
+ const result=new Set();
  for(const e of Object.values(ledger.events||{}))if(e.state==="granted"&&e.sentimentEpoch===id)result.add(e.uid);
  for(const s of ledger.switches||[])if(s.sentimentEpoch===id)result.add(s.uid);
  for(const c of ledger.sentimentConfirmations||[])if(c.epoch===id)result.add(c.uid);
  return result;
 }
 export function sentimentAccounts(ledger,now=Date.now()){
- const epoch=sentimentEpoch(ledger,now),activated=activatedAccounts(ledger,now),accounts=new Map();
+ const epoch=sentimentEpoch(ledger,now),activated=activatedAccounts(ledger,now,epoch.id),accounts=new Map();
  for(const e of activeLots(ledger)){
   const a=accounts.get(e.uid)||{uid:e.uid,long:0,inverse:0,weightedLong:0,weightedInverse:0};const side=e.instrument;
   a[side]+=e.units;

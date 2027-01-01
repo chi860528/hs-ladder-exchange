@@ -1,6 +1,5 @@
 import {timestamp} from "../continuity-schema.mjs";
-const sideOf=e=>e.instrument==="inverse"?"inverse":"long";
-const units=e=>Number.isSafeInteger(e.units)&&e.units>0?e.units:1;
+import {entryInstrument,entryUnits} from "../ledger-core.mjs";
 const refAt=e=>[e.referenceAt,e.fulfilledAt,e.seenAt].find(timestamp)??null;
 
 // Share extraction logic; reject other users before materializing an operation.
@@ -10,7 +9,7 @@ function* operations(ledger,accept){
  for(const [id,e] of Object.entries(ledger.events||{})){
   if(!e||!accept(e.uid)||e.state!=="granted"||!e.reference)continue;
   // Delayed fulfillment is recognized when its acquisition reference was applied.
-  yield [e.uid,{kind:"grant",id,at:refAt(e),side:sideOf(e),units:units(e),ref:e.reference,index:index++}];
+  yield [e.uid,{kind:"grant",id,at:refAt(e),side:entryInstrument(e),units:entryUnits(e),ref:e.reference,index:index++}];
  }
  for(const sw of Array.isArray(ledger.switches)?ledger.switches:[]){
   if(!sw||!accept(sw.uid))continue;

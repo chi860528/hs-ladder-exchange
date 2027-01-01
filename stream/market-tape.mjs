@@ -1,5 +1,6 @@
 // Anonymous observation ledger summaries. No transfer, cash, point balance, or fictitious trades.
-const TW=28800000,DAY=86400000,bucket=(t,m)=>Math.floor((t+TW)/(m*60000))*m*60000-TW;
+import {TAIPEI_OFFSET_MS as TW} from "./time.mjs";
+const bucket=(t,m)=>Math.floor((t+TW)/(m*60000))*m*60000-TW;
 const finite=n=>Number.isFinite(n),positive=n=>finite(n)&&n>0,qty=e=>Number.isSafeInteger(e.units)&&e.units>0?e.units:0;
 const clean=n=>finite(n)?Math.abs(n)<1e-10?0:n:null;
 export function eventImpact(before,after){

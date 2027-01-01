@@ -1,8 +1,10 @@
 import {accountPerformances} from "./account-performance.mjs";
 import {portfolioTotals} from "./valuation.mjs";
-import {activeLots,switchable,localDay} from "./positions.mjs";
-import {entryInstrument,comparableReference,zeroNoise} from "./ledger.mjs";
-const units=e=>Number.isSafeInteger(e.units)&&e.units>0?e.units:1;
+import {activeLots} from "./lots.mjs";
+import {switchable} from "./switch-planner.mjs";
+import {localDay} from "./time.mjs";
+import {comparableReference,zeroNoise} from "./quote.mjs";
+import {entryInstrument,entryUnits} from "./ledger-core.mjs";
 function comparePosition(p,q,now,details){
  const current=comparableReference(p,q,p.instrument,now),avg=p.total/p.shares;
  const valued={...p,avg,cost:p.total,marketValue:current?current.price*p.shares:null,current:current?.price??null,pct:current?zeroNoise((current.price/avg-1)*100):null,change:current?zeroNoise((current.price-avg)*p.shares):null};
@@ -24,14 +26,14 @@ function projectAccounts(ledger,q,now,details){
    accounts.set(e.uid,a);
   }
   if(details){
-   const count=units(e),instrument=entryInstrument(e);
+   const count=entryUnits(e),instrument=entryInstrument(e);
    a.history.push({...e,instrument,units:count});
    if(["pending","awaiting_quote"].includes(e.state))a.pendingShares+=count;
    if(e.state==="granted"&&e.reference)a.completed++;
   }
  }
  for(const e of activeLots(ledger)){
-  const a=accounts.get(e.uid),count=units(e),instrument=entryInstrument(e);
+  const a=accounts.get(e.uid),count=entryUnits(e),instrument=entryInstrument(e);
   a.shares+=count;
   if(details){
    if(instrument==="inverse"){a.inverseShares+=count;if(switchable(e,now))a.switchableInverse+=count}

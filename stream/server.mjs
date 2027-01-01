@@ -4,7 +4,9 @@ import {resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createHash,randomUUID} from "node:crypto";
 import worker from "../worker/index.js";
-import {newLedger,freshQuote,ingest,settleAwaiting,snapshot} from "./ledger.mjs";
+import {freshQuote} from "./quote.mjs";
+import {newLedger,ingest,settleAwaiting} from "./ledger-core.mjs";
+import {snapshot} from "./ledger-snapshot.mjs";
 const demo=!process.argv.includes("--live"),port=Number(process.env.NAGI_PORT||8789),host="127.0.0.1",origin="http://"+host+":"+port;
 const expectedLogin="linheng0310", expectedBroadcaster=process.env.TWITCH_BROADCASTER_ID||"";const config={rewardId:process.env.NAGI_REWARD_ID||"",broadcasterId:"",showNames:process.env.NAGI_SHOW_NAMES==="1"};
 if(!demo&&!config.rewardId){console.error("LIVE未啟用：請先設定西陵珩頻道的 NAGI_REWARD_ID；Demo 預設不會讀取 Twitch。");process.exit(1)}

@@ -1,6 +1,6 @@
 import {digest,holderCode,holderKey,lookupHash,twitchLookup,twitchKey,seal} from "./holder-crypto.mjs";
 import {holderRows} from "./account-projection.mjs";
-import {freshQuote} from "./ledger.mjs";
+import {freshQuote} from "./quote.mjs";
 
 // Explicitly whitelist nested values as well as top-level fields. Never copy
 // a private account, position or performance object into the publication DTO.

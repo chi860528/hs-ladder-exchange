@@ -1,4 +1,4 @@
-import {quoteForInstrument} from "../ledger.mjs";
+import {quoteForInstrument} from "../quote.mjs";
 import {buildContinuity,closeRef} from "./continuity.mjs";
 import {extractAllOperations,extractUserOperations} from "./ledger-adapter.mjs";
 import {evaluate,lifetimePolicy,statementPolicy,currentPolicy} from "./evaluator.mjs";

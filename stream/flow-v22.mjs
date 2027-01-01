@@ -1,4 +1,4 @@
-import {entryInstrument} from "./ledger.mjs";
+import {entryInstrument} from "./ledger-core.mjs";
 import {marketQuoteV10,sentimentEpoch} from "./sentiment.mjs";
 import {MAX_PREMIUM,computeFlowPressure,calibratedPremium} from "./flow-pricing.mjs";
 export {MAX_PREMIUM,ACCOUNT_SCALE,MARKET_BUFFER,calibratedPremium} from "./flow-pricing.mjs";
