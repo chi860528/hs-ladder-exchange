@@ -182,3 +182,18 @@ test('scheduled maker requires checked custody; authenticated order replenishes 
  await scheduledMaker({...env,AUTO_MAKER:'off'},ctx,market);assert.equal(count(),0);
  assert.equal((await request('/api/exchange/issuer','broker')).issuer.balanceCents,500000);
 });
+
+test('only the verified scheduled ledger installs 0015, public reads and standby do not',async t=>{
+ const {env,request,read}=await setup(t)
+ const count=()=>read("SELECT COUNT(*) n FROM sqlite_master WHERE name='holder_session_revocations'").n
+ await scheduledMargin(env)
+ assert.equal((await request('/api/account-status')).sessionSchemaReady,false)
+ await scheduledMargin({...env,DB:env.TRADE_DB})
+ await scheduledMargin({...env,TRADE_SWITCH:'maintenance'})
+ assert.equal(count(),0)
+ const before=read('SELECT * FROM exchange_state')
+ await scheduledMargin(env)
+ assert.equal((await request('/api/account-status')).sessionSchemaReady,true)
+ assert.deepEqual(read('SELECT * FROM exchange_state'),before)
+ assert.equal(count(),1)
+})

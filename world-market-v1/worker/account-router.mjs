@@ -1,3 +1,5 @@
+import {prepareSessions} from './prepare-sessions.mjs';
+import {sessionSchemaReady} from './session-readiness.mjs';
 import {splitBroker,brokerStatus} from './broker-split.mjs';
 import {fundedAt,fundLegacy} from './book-margin.mjs';
 import {readMirroredCapital,cleanCapital} from './receiver.mjs';
@@ -31,6 +33,10 @@ export async function scheduledMargin(env){
  if(active!=='active:'+state.id||!await ready({...env,TRADE_SWITCH:active}))return;
  await fundLegacy(env.TRADE_DB,state.id,Date.now());
  const split=await splitBroker(env.TRADE_DB,Date.now());
+ if(split.checked===1&&await fundedAt(env.TRADE_DB)){
+  try{await prepareSessions(env.TRADE_DB)}
+  catch{console.error('Session schema preflight deferred')}
+ }
  if(!split.checked){
   const valid=await verifyInstitutionReads(env.TRADE_DB,split.owner);
   if(valid)await env.TRADE_DB.prepare('UPDATE exchange_broker_split SET checked=1 WHERE id=1 AND owner=? AND at=?').bind(split.owner,split.at).run();
@@ -86,7 +92,7 @@ export async function routeAccounts(req,env,ctx,market){
  const marginAt=needMargin?await fundedAt(env.TRADE_DB):null;
  const split=needMargin?await brokerStatus(env.TRADE_DB):null;
  if(p==='/api/account-status')return Response.json({mode:active?'native':env.TRADE_SWITCH?'maintenance':'original',
-  access:active,version:'V33.8',autoMaker:!!marginAt&&split?.checked===1&&env.AUTO_MAKER!=='off',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
+  access:active,version:'V33.8',sessionSchemaReady:active&&await sessionSchemaReady(env.TRADE_DB),autoMaker:!!marginAt&&split?.checked===1&&env.AUTO_MAKER!=='off',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
  const ledger=ledgerEnv(env,ctx,market,marginAt,split);
  const go=async request=>trading.fetch(request,ledger);
  if(accountPath(p)){
