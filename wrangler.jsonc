@@ -2,5 +2,11 @@
   "name": "hs-ladder-exchange",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-30",
-  "workers_dev": false
+  "workers_dev": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  }
 }

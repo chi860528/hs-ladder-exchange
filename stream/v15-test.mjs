@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
-import worker from "../worker/index.js";
+import worker from "../scripts/test-worker.mjs";
 class E{constructor(){this.children=[];this.textContent="";this.className="";this.dataset={};this.checked=true;this.classes=new Set();this.parentElement={className:""};this.classList={toggle:(k,v)=>v?this.classes.add(k):this.classes.delete(k),add:k=>this.classes.add(k),remove:k=>this.classes.delete(k)}}append(...a){this.children.push(...a)}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}}
 function dom(html){const nodes=new Map([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()])),tabs=[...html.matchAll(/data-min="(\d+)"/g)].map(m=>Object.assign(new E,{dataset:{min:m[1]}}));return {nodes,document:{title:"",getElementById:id=>nodes.get(id),createElementNS:()=>new E(),createElement:()=>new E(),querySelectorAll:()=>tabs}}}
 const now=Date.now(),q={season:158,observedAt:now,quoteAt:now,market:{price:151.80},inverse:{price:97.23,baseLong:151.99,basePrice:97.11,longDayChange:-.13,dayChange:.13,seriesId:"s"}};

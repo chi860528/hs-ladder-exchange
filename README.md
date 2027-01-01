@@ -19,6 +19,8 @@ npm run dev
 4. `wrangler.jsonc` 已預設 workers_dev=false，以免意外變成公開站點。設定保護的路由及自訂網域後再部署。
 5. 使用 Cloudflare Workers Builds 連接 GitHub 可於推送後自動部署。參考 https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/
 
+Worker 的 HTML、CSS、JavaScript 與圖片位於 `public/`；本機 `npm run dev` 透過 Node 靜態資源轉接器使用同一套路由。部署使用 `wrangler.jsonc` 的 `ASSETS` 綁定，維持原有受保護的網域及 `workers_dev: false`，不需把頁面重新內嵌進 Worker 程式碼。
+
 GitHub Pages 只能執行靜態前端，不會執行 Worker 的 /api 路由，而且 Pages 多數方案的網站是公開的。不要直接將本目錄交給 GitHub Pages 當成可用的即時版；需要另行架設後端及調整跨來源存取。
 
 ## 資料限制

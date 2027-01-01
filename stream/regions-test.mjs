@@ -4,7 +4,7 @@ import {freshQuote,price,quoteForInstrument,newLedger} from "./ledger.mjs";
 import {marketQuoteV12} from "./flow.mjs";
 import {newInverse} from "./inverse.mjs";
 import {projectMarket} from "./execution.mjs";
-import worker from "../worker/index.js";
+import worker from "../scripts/test-worker.mjs";
 import {readFileSync} from "node:fs";
 const now=Date.now(),s=newRegions(),mk=(region,rank,at=now,season=158)=>({region,rank,observedAt:at,season,foundPage:Math.ceil(rank/25)});
 let q=composeRegional(s,{AP:mk("AP",20),US:mk("US",100)},{now});assert.equal(q.fundamentalPrice,price(20));assert.equal(q.includedRegions.length,2);assert(freshQuote(q,now));

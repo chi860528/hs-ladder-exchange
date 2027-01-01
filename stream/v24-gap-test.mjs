@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 const S=300000,H=3600000,D=86400000,at=s=>Date.parse("2026-12-"+s+":00+08:00");
 class E{constructor(tag=""){this.tag=tag;this.children=[];this.textContent="";this.dataset={};this.classList={toggle(){}}}replaceChildren(){this.children=[]}append(...xs){this.children.push(...xs)}setAttribute(k,v){this[k]=v}getBoundingClientRect(){return {left:0,width:900}}}
-const file=readFileSync(new URL("session-chart.js",import.meta.url),"utf8"),nodes=new Map(["sessionChart","sessionDesc","sessionHover"].map(k=>[k,new E()])),document={getElementById:id=>nodes.get(id),createElementNS:(ns,tag)=>new E(tag),querySelectorAll:()=>[]},ctx={document,Number,Math,Date,Intl,Map,Set};
+const file=readFileSync(new URL("../public/scripts/session-chart.js",import.meta.url),"utf8"),nodes=new Map(["sessionChart","sessionDesc","sessionHover"].map(k=>[k,new E()])),document={getElementById:id=>nodes.get(id),createElementNS:(ns,tag)=>new E(tag),querySelectorAll:()=>[]},ctx={document,Number,Math,Date,Intl,Map,Set};
 runInNewContext(file,ctx);
 const draw=(days,feed,side="long")=>{ctx.feed=feed;ctx.side=side;runInNewContext("sessionDays="+days+";renderSessionChart(feed,side)",ctx);return runInNewContext("sessionHover",ctx)};
 const first=at("30T21:20"),last1=at("30T23:30"),first2=at("31T15:00"),last=at("31T16:15"),rows=[];

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import worker from "../worker/index.js";
+import worker from "./test-worker.mjs";
 const root="https://test.local";
 for(const view of ["terminal","research","rank"]){
   const r=await worker.fetch(new Request(root+"/stock/Nagitololz?archive=ap&view="+view));
