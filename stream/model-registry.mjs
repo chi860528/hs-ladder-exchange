@@ -1,0 +1,33 @@
+import {marketQuoteV9} from "./market.mjs";
+import {marketQuoteV10} from "./sentiment.mjs";
+import {marketQuoteV11,marketQuoteV12} from "./flow.mjs";
+import {marketQuoteV22,directionalFlow,computeMigrationCalibration} from "./flow-v22.mjs";
+import {scaleMarket} from "./season-bridge.mjs";
+
+const noImpact=()=>null;
+const simple=(marker,quote,cycle=false,beforeMarket=noImpact)=>Object.freeze({
+ marker,cycle,bridge:false,beforeMarket,
+ project:(ledger,raw,state,now)=>({market:quote(ledger,raw,now),calibration:null})
+});
+const MODELS=Object.freeze({
+ v9:simple("modelV9At",marketQuoteV9),
+ v10:simple("modelV10At",marketQuoteV10,true),
+ v11:simple("modelV11At",marketQuoteV11,true),
+ v12:simple("modelV12At",marketQuoteV12,true,(ledger,live,state,now)=>marketQuoteV12(ledger,live,now)),
+ v22:Object.freeze({
+  marker:"modelV22At",cycle:true,bridge:true,calibrationField:"marketV22Calibration",
+  project(ledger,raw,state,now){
+   // Flow is read from this exact snapshot once, including in a migration.
+   const flow=directionalFlow(ledger,now);
+   const calibration=computeMigrationCalibration(flow,{
+    lastPoint:state.points?.at(-1),currentModel:state.marketModel,
+    currentEpochId:state.marketEpochId,existingCalibration:state.marketV22Calibration
+   });
+   return {market:marketQuoteV22(ledger,raw,now,calibration,flow),calibration};
+  },
+  beforeMarket:(ledger,live,state,now)=>scaleMarket(marketQuoteV22(ledger,live,now,state.marketV22Calibration),state.continuity,live.season)
+ })
+});
+// Preserve the previous V9 fallback for unknown strings, including the caller's
+// requested model name in state and change detection.
+export const modelSpec=model=>typeof model==="string"&&Object.hasOwn(MODELS,model)?MODELS[model]:MODELS.v9;
