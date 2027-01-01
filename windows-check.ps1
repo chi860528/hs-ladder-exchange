@@ -18,7 +18,7 @@ globalThis.fetch = (input, options) => {
   return realFetch(input, options);
 };
 '@ | Set-Content -LiteralPath $hook -Encoding utf8NoBOM
-$env:NODE_OPTIONS = '--require "' + $hook + '"'
+$env:NODE_OPTIONS = '--require "' + $hook.Replace('\','/') + '"'
 foreach ($name in @('Start-V331-Node.cmd','Start-V331.cmd')) {
   $dir = Join-Path $testRoot ($name.Replace('.cmd','')+' 測試資料夾')
   New-Item -ItemType Directory -Path $dir -Force | Out-Null
@@ -48,7 +48,7 @@ foreach ($name in @('Start-V331-Node.cmd','Start-V331.cmd')) {
     }
     Write-Host "PASS $name native CMD, ZIP extraction, localhost, overlay, dashboard"
   } finally {
-    & taskkill.exe /PID $proc.Id /T /F | Out-Host
+    if (!$proc.HasExited) { & taskkill.exe /PID $proc.Id /T /F | Out-Host }
     Start-Sleep -Seconds 2
     Get-Content -LiteralPath $out -ErrorAction SilentlyContinue | Out-Host
     Get-Content -LiteralPath $err -ErrorAction SilentlyContinue | Out-Host
