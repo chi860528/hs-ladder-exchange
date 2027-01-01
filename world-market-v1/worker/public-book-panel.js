@@ -75,30 +75,43 @@
    for(const x of b.trades.slice(0,8))t.append(row([clock(x.at),cash(x.priceCents),qty(x.quantity)]));if(!b.trades.length)empty('pbTape','尚無成交',3);
   }catch{cancelReferenceTimer();unavailable()}finally{inFlight=false}
  }
- find('pbDirect').href='https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol='+sym;
+ find('pbDirect').href='https://hs-global-indices.chi860528.workers.dev/book?symbol='+sym;
 function capStrip(getSymbol){
  const root=document.getElementById('pbCapital');
  if(!root?.querySelector)return ()=>{};
- const names=['issued','treasury','outstanding','circulating'];
- let rows=[],last=0,busy=false;
+ const base=['issued','treasury','outstanding','circulating'];
+ const fields=['issued', 'treasury', 'outstanding', 'circulating', 'available', 'reserved', 'shortDebt', 'netShares', 'longHoldings', 'sellReserved', 'coverReserved', 'pendingShort', 'tradeVolume', 'shortSold', 'covered', 'preIssueVolume', 'difference', 'shortDifference', 'financed', 'marginShort', 'borrowed', 'borrowShort', 'daytradeShort'];
+ const put=(name,value)=>root.querySelector('[data-cap="'+name+'"]').textContent=value;
+ let rows=[],asOf=0,last=0,busy=false;
  function draw(){
-  const sym=getSymbol(),entry=rows.find(x=>x.symbol===(sym==='NAGIL'?'NAGI2':sym));
-  const ok=entry&&names.every(k=>Number.isSafeInteger(entry[k])&&entry[k]>=0&&entry[k]<=100000000)
-    &&entry.issued===entry.outstanding+entry.treasury&&entry.circulating<=entry.outstanding;
-  for(const k of names)root.querySelector('[data-cap="'+k+'"]').textContent=ok?entry[k].toLocaleString('zh-TW')+' 股':'—';
+  const sym=getSymbol(),e=rows.find(x=>x.symbol===(sym==='NAGIL'?'NAGI2':sym));
+  const stamp=e?.asOf??asOf;
+  const validTime=Number.isSafeInteger(stamp)&&stamp>0&&stamp<=Date.now()+10000&&Date.now()-stamp<=120000;
+  const ok=e&&(!stamp||validTime)&&base.every(k=>Number.isSafeInteger(e[k])&&e[k]>=0&&e[k]<=100000000)
+   &&e.issued===e.outstanding+e.treasury&&e.circulating<=e.outstanding;
+  const detailed=ok&&validTime&&typeof e.reconciled==='boolean';
+  for(const k of fields)put(k,ok&&(detailed||base.includes(k))&&Number.isSafeInteger(e[k])?e[k].toLocaleString('zh-TW')+' 股':'—');
+  put('time',ok&&validTime?'股本更新 '+new Date(stamp).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})+'（台北）':ok?'來源未提供更新時間':'股本資料暫時無法取得');
+  put('issue',ok?(e.issued?'發行完成':'尚未發行'):'發行待確認');
+  put('stage',detailed&&e.listingStatus==='listed'?'天梯正式上市':detailed&&e.listingStatus==='trial'?'試撮中':'天梯狀態待確認');
+  put('status',detailed?(e.reconciled?'帳務相符':'帳務有差異'):'待核對');
  }
  return async function update(force=false){
   draw();
   if(busy||(!force&&Date.now()-last<25000)||document.hidden)return;
   busy=true;
   try{
-   const r=await fetch('/api/exchange/capital',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+   const options={credentials:'omit',cache:'no-store',redirect:'error'};
+   if(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)options.signal=AbortSignal.timeout(10000);
+   const r=await fetch('/api/exchange/capital',options);
    if(!r.ok)throw Error();
    const data=await r.json();
-   rows=data.version==='V33.2'&&Array.isArray(data.products)?data.products.filter(p=>p&&typeof p.symbol==='string'):[];
-  }catch{rows=[]}finally{last=Date.now();busy=false;draw()}
+   if(!['V33.2','V33.3'].includes(data.version)||!Array.isArray(data.products))throw Error();
+   rows=data.products.filter(p=>p&&typeof p.symbol==='string');asOf=data.asOf??0;
+  }catch{rows=[];asOf=0}finally{last=Date.now();busy=false;draw()}
  };
 }
+
  const updateCap=capStrip(()=>sym);updateCap();setInterval(()=>updateCap(),30000);
  find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,30000);
 })();

@@ -1,4 +1,4 @@
-import {readMirroredCapital} from './receiver.mjs';
+import {readMirroredCapital,cleanCapital} from './receiver.mjs';
 import {boundedBody} from './linked-public.mjs';
 import {actionPath} from './channel.mjs';
 import {destinationState,verificationPage,handleTransfer} from './destination.mjs';
@@ -55,19 +55,15 @@ export async function routeAccounts(req,env,ctx,market){
   if(!env.TRADE_SWITCH&&p==='/api/exchange/capital'&&req.method==='GET'){
    // Fetch only public totals, never a visitor's query, credentials or private positions.
    try{
-    const mirrored=await readMirroredCapital(env);
-    if(mirrored)return Response.json({version:'V33.2',products:mirrored},{headers:{'cache-control':'no-store'}});
+    const mirrored=await readMirroredCapital(env,true);
+    if(mirrored)return Response.json(mirrored,{headers:{'cache-control':'no-store'}});
     const source=await fetch(original+'/api/exchange/capital',{redirect:'manual',signal:AbortSignal.timeout(6500),headers:{accept:'application/json'}});
     if(!source.ok||!source.headers.get('content-type')?.includes('application/json'))throw Error();
     const data=await boundedBody(source);
-    const expected=new Set(['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10']);
-    if(data.version!=='V33.2'||!Array.isArray(data.products)||data.products.length!==expected.size)throw Error();
-    const products=data.products.map(({symbol,issued,treasury,outstanding,circulating})=>{
-     if(!expected.delete(symbol)||![issued,treasury,outstanding,circulating].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000)
-        ||issued!==treasury+outstanding||circulating>outstanding)throw Error();
-     return {symbol,issued,outstanding,circulating,treasury};
-    });
-    return Response.json({version:'V33.2',products},{headers:{'cache-control':'no-store'}});
+    if(!['V33.2','V33.3'].includes(data.version))throw Error();
+    const products=cleanCapital(data.products,{strict:false,extended:data.version==='V33.3'});
+    if(!products)throw Error();
+    return Response.json({version:data.version,...(data.version==='V33.3'?{asOf:products[0].asOf}:{}),products},{headers:{'cache-control':'no-store'}});
    }catch{return Response.json({error:'股本資料暫時無法讀取'},{status:503,headers:{'cache-control':'no-store'}})}
   }
   if(!env.TRADE_SWITCH&&req.method==='GET'&&(p==='/holders'||p==='/book')){
@@ -89,16 +85,12 @@ export async function routeAccounts(req,env,ctx,market){
  }
  const response=await market.fetch(req,env,ctx);
  if(!pages.test(p)||!response.ok||!response.headers.get('content-type')?.includes('text/html'))return response;
- if(!active&&!env.TRADE_SWITCH&&req.cf?.country!=='HK')return response;
+ // All regions enter through this Worker. Before cutover, only the
+ // account landing page explains how to reach the current writer. After
+ // cutover even old /stocks tabs keep resolving links on this origin.
  const h=new Headers(response.headers);h.set('cache-control','private,no-store');h.delete('content-length');
- let html=await response.text();
- if(active||env.TRADE_SWITCH){
-  html=html.replaceAll(original,origin);
-  h.set('content-security-policy',h.get('content-security-policy').replace(' '+original+'/api/exchange/book',''));
- }else{
-  html=html.replaceAll(original+'/holders',origin+'/holders').replaceAll(original+'/book',origin+'/book');
-  html=html.replace("b=await readBook(true);","throw Error('原站無法連線');");
-  h.set('content-security-policy',h.get('content-security-policy').replace(' '+original+'/api/exchange/book',''));
- }
+ let html=(await response.text()).replaceAll(original,origin);
+ if(!active)html=html.replace("b=await readBook(true);","throw Error('撮合簿暫時無法讀取');");
+ h.set('content-security-policy',h.get('content-security-policy').replace(' '+original+'/api/exchange/book',''));
  return new Response(html,{headers:h});
 }

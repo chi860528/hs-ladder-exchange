@@ -5,6 +5,18 @@
 #pbCapital.cap-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem 1rem;background:#101f31;border:1px solid #314358;border-radius:12px;padding:14px 16px;margin:14px 0;text-align:left;color:#edf5ff;line-height:1.5}
 #pbCapital.cap-strip span,#pbCapital.cap-strip small{display:block;color:#b2c6dc;font-size:13px;font-weight:400}
 #pbCapital.cap-strip b{display:block;font-size:clamp(14px,1.6vw,18px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#pbCapital.cap-strip div:last-of-type b{color:#f3cf89}
-#pbCapital.cap-strip small{grid-column:1/-1;font-size:12px;border-top:1px solid #273b52;padding-top:8px}
+#pbCapital [data-cap="netShares"]{color:#f3cf89}
+#pbCapital .cap-stage{position:static;z-index:auto;display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:7px 10px;grid-column:1/-1;padding:0 0 10px;margin:0;border-bottom:1px solid #314358;background:none}
+#pbCapital .cap-stage strong{font-size:1rem}
+#pbCapital .cap-stage span{border:1px solid #496682;border-radius:6px;background:#20344a;padding:2px 8px;color:#bde2ff;font-size:.875rem}
+#pbCapital time{font-size:.875rem;color:#bdd1e6;margin-left:auto;font-variant-numeric:tabular-nums}
+#pbCapital .cap-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0}
+#pbCapital details{grid-column:1/-1;min-width:0;margin:0}
+#pbCapital summary{cursor:pointer;font-weight:600;padding:8px 0;color:#9ed4ff}
+#pbCapital summary strong{color:#f3cf89}
+#pbCapital.cap-strip div>span,#pbCapital.cap-strip p,#pbCapital.cap-strip small{font-size:.875rem;color:#b9ccdf;line-height:1.5}
+#pbCapital.cap-strip p{margin:10px 0}
+@media(max-width:740px){#pbCapital .cap-list{grid-template-columns:repeat(2,minmax(0,1fr))}#pbCapital time{width:100%;margin-left:0}}
+
+#pbCapital.cap-strip small{grid-column:1/-1;font-size:.875rem;border-top:1px solid #273b52;padding-top:8px}
 @media(max-width:740px){#pbCapital.cap-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}}

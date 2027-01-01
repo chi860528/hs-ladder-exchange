@@ -12,16 +12,41 @@ const validTime=(at,now)=>Number.isSafeInteger(at)&&at>0&&at<=now+5000&&now-at<=
 // converts NAGI2 to NAGIL. A capital update always replaces all six totals.
 const capitalSymbols=['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'];
 const createCapital='CREATE TABLE IF NOT EXISTS gx_public_capital(id INTEGER PRIMARY KEY CHECK(id=1),as_of INTEGER NOT NULL,payload TEXT NOT NULL)';
-function cleanCapital(rows){
+const capRequired=['available','reserved','inventory','longHoldings','sellReserved','shortDebt','coverReserved','pendingShort','tradeVolume','shortSold','covered','financed','marginShort','borrowed','borrowShort','daytradeShort'];
+const capOptional=['tradeCount','shortProceedsCents','preIssueVolume','preIssueShortSold'];
+const capSigned=['netShares','difference','shortDifference'];
+const natural=x=>Number.isSafeInteger(x)&&x>=0;
+// Keep old four-counter mirrors usable during the rolling upgrade. Never
+// copy rows wholesale. Signed snapshots reject any unrecognized columns.
+export function cleanCapital(rows,{strict=true,extended=rows?.[0]?.asOf!==undefined}={}){
  if(!Array.isArray(rows)||rows.length!==capitalSymbols.length)return null;
  const seen=new Map();
  for(const row of rows){
-  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==5)return null;
+  if(!row||typeof row!=='object'||Array.isArray(row))return null;
   const {symbol,issued,outstanding,circulating,treasury}=row;
   if(!capitalSymbols.includes(symbol)||seen.has(symbol)||
-   ![issued,outstanding,circulating,treasury].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000)||
+   ![issued,outstanding,circulating,treasury].every(n=>natural(n)&&n<=100000000)||
    outstanding+treasury!==issued||circulating>outstanding)return null;
-  seen.set(symbol,{symbol,issued,outstanding,circulating,treasury});
+  const clean={symbol,issued,outstanding,circulating,treasury};
+  if(extended){
+   const {asOf,listingStatus,reconciled}=row;
+   if(!validTime(asOf,Date.now())||asOf!==rows[0].asOf||
+      !['listed','trial','unavailable'].includes(listingStatus)||typeof reconciled!=='boolean')return null;
+   Object.assign(clean,{asOf,listingStatus,reconciled});
+   for(const k of capRequired){if(!natural(row[k]))return null;clean[k]=row[k]}
+   for(const k of capOptional)if(Object.hasOwn(row,k)){if(!natural(row[k]))return null;clean[k]=row[k]}
+   for(const k of capSigned){
+    if(k==='shortDifference'&&!Object.hasOwn(row,k))continue;
+    if(!Number.isSafeInteger(row[k]))return null;clean[k]=row[k];
+   }
+   if(clean.available+clean.reserved!==clean.inventory||
+      clean.longHoldings+clean.sellReserved+treasury-clean.shortDebt!==clean.netShares||
+      clean.netShares-issued!==clean.difference||
+      (clean.shortDifference!==undefined&&clean.shortSold-clean.covered-clean.shortDebt!==clean.shortDifference)||
+      (reconciled&&(clean.difference!==0||clean.shortSold-clean.covered!==clean.shortDebt)))return null;
+  }
+  if(strict&&Object.keys(row).length!==Object.keys(clean).length)return null;
+  seen.set(symbol,clean);
  }
  return capitalSymbols.map(symbol=>seen.get(symbol));
 }
@@ -34,11 +59,15 @@ async function saveCapital(snapshot,env){
   ON CONFLICT(id) DO UPDATE SET as_of=excluded.as_of,payload=excluded.payload
   WHERE excluded.as_of>gx_public_capital.as_of`).bind(snapshot.at,JSON.stringify(totals)).run();
 }
-export async function readMirroredCapital(env){
+export async function readMirroredCapital(env,envelope=false){
  try{
   const row=await env.DB.prepare('SELECT as_of,payload FROM gx_public_capital WHERE id=1').first();
   if(!row||!validTime(row.as_of,Date.now()))return null;
-  return cleanCapital(JSON.parse(row.payload));
+  const products=cleanCapital(JSON.parse(row.payload));
+  if(!products)return null;
+  if(!envelope)return products;
+  const asOf=products[0].asOf;
+  return {version:asOf?'V33.3':'V33.2',asOf:asOf??row.as_of,products};
  }catch{return null}
 }
 

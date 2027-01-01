@@ -13,7 +13,8 @@ import {readDirectMarket} from './linked-public.mjs';
 import {advanceNative} from './native-quote.mjs';
 import {nativePublication} from './native-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
-import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIAL_RAW} from './generated.mjs';
+import {SEED,INITIAL,INITIAL_HISTORY,PRODUCT_INITIAL_RAW} from './generated.mjs';
+import {PAGE,STOCK_PAGE,PRODUCT_PAGE} from './public-views.mjs';
 // Match the existing 8 minute limit enforced by the order book and trade confirmation.
 const LEVERAGED_MAX_AGE=480000;
 const leveragedCurrent=(at,now)=>Number.isSafeInteger(at)&&at<=now&&now-at<=LEVERAGED_MAX_AGE;
@@ -141,9 +142,28 @@ export function sourceStatus(state,now=Date.now()){
  const count=Object.values(sources).filter(r=>r.valid).length;
  return {ok:count===3,collector:count===3?'recent':count?'partial':'stale',minimumSeason:minimum,sources};
 }
+// Use the routed instrument for the initial browser title and links even
+// before the client script runs. NAGI2 is an internal alias only.
+const productTitles={NAGI:'皓賢正股',NAGIR:'皓賢反1',NAGIL:'皓賢正2',JS5:'賊克股',SHAXY:'薛喜股',TW10:'台灣Top10 ETF'};
 function pageResponse(body,path){
  const book=path.startsWith('/stock/')?' https://nagi-market-live.bloomycocoa1024.chatgpt.site/api/exchange/book':'';
  const img=body===STOCK_PAGE?" img-src 'self' data:;":'';
+ const ticker=path.split('/')[2],symbol=ticker==='NAGI2'?'NAGIL':ticker;
+ if(path==='/stocks')body=body.replace(/<title>[^<]*<\/title>/,'<title>個股行情｜爐石全球交易所</title>');
+ if(book&&Object.hasOwn(productTitles,symbol)){
+  const label=productTitles[symbol]+'｜'+symbol;
+  const host='https://hs-global-indices.chi860528.workers.dev';
+  body=body.replace(/<title>[^<]*<\/title>/,'<title>'+label+' - 爐石全球交易所</title>')
+   .replace(/id="marketTitle">[^<]*/,'id="marketTitle">'+label)
+   .replace('id="pbDirect"','id="pbDirect" href="'+host+'/book?symbol='+symbol+'"');
+  if(symbol==='NAGIR')body=body.replace('皓賢股與反1公開直播行情','皓賢反1｜NAGIR 公開行情')
+   .replace('id="mobileQuote" href="/stock/NAGI"','id="mobileQuote" href="/stock/NAGIR"')
+   .replace('id="mobileKline" href="/stock/NAGI?','id="mobileKline" href="/stock/NAGIR?');
+  for(const side of ['buy','sell']){
+   const id=side==='buy'?'tradeBuy':'tradeSell';
+   body=body.replace('id="'+id+'"  referrerpolicy=', 'id="'+id+'" href="'+host+'/holders?view=trade&amp;symbol='+symbol+'&amp;side='+side+'" referrerpolicy=');
+  }
+ }
  return new Response(body,{headers:{
   'content-type':'text/html;charset=utf-8','cache-control':'public,max-age=60','x-content-type-options':'nosniff',
   'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'"+book+";"+img+" base-uri 'none'; frame-ancestors 'none'"
@@ -202,7 +222,7 @@ const marketWorker={
    const listing={leveragedMaxAgeMs:LEVERAGED_MAX_AGE,source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
     spot:publication.feed?.fresh?'active':publication.feed?'stale':'pending',
     leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt&&leveragedCurrent(s.leveraged.at,now)?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
-   return json({...health,version:'V33.2',listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
+   return json({...health,version:'V33.3',listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
     productsAt:p.at||null,products},health.ok?200:503,false);
   }catch{return json({ok:false,service:'up',storage:'unavailable'},503)}

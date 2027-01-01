@@ -10,7 +10,7 @@ test('anonymous proxy whitelist: fixed host, no incoming headers/redirect, daily
 });
 test('all six stock pages have independent actual matching panel and no false zero on failure',async()=>{
  for(const k of ['NAGI','NAGIR','NAGIL','JS5','SHAXY','TW10']){
-  const r=await handler.fetch(new Request('https://test.example/stock/'+k),{},null),s=await r.text();assert.match(s,/現股賣出須有持股。沒有持股也可選「賣出開空」，免申請。開空成交後，賣款鎖定至「買進回補」成交。/);assert.match(s,/今日成交量（股）/);assert.match(s,/不將缺值當成零成交/);assert.match(s,/五檔與近期成交/);assert.match(s,/pb-metrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);new Function(s.match(/<script>([\s\S]+)<\/script>/)[1]);
+  const r=await handler.fetch(new Request('https://test.example/stock/'+k),{},null),s=await r.text();assert.match(s,/現股賣出須有持股。完成發行且天梯正式上市後才可開空。試撮中仍可回補或撤單。/);assert.match(s,/今日成交量（股）/);assert.match(s,/不將缺值當成零成交/);assert.match(s,/五檔與近期成交/);assert.match(s,/pb-metrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);new Function(s.match(/<script>([\s\S]+)<\/script>/)[1]);
  }
 });
 test('public global UI failure compacts unavailable metrics and links to authoritative symbol without credentials',async()=>{
@@ -19,7 +19,7 @@ test('public global UI failure compacts unavailable metrics and links to authori
  class E{constructor(){this.children=[];this.textContent='';this.hidden=false}append(...a){this.children.push(...a)}replaceChildren(...a){this.children=a}get firstChild(){return this.children[0]}}
  const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()]));let refresh,mode=false;
  const ctx={location:{pathname:'/stock/NAGIL'},document:{getElementById:id=>nodes[id],createElement:()=>new E()},setInterval:fn=>refresh=fn,fetch:async()=>mode?{ok:true,json:async()=>({symbol:'NAGIL',asOf:Date.now(),bids:[],asks:[],trades:[],lastTrade:null,daily:{day:'2027-01-01',volume:0,count:0},reference:null})}:{ok:false}};
- vm.runInNewContext(script,ctx);await new Promise(r=>setTimeout(r,5));assert.equal(nodes.pbDirect.href,'https://nagi-market-live.bloomycocoa1024.chatgpt.site/book?symbol=NAGIL');assert.equal(nodes.pbMetrics.hidden,true);assert.equal(nodes.pbDetails.hidden,true);assert.equal(nodes.pbVolume.textContent,'—');
+ vm.runInNewContext(script,ctx);await new Promise(r=>setTimeout(r,5));assert.equal(nodes.pbDirect.href,'https://hs-global-indices.chi860528.workers.dev/book?symbol=NAGIL');assert.equal(nodes.pbMetrics.hidden,true);assert.equal(nodes.pbDetails.hidden,true);assert.equal(nodes.pbVolume.textContent,'—');
  mode=true;await refresh();assert.equal(nodes.pbMetrics.hidden,false);assert.equal(nodes.pbDetails.hidden,false);assert.equal(nodes.pbVolume.textContent,'0');assert.equal(nodes.pbLast.textContent,'—');
 });
 test('stock page appended panel is a separate statement after timer, not invocation of timer handle',async()=>{

@@ -46,7 +46,7 @@ test('directory balances six listings as two desktop rows and three mobile rows'
 });
 test('six individual stock trade links populate correct symbol and side without auto-submission',async()=>{
  const get=async k=>await(await handler.fetch(new Request('https://test.example/stock/'+k),{},null)).text();
- const destination='https://nagi-market-live.bloomycocoa1024.chatgpt.site/holders';
+ const destination='https://hs-global-indices.chi860528.workers.dev/holders';
  for(const k of ['NAGI','NAGIR','JS5','SHAXY','TW10']){
   const s=await get(k),helper=s.match(/function setTradeLinks\(symbol\)\{[^}]+\}/)[0],nodes={tradeBuy:{},tradeSell:{},tradeEntry:{hidden:true}};
   const run=new Function('$','symbol',helper+';setTradeLinks(symbol);');run(id=>nodes[id],k);

@@ -141,3 +141,13 @@ test('spot expires with the earliest reported region, absent regions never creat
   assert.equal(n.feed.fresh,true);
  }
 });
+
+test('public price trace distinguishes the first AP #1 from a subsequent change and a recovery',async()=>{
+ const {nativePublication}=await import('./native-public.mjs');
+ const first=next(null,t),still=next(first,t+tick),loss=next(still,t+tick*2,2),back=next(loss,t+tick*3,1);
+ const at=back.feed.quoteAt;
+ const out=nativePublication({nativeQuote:back,lastAt:at,members:[{id:'H037',status:'active',linkedAt:at,linkedSeason:159,linkedPrice:back.feed.long.price}]},at);
+ assert.deepEqual(out.anchors,[{region:'AP',rank:1,at:t}]);assert.equal(out.feed.fresh,true);
+ assert.equal(still.feed.long.price,100);assert.ok(loss.feed.long.price<100);assert.ok(loss.feed.inverse.price>100);
+ near(out.feed.long.price,100);near(out.feed.inverse.price,100);
+});

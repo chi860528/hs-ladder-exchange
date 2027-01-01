@@ -10,25 +10,29 @@
  const time=t=>Number.isSafeInteger(t)?new Date(t).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hourCycle:'h23'}):'—';
  const pct=n=>Number.isFinite(n)?(n>0?'+':'')+(n*100).toFixed(2)+'%':'—';
  const integer=n=>Number.isSafeInteger(n)&&n>=0;
- let latest=null,failed=false,busy=false;
+ let latest=null,failed=false,busy=false,missing='人氣待同步';
  function draw(k){
   const s=latest,item=s?.symbols?.[k], n=Date.now(), age=n-s?.at;
   const bound=Array.isArray(s?.configured)&&s.configured.includes(k);
   const valid=bound&&s.enabled===true&&integer(item?.up)&&integer(item?.down)&&item.up+item.down===item.accounts;
   const fresh=valid&&integer(s.at)&&age>=-10000&&age<=120000&&s.fresh!==false&&(!integer(item.expiresAt)||n<item.expiresAt);
-  const active=fresh&&(Array.isArray(s.monitoring)?s.monitoring.includes(k):s.listening===true);
-  const label=failed?'人氣連線中斷':!s?'人氣待同步':!bound?'尚未配對':!fresh?'人氣已過期':active?'應援監聽中':'暫停接收應援';
+  const audit=s?.audit;
+  const paired=!audit||audit.paired?.includes(k)&&audit.checkedAt&&n-audit.checkedAt<=120000;
+  const confirmed=!audit||audit.add?.includes(k)&&audit.update?.includes(k)&&audit.signalAt&&n-audit.signalAt<=120000;
+  const active=fresh&&paired&&confirmed&&(Array.isArray(s.monitoring)?s.monitoring.includes(k):s.listening===true);
+  const open=active&&(!audit||audit.redeemable?.includes(k));
+  const label=failed?'人氣連線中斷':!s?missing:!bound?'尚未配對':!fresh?'人氣已過期':!paired?'獎勵待核對':!active?'暫停接收應援':!open?'兌換條件待核對':!audit?'監聽待核對':audit.counted?.[k]>0?'應援監聽中':'監聽中，待首筆應援';
   if(directory){
    const el=$('cheer-'+k); if(!el)return;
    el.textContent=fresh?label+'  ·  看好 '+item.up+'  /  看淡 '+item.down:label;
-   el.dataset.live=active&&!failed?'yes':'no';return;
+   el.dataset.live=open&&!failed?'yes':'no';return;
   }
   const panel=$('supportPanel');if(!panel)return;
   panel.hidden=false;
   const derived=k==='NAGIL'||k==='NAGIR',direct=k!=='NAGI'&&!derived;
   const p=direct&&typeof data!=='undefined'&&data?.symbol===k?data:null;
   put('supportStatus',label+(fresh?'　'+time(s.at):''));
-  $('supportStatus').dataset.live=active&&!failed?'yes':'no';
+  $('supportStatus').dataset.live=open&&!failed?'yes':'no';
   put('supportUp',fresh?item.up:'—');put('supportDown',fresh?item.down:'—');
   put('supportEffectLabel',derived?'淨支持度':'應援貢獻估計');
   put('supportEffect',fresh?pct(derived?item.pressure:item.adjustment):'—');
@@ -48,7 +52,8 @@
   try{
    const r=await fetch('/api/support',{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)});
    if(!r.ok)throw Error('unavailable');
-   const s=(await r.json()).support;
+   const data=await r.json(),s=data.support;
+   missing=({not_received:'尚未收到應援同步',expired:'人氣已過期',invalid:'人氣資料待核對',storage_unavailable:'人氣讀取失敗'})[data.status]||'人氣待同步';
    if(s&&latest&&s.at<latest.at)throw Error('older snapshot');
    latest=s||null;failed=false;
   }catch{failed=true}finally{busy=false;repaint()}

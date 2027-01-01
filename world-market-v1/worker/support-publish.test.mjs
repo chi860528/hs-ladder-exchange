@@ -18,6 +18,31 @@ test('pre-IPO popularity is visible without fictional quote; independent stock p
  raw.AP.at=t+2000;const next=advanceProducts(seed,first,raw,t+2000,{},null,v);assert.equal(next.products.JS5.fundamentalPrice,100);assert.ok(next.products.JS5.price>100);assert.ok(next.products.SHAXY.price>next.products.JS5.price);assert.equal(next.products.TW10.price,null);
  const stale=advanceProducts(seed,next,{},t+3000,{},null,v);assert.equal(stale.products.JS5.price,next.products.JS5.price);assert.equal(stale.products.JS5.history.length,next.products.JS5.history.length);
 });
+test('P1 no feed, storage failure, stale and invalid are distinct; six confirmations require actual paired active subscriptions and per-symbol counts',async()=>{
+ const {supportRoute}=await import('./support-publish.mjs');
+ const db=new DatabaseSync(':memory:'),key='U'.repeat(43),env={STOCK_PUBLISH_HASH:createHash('sha256').update(key).digest('hex'),DB:{prepare(sql){let args=[];return {bind(...v){args=v;return this},async run(){return {meta:{changes:Number(db.prepare(sql).run(...args).changes)}}},async first(){return db.prepare(sql).get(...args)||null}}}}};
+ const get=async(now=t,ctx=env)=>(await supportRoute(ctx,now)).json();
+ const put=async body=>publishSupport(new Request('https://offline.invalid/api/support-publish',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key},body:JSON.stringify(body)}),env,t);
+ assert.deepEqual(await get(),{support:null,status:'not_received'});
+ assert.deepEqual(await get(t,{}),{support:null,status:'storage_unavailable'});
+ const counts=Object.fromEntries(names.map(k=>[k,k==='TW10'?0:1]));
+ const audit={paired:names,redeemable:names,add:names,update:names,checkedAt:t-500,connectedAt:t-400,signalAt:t-20,counted:counts,uid:'PRIVATE'},payload={...support,monitoring:names,audit};
+ for(const bad of [{paired:names.slice(1)},{add:names.slice(1)},{update:names.slice(1)},{paired:[...names,'TW10']},{counted:{...counts,TW10:-1}},{signalAt:t+1000},{connectedAt:null},{checkedAt:t-120001}]){
+  assert.equal((await put({...payload,audit:{...audit,...bad}})).status,400);
+ }
+ assert.equal((await put(payload)).status,200);
+ const initial=await get();assert.equal(initial.status,'fresh');assert.equal(initial.auditCurrent,true);
+ assert.deepEqual(initial.verified,names.slice(0,-1));assert.ok(!JSON.stringify(initial).includes('PRIVATE'));
+ assert.deepEqual((await get(t+119501)).verified,[]);
+ const complete={...payload,at:t+1,audit:{...audit,counted:{...counts,TW10:1}}};
+ assert.equal((await put(complete)).status,200);
+ assert.deepEqual((await get(t+1)).verified,names);
+ const stale=await get(t+120002);assert.equal(stale.status,'stale');assert.deepEqual(stale.verified,[]);
+ assert.deepEqual(await get(t+86400002),{support:null,status:'expired',lastAt:t+1});
+ db.exec("UPDATE gx_support_feed SET payload='broken'");
+ assert.deepEqual(await get(),{support:null,status:'invalid'});
+ db.close();
+});
 test('TW10 after real ten-name cohort: price adds own popularity, constituent fundamental unchanged; rebalance continuous',()=>{
  const seed=JSON.parse(readFileSync('data/seed.json')),initial=JSON.parse(readFileSync('data/first-snapshot.json')).raw,state=initializeProducts(seed,initial),v={...sanitizeSupport(support,t),fresh:true};
  const names=seed.members.filter(m=>m.country==='TW'&&m.type==='rank'&&!m.identityPolicy).slice(0,10);

@@ -17,5 +17,12 @@ export function nativePublication(state,now=Date.now()){
   feed.season===minimumSeason(now)&&m?.status==='active'&&m.linkedPrice===feed.long.price&&
   m.linkedSeason===feed.season&&m.linkedAt===feed.quoteAt&&valid(feed.quoteAt)&&valid(feed.observedAt)&&
   feed.observedAt<=feed.quoteAt&&feed.quoteAt<=state.lastAt;
- return {source,syncedAt:feed.quoteAt,feed};
+ // Publish only the named instrument's rank anchors, never the raw roster.
+ const anchors=feed.regions.flatMap(r=>{
+  const a=n.fair?.anchors?.[r.region==='US'?'NA':r.region];
+  return r.weight>0&&a?.season===feed.season&&Number.isSafeInteger(a.rank)&&a.rank>0&&
+   Number.isSafeInteger(a.at)&&a.at>0&&a.at<=feed.quoteAt
+   ?[{region:r.region,rank:a.rank,at:a.at}]:[];
+ });
+ return {source,syncedAt:feed.quoteAt,feed,anchors};
 }
