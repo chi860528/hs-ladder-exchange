@@ -1,6 +1,8 @@
-import {readFileSync,writeFileSync,renameSync,mkdirSync,existsSync,readdirSync,copyFileSync} from "node:fs";
+import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from "node:fs";
 import {resolve} from "node:path";
 import {randomBytes} from "node:crypto";
+import {atomicWrite,createMarketTransaction} from "./market-transaction.mjs";
+export {atomicWrite} from "./market-transaction.mjs";
 import {newLedger} from "./ledger-core.mjs";
 import {newInverse} from "./inverse.mjs";
 import {newRegions,validateRegionState} from "./regions.mjs";
@@ -8,23 +10,37 @@ import {appendReset} from "./sentiment-ledger.mjs";
 import {validateLedger} from "./migration.mjs";
 import {mergeLegacy} from "./twitch-rewards.mjs";
 
-export const atomicWrite=(file,content)=>{writeFileSync(file+".tmp",content,{mode:0o600});renameSync(file+".tmp",file)};
-export const backupFile=(file,tag,now=Date.now())=>copyFileSync(file,file+"."+tag+"-"+now+".bak");
+export const backupFile=(file,tag,now=Date.now())=>atomicWrite(file+"."+tag+"-"+now+".bak",readFileSync(file));
 const readJSON=file=>JSON.parse(readFileSync(file,"utf8"));
 const random=()=>randomBytes(32).toString("base64url");
 // The same on-disk names, formats, backup tags and write ordering are preserved.
-// Each write is atomic; a ledger + inverse pair is not a single transaction.
-export function createStore(dir,{warn=console.warn,clock=Date.now}={}){
+// Market files share a recoverable roll-forward transaction.
+export function createStore(dir,{warn=console.warn,clock=Date.now,fault}={}){
  mkdirSync(dir,{recursive:true});
  const inverseFile=resolve(dir,"nagi-inverse-quotes-v1.json"),regionalFile=resolve(dir,"nagi-regional-quotes-v1.json"),
  holderSecretFile=resolve(dir,"nagi-holder-lookup-secret-v1.txt"),viewerClientFile=resolve(dir,"nagi-viewer-client-id.txt"),publicKeyFile=resolve(dir,"nagi-public-publish-key.txt");
  let file=null;
- const saveRegions=state=>atomicWrite(regionalFile,JSON.stringify(state));
- const saveInverse=state=>atomicWrite(inverseFile,JSON.stringify(state));
- const saveLedger=ledger=>{if(file)atomicWrite(file,JSON.stringify(ledger,null,2))};
- const backupLedger=(tag,now=clock())=>{if(file)backupFile(file,tag,now)};
+ const transaction=createMarketTransaction(dir,{fault});
+ const ledgerName=l=>{if(!/^\d+$/.test(l?.broadcasterId||""))throw Error("本機股東名冊與授權頻道不符，停止避免清空");return "twitch-"+l.broadcasterId+"-multi.json"};
+ function commitMarket({ledger,inverseState,regions}){
+  transaction.requireHealthy();
+  const images=[];let nextFile=file;
+  if(ledger!==undefined){
+   const name=ledgerName(ledger);nextFile=resolve(dir,name);
+   if(file&&file!==nextFile)throw Error("本機股東名冊與授權頻道不符，停止避免清空");
+   images.push({name,text:JSON.stringify(ledger,null,2)});
+  }
+  if(inverseState!==undefined)images.push({name:"nagi-inverse-quotes-v1.json",text:JSON.stringify(inverseState)});
+  if(regions!==undefined)images.push({name:"nagi-regional-quotes-v1.json",text:JSON.stringify(regions)});
+  transaction.commit(images);file=nextFile;
+ }
+ const saveRegions=regions=>commitMarket({regions});
+ const saveInverse=inverseState=>commitMarket({inverseState});
+ const saveLedger=ledger=>{if(file)commitMarket({ledger})};
+ const backupLedger=(tag,now=clock())=>{transaction.requireHealthy();if(file)backupFile(file,tag,now)};
  const ensureInitialEpoch=l=>{if(l.sentimentResets?.some(r=>r.kind==="initial"))return false;appendReset(l,{id:random(),kind:"initial",reason:"比例人氣首次啟用",at:clock()});return true};
  function readInitialState(){
+  transaction.recover();
   let inverseState=newInverse(),regions=newRegions(),ledger=newLedger(),holderSecret=null,viewerClientId="",publicKey="",connection="尚未授權 Twitch";
   if(existsSync(inverseFile)){try{inverseState=readJSON(inverseFile);if(inverseState.version!==1||!Array.isArray(inverseState.points))throw Error()}catch{throw Error("反1行情紀錄異常，停止以免覆寫。請保留備份。")}}
   if(existsSync(inverseFile)&&inverseState.continuity===undefined){try{backupFile(inverseFile,"before-v26",clock())}catch{throw Error("無法建立月結升級前行情備份，停止以免覆寫")}}
@@ -38,16 +54,18 @@ export function createStore(dir,{warn=console.warn,clock=Date.now}={}){
   if(ensureInitialEpoch(ledger)&&file){backupLedger("before-v10-epoch");saveLedger(ledger)}
   return {inverseState,regions,ledger,holderSecret,viewerClientId,publicKey,connection};
  }
- function loadLedger(b,units,products){
+ function prepareLedger(b,units,products){
+  transaction.requireHealthy();if(!/^\d+$/.test(b||""))throw Error("本機股東名冊與授權頻道不符，停止避免清空");
   const p=resolve(dir,"twitch-"+b+"-multi.json");
   if(file&&file!==p)throw Error("本機股東名冊與授權頻道不符，停止避免清空");
   let l=newLedger();
   if(existsSync(p)){l=readJSON(p);if(l.version!==1||!l.events||typeof l.events!=="object"||Array.isArray(l.events)||l.broadcasterId!==b||!l.rewardUnits||typeof l.rewardUnits!=="object")throw Error("本機資料不符，停止避免覆寫")}
   else{l.broadcasterId=b;l.rewardUnits={};l.importedRewards=[]}
   l.rewardProducts??={};for(const [r,n] of Object.entries(units)){if(Object.hasOwn(l.rewardUnits,r)&&(l.rewardUnits[r]!==n||(l.rewardProducts[r]||"long")!==products[r]))throw Error("既有獎勵股數或商品不符，停止避免重算");l.rewardUnits[r]=n;l.rewardProducts[r]=products[r];if(!l.importedRewards?.includes(r)){const old=resolve(dir,"twitch-"+b+"-"+r+".json");if(existsSync(old)){if(products[r]!=="long")throw Error("反1獎勵不能移轉舊版多方紀錄");mergeLegacy(l,readJSON(old),r,n);}(l.importedRewards??=[]).push(r)}}
-  ensureInitialEpoch(l);validateLedger(l);atomicWrite(p,JSON.stringify(l,null,2));file=p;return l;
+  ensureInitialEpoch(l);validateLedger(l);return l;
  }
- return {dir,readInitialState,loadLedger,saveLedger,saveInverse,saveRegions,hasLedger:()=>!!file,
+ function loadLedger(b,units,products){const ledger=prepareLedger(b,units,products);commitMarket({ledger});return ledger}
+ return {dir,readInitialState,loadLedger,prepareLedger,commitMarket,saveLedger,saveInverse,saveRegions,hasLedger:()=>!!file,isHealthy:transaction.isHealthy,
   backupLedger,
   savePublicKey:key=>atomicWrite(publicKeyFile,key),saveViewerClientId:id=>atomicWrite(viewerClientFile,id)};
 }

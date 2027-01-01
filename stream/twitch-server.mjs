@@ -28,7 +28,7 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
  const controlKey=randomBytes(32).toString("base64url"),auth=createTwitchAuth({redirect,fetchFn}),engine=createMarketEngine({store,initial,worker:marketWorker,origin,clock}),sync=createPublicSync({store,initial,engine,fetchFn,clock});
  let rewards=[],timers=[];
  const sockets=createSocketManager({
-  config:engine.getConfig,canRetry:()=>Boolean(auth.hasToken()&&engine.getConfig()),
+  config:engine.getConfig,canRetry:()=>Boolean(auth.hasToken()&&engine.getConfig()&&engine.isHealthy()),
   subscribe:async body=>{const o=await auth.helix("/eventsub/subscriptions",{method:"POST",body:JSON.stringify(body)});return o.data?.[0]},
   onStatus:engine.setConnection,onGap:()=>{},onEvent:engine.recordEvent
  });

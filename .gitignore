@@ -5,3 +5,7 @@ node_modules/
 .env.*
 .DS_Store
 .nagi-local/
+
+# Private transaction intent, including custom local data directories.
+nagi-market-transaction-v1.json
+nagi-market-transaction-v1.json.tmp
