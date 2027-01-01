@@ -96,7 +96,7 @@ test('V33.3 all directory, holder, buy, sell and book links use Workers for HK a
  }
 });
 
-test('V33.7 legacy mirrors and fallback expose only the four public share counters',async t=>{
+test('V33.8 legacy mirrors and fallback expose only the four public share counters',async t=>{
  const {cleanCapital,readMirroredCapital}=await import('./receiver.mjs');
  const asOf=Date.now(),products=['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'].map(symbol=>{
   const qty=symbol==='TW10'?999:0;
@@ -108,7 +108,7 @@ test('V33.7 legacy mirrors and fallback expose only the four public share counte
  const env={DB:{prepare(){return {first:async()=>({as_of:asOf,payload:JSON.stringify(products)})}}}};
  assert.deepEqual(await readMirroredCapital(env),products);
  const response=await request('/api/exchange/capital',env),snapshot=await response.json();
- assert.deepEqual(snapshot,{version:'V33.7',asOf,products:products.map(({symbol,asOf,issued,treasury,outstanding,circulating,listingStatus})=>({symbol,asOf,issued,treasury,outstanding,circulating,listingStatus}))});
+ assert.deepEqual(snapshot,{version:'V33.8',asOf,products:products.map(({symbol,asOf,issued,treasury,outstanding,circulating,listingStatus})=>({symbol,asOf,issued,treasury,outstanding,circulating,listingStatus}))});
  for(const bad of [{accountId:'private'},{netShares:100999},{inventory:500},{asOf:asOf-100000},{shortSold:12},{listingStatus:'other'},{shortDebt:'999'}]){
   const corrupted=structuredClone(products);Object.assign(corrupted.at(-1),bad);assert.equal(cleanCapital(corrupted),null);
  }

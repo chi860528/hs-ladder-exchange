@@ -19,8 +19,8 @@
  // Expire only the quote message. Orders and trades have their own timestamps.
  function showReference(q){
   const remaining=q?q.at+referenceAge+1-Date.now():0;
-  const note=remaining>0?'正式委託參考價 '+cash(q.priceCents)+'（'+clock(q.at)+'）':'暫停新增委託，未成交部分可撤單。';
-  write('pbNote',note+'　成交、天梯、應援互相獨立，成交量不代表爐石場次。');
+  const note=remaining>0?'正式委託參考價 '+cash(q.priceCents)+'（'+clock(q.at)+'）。五檔彙總觀眾與券商的實際委託。券商自動造市隨參考價調整，資金不足時減少或暫停委買，庫存不足時減少或暫停委賣。':'缺少有效參考價，券商暫停自動造市。暫停新增委託，未成交部分可撤單。';
+  write('pbNote',note);
   if(remaining>0&&typeof setTimeout==='function')referenceTimer=setTimeout(()=>showReference(null),remaining);
  }
  const day=stamp=>new Date(stamp+28800000).toISOString().slice(0,10);
@@ -66,7 +66,7 @@
    const trial=b.trial;
    if(trial){
     write('pbNote','開放試撮 ｜ IPO 基準 '+cash(trial.priceCents)+' ｜ 限價範圍 '+cash(trial.minPriceCents)+' 至 '+cash(trial.maxPriceCents)+'。'+
-     (ask?'':'目前沒有賣單，買單須等對手掛賣。')+'不同帳戶的買價達到或高於賣價才會成交，並更新部位與符文石餘額。未成交部分可撤單。');
+     (ask?'':'目前沒有賣單，買單須等對手掛賣。')+'已發行商品在試撮基準有效時，由券商按 IPO 基準自動造市，僅限現股。試撮期間禁止新增開空，可回補或撤單。');
    }else{
     showReference(b.reference);
    }
@@ -103,7 +103,7 @@ function capStrip(getSymbol){
    const r=await fetch('/api/exchange/capital',options);
    if(!r.ok)throw Error();
    const data=await r.json();
-   if(data.version!=='V33.7'||!Array.isArray(data.products))throw Error();
+   if(data.version!=='V33.8'||!Array.isArray(data.products))throw Error();
    rows=data.products.filter(p=>p&&typeof p.symbol==='string').map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}));
    asOf=data.asOf??0;
   }catch{rows=[];asOf=0}finally{last=Date.now();busy=false;draw()}

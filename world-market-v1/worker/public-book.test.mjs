@@ -67,10 +67,11 @@ test('trial UI uses broker approval on proxy and direct paths, clears stale noti
   for(direct of [false,true]){
    data=initial;await refresh();
    assert.match(nodes.pbNote.textContent,/開放試撮/);assert.match(nodes.pbNote.textContent,/對手掛賣/);
+   assert.match(nodes.pbNote.textContent,/已發行.*IPO 基準自動造市.*僅限現股.*禁止新增開空/);assert.doesNotMatch(nodes.pbNote.textContent,/正式委託參考價/);
    assert.match(nodes.pbNote.textContent,lev?/54\.08.*51\.38 至 56\.78/:/100\.00.*95\.00 至 105\.00/);
    assert.equal(nodes.pbLast.textContent,'—');assert.equal(nodes.pbVolume.textContent,'—');
    data={...initial,asks:[{priceCents:initial.trial.priceCents,quantity:1}]};await refresh();assert.doesNotMatch(nodes.pbNote.textContent,/沒有賣單/);
-   data={...initial,reference:{priceCents:10100,at:now}};await refresh();assert.match(nodes.pbNote.textContent,/正式委託參考價 101\.00/);assert.doesNotMatch(nodes.pbNote.textContent,/試撮/);
+   data={...initial,reference:{priceCents:10100,at:now}};await refresh();assert.match(nodes.pbNote.textContent,/正式委託參考價 101\.00/);assert.match(nodes.pbNote.textContent,/券商自動造市.*暫停委買.*暫停委賣/);assert.doesNotMatch(nodes.pbNote.textContent,/試撮/);
    for(const bad of [null,{...initial.trial,season:158},{...initial.trial,source:'bad'},trial(!lev)]){
     data={...initial,trial:bad};await refresh();assert.match(nodes.pbNote.textContent,/暫停新增委託/);assert.doesNotMatch(nodes.pbNote.textContent,/試撮/);
    }

@@ -6,7 +6,7 @@ import {actionPath} from './channel.mjs';
 import {destinationState,verificationPage,handleTransfer} from './destination.mjs';
 // Account operations always have one ledger. No proxy, data import or
 // account creation is performed by this router. Staging fails closed.
-import trading,{verifyInstitutionReads} from './account-runtime.mjs';
+import trading,{verifyInstitutionReads,runMarketMaker} from './account-runtime.mjs';
 import {publicBookRoute} from './public-book.mjs';
 const origin='https://hs-global-indices.chi860528.workers.dev';
 const original='https://nagi-market-live.bloomycocoa1024.chatgpt.site';
@@ -38,10 +38,31 @@ export async function scheduledMargin(env){
 }
 // Even an older cached mirror is re-projected through the same four counters.
 function minimalCapital({products,asOf}){
- return {version:'V33.7',asOf,products:products.map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}))};
+ return {version:'V33.8',asOf,products:products.map(({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus})=>({symbol,issued,treasury,outstanding,circulating,asOf,listingStatus}))};
 }
 const pages=/^\/(?:stocks|stock\/[A-Z0-9]+)?$/;
 const allowed=new Set(['/api/market','/api/summary','/api/products']);
+function ledgerEnv(env,ctx,market,marginAt,split){
+ return {REFILL_AFTER_ORDER:true,DEFER_MAKER:ctx?.waitUntil?p=>ctx.waitUntil(p):null,
+  AUTO_MAKER:!!marginAt&&split?.checked===1&&env.AUTO_MAKER!=='off',NATIVE_MARKET:true,DB:env.TRADE_DB,BROKER_OWNER:split?.owner,BOOK_MARGIN:marginAt?'active':'pending',PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
+  MARKET_FETCH:async target=>{
+   const u=new URL(target);
+   if(u.origin!==origin||!allowed.has(u.pathname)||u.search||u.hash||u.username||u.password)throw Error('bad market read');
+   return market.fetch(new Request(origin+u.pathname),env,ctx);
+  }};
+}
+// Run after the final market write so orders and the book use the same source
+// (including the paired stock/inverse series and verified pre-IPO sessions).
+export async function scheduledMaker(env,ctx,market){
+ if(!env.TRADE_DB||env.TRADE_DB===env.DB)return;
+ const state=await destinationState(env);
+ if(state.mode!=='native')return;
+ const active=env.TRADE_SWITCH??('active:'+state.id);
+ if(active!=='active:'+state.id||!await ready({...env,TRADE_SWITCH:active}))return;
+ const split=await brokerStatus(env.TRADE_DB),marginAt=await fundedAt(env.TRADE_DB);
+ if(!marginAt||split?.checked!==1)return;
+ return runMarketMaker(ledgerEnv(env,ctx,market,marginAt,split));
+}
 export async function routeAccounts(req,env,ctx,market){
  const url=new URL(req.url),p=url.pathname;
  if(url.origin!==origin)return market.fetch(req,env,ctx);
@@ -65,18 +86,19 @@ export async function routeAccounts(req,env,ctx,market){
  const marginAt=needMargin?await fundedAt(env.TRADE_DB):null;
  const split=needMargin?await brokerStatus(env.TRADE_DB):null;
  if(p==='/api/account-status')return Response.json({mode:active?'native':env.TRADE_SWITCH?'maintenance':'original',
-  access:active,version:'V33.7',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
- const go=async request=>trading.fetch(request,{DB:env.TRADE_DB,BROKER_OWNER:split?.owner,BOOK_MARGIN:marginAt?'active':'pending',PUBLISH_KEY_SHA256:env.PUBLISH_KEY_SHA256,
-  MARKET_FETCH:async target=>{
-   const u=new URL(target);
-   if(u.origin!==origin||!allowed.has(u.pathname)||u.search||u.hash||u.username||u.password)throw Error('bad market read');
-   return market.fetch(new Request(origin+u.pathname),env,ctx);
-  }});
+  access:active,version:'V33.8',autoMaker:!!marginAt&&split?.checked===1&&env.AUTO_MAKER!=='off',brokerSeparated:!!split,brokerReadCheck:split?.checked===1,shortMarginPct:marginAt?100:null,shortMarginSince:marginAt,callback:origin+'/holders',...(env.TRADE_DB&&!env.TRADE_SWITCH?{transfer:staged?'staged':'standby'}:{})},{headers:{'cache-control':'no-store'}});
+ const ledger=ledgerEnv(env,ctx,market,marginAt,split);
+ const go=async request=>trading.fetch(request,ledger);
  if(accountPath(p)){
   if(active){
    if(!split&&marginAt&&(/^\/api\/exchange\/(?:order|cancel|issuer|capital)$/.test(p)||p==='/api/paper/portfolio/broker'))
     return Response.json({error:'券商分帳待核對，請稍後再試',code:'BROKER_SPLIT_PENDING'},{status:503,headers:{'cache-control':'no-store'}});
-   return go(req);
+   const result=await go(req);
+   if(result.ok&&req.method==='POST'&&ctx?.waitUntil&&ledger.AUTO_MAKER&&
+      /^\/api\/exchange\/(cancel|capital|issuer)$/.test(p)){
+    ctx.waitUntil(runMarketMaker(ledger).catch(()=>console.error('market maker refill deferred')));
+   }
+   return result;
   }
   if(!env.TRADE_SWITCH&&p==='/api/exchange/capital'&&req.method==='GET'){
    // Fetch only public totals, never a visitor's query, credentials or private positions.

@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
-import {scheduledMargin,routeAccounts} from './account-router.mjs';
+import {scheduledMargin,scheduledMaker,routeAccounts} from './account-router.mjs';
 import {fundedAt,fundLegacy} from './book-margin.mjs';
 import {checkKey,target} from './channel.mjs';
 import {DDL} from './ddl.mjs';
@@ -55,7 +55,7 @@ async function setup(t){
   const out=await r.json();assert.equal(r.status,code,JSON.stringify(out));return out;
  }
  const order=(k,side,n,code)=>request('/api/exchange/order',k,{orderId:randomUUID(),symbol:'TW10',side,quantity:n,priceCents:10000,shortMarginPct:100,trialSeason:159},code);
- return {env,ledger,run,read,acct,request,order};
+ return {env,ledger,run,read,acct,request,order,market};
 }
 test('verified native transition charges only issuer collateral and partial fill + cancel releases only the filled amount',async t=>{
  const {env,ledger,read,acct,request,order}=await setup(t);
@@ -75,7 +75,7 @@ test('verified native transition charges only issuer collateral and partial fill
  assert.equal((await state()).brokerReadCheck,true);
  const w=read('SELECT * FROM paper_accounts WHERE account_id=?','0'.repeat(64));
  assert.equal(w.balance_cents,0);assert.deepEqual(JSON.parse(w.positions_json),JSON.parse(before.positions_json));
- const pub=await request('/api/exchange/capital');assert.equal(pub.version,'V33.7');
+ const pub=await request('/api/exchange/capital');assert.equal(pub.version,'V33.8');
  for(const p of pub.products){
   assert.deepEqual(Object.keys(p).sort(),['asOf','circulating','issued','listingStatus','outstanding','symbol','treasury']);
   assert.equal(p.issued,100000);assert.equal(p.circulating,0);
@@ -146,4 +146,39 @@ test('Mixed or unconfirmed old inventory is never guessed',async t=>{
  const {env,ledger,run,acct}=await setup(t);await fundLegacy(ledger,source,now);
  run("UPDATE paper_accounts SET positions_json=json_remove(positions_json,'$.TW10.lots[0].source') WHERE account_id=?",A);
  const before=acct();await assert.rejects(scheduledMargin(env));assert.deepEqual(acct(),before);
+});
+
+test('scheduled maker requires checked custody; authenticated order replenishes in background and public reads stay read-only',async t=>{
+ const {env,request,read,market}=await setup(t);
+ const query="SELECT COUNT(*) AS n FROM exchange_orders WHERE status='open' AND order_id GLOB 'mm:*'";
+ const count=()=>read(query).n;
+ await scheduledMaker(env,{},market);assert.equal(count(),0);
+ await scheduledMargin(env);
+ const status=await request('/api/account-status');
+ assert.equal(status.autoMaker,true);
+ await scheduledMaker(env,{},market);
+ assert.equal(count(),5);
+ const initial=(await request('/api/exchange/book?symbol=TW10')).asks;
+ assert.equal(initial[0].priceCents,10000);
+ const tasks=[],ctx={waitUntil:p=>tasks.push(p)};
+ const data=Buffer.from(JSON.stringify({v:1,account:B,iat:now-1000,exp:now+899000,nonce:'local'})).toString('base64url');
+ const auth='Bearer '+data+'.'+createHmac('sha256',key).update('paper-v1:session:'+data).digest('base64url');
+ const submitted=await routeAccounts(new Request(target+'/api/exchange/order',{method:'POST',
+  headers:{origin:target,'content-type':'application/json',authorization:auth},body:JSON.stringify({
+    orderId:randomUUID(),symbol:'TW10',side:'buy',quantity:50,priceCents:10000,trialSeason:159
+  })}),env,ctx,market);
+ assert.equal(submitted.status,200);assert.equal((await submitted.json()).order.filled,50);
+ assert.equal(tasks.length,1);await Promise.all(tasks);
+ const book=await request('/api/exchange/book?symbol=TW10');
+ assert.equal(book.bids.length,5);assert.equal(book.asks.length,5);
+ assert.deepEqual(initial,book.asks);
+ assert.equal(count(),10);
+ const who=await request('/api/exchange/issuer','broker');
+ assert.equal(who.maker.products.find(p=>p.symbol==='TW10').asks.length,5);
+ assert.equal(who.sellOrders.length,0);
+ const before=read('SELECT * FROM exchange_state');
+ await routeAccounts(new Request(target+'/api/exchange/book?symbol=TW10'),env,ctx,market);
+ assert.equal(tasks.length,1);assert.deepEqual(read('SELECT * FROM exchange_state'),before);
+ await scheduledMaker({...env,AUTO_MAKER:'off'},ctx,market);assert.equal(count(),0);
+ assert.equal((await request('/api/exchange/issuer','broker')).issuer.balanceCents,500000);
 });

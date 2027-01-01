@@ -1,3 +1,8 @@
+import {PRODUCTS} from './products.mjs';
+// Derive supplementary lookups from the active products, with the linked
+// stock included only when its current observation record is available.
+const targetCatalog=[...Object.entries(PRODUCTS).map(([symbol,p])=>({symbol,lookup:p.lookup,quoteEngine:'ladder'})),
+ {symbol:'NAGI',lookup:'Nagitololz',quoteEngine:'linked'}];
 import {minimumSeason} from './season.mjs';
 const api='https://hearthstone.blizzard.com/en-us/api/community/leaderboardsData';
 import {readLinkedMarket,readDirectMarket} from './linked-public.mjs';
@@ -68,8 +73,8 @@ export async function collectAll(fetcher=fetch,env,options={}){
 // four-page per region budget includes nearby known rank pages and a durable
 // rotating scan; every fetched page serves all names. No full-board absence
 // claim, no querying old seasons, no fabricated ranks.
-export async function collectProductTargets(raw,products,fetcher=fetch){
- const names={JS5:'js5',SHAXY:'Shaxy',...(products.products?.NAGI?{NAGI:'Nagitololz'}:{})},
+export async function collectProductTargets(raw,products,fetcher=fetch,catalog=targetCatalog){
+ const names=Object.fromEntries(catalog.filter(p=>p.lookup&&(p.quoteEngine==='ladder'||products.products?.[p.symbol])).map(p=>[p.symbol,p.lookup])),
  extras=Object.fromEntries(Object.keys(names).map(k=>[k,{}])),scan={...products.targetScan};
  for(const s of Object.keys(REGIONS)){
   const snap=raw[s];if(!snap||snap.error||snap.oldSeasonProbe||snap.season<Math.max(159,minimumSeason(snap.at),products.regionSeasons?.[s]??0)||snap.totalPages<=MAX_PAGE)continue;
@@ -78,8 +83,7 @@ export async function collectProductTargets(raw,products,fetcher=fetch){
   const previous=scan[s],max=snap.totalPages,first=MAX_PAGE+1;
   let cursor=previous?.season===snap.season&&Number.isInteger(previous.nextPage)&&previous.nextPage>=first&&previous.nextPage<=max?previous.nextPage:first;
   const cycle=(previous?.season===snap.season?previous.cycle??0:0)+1,chosen=new Set();
-  // First check every known page. A neighbouring page is a fallback for a
-  // miss, never a replacement for the exact page. Keep a bounded shared sweep.
+  // Precedence: last observed pages, neighboring pages, then a rolling scan.
   const rows=Object.fromEntries(Object.keys(names).map(k=>[k,[]])),times={},near=new Map();let failed=0;
   async function probe(page){
    if(chosen.size>=4||chosen.has(page)||page<first||page>max)return;
@@ -92,23 +96,32 @@ export async function collectProductTargets(raw,products,fetcher=fetch){
     }
    }catch{failed++}
   }
-  for(const k of pending){
-   const p=products.products[k],last=p.regions?.[s]??p.references?.[s];
-   if(!last||last.rank<=250)continue;
-   const page=Math.min(max,Math.ceil(last.rank/25));
-   near.set(k,page);await probe(page);
+  // Reserve one page for discovery even when many listed names occupy
+  // different deep pages; rotate the pinned priority across polls.
+  const known=pending.filter(k=>{const p=products.products[k],last=p?.regions?.[s]??p?.references?.[s];return last?.rank>250});
+  const start=previous?.season===snap.season&&known.includes(previous.nextTarget)?known.indexOf(previous.nextTarget):0;
+  const ordered=[...known.slice(start),...known.slice(0,start)];
+  let considered=0;
+  for(const k of ordered){
+   if(chosen.size>=3)break;
+   const p=products.products[k],last=p?.regions?.[s]??p?.references?.[s],page=Math.min(max,Math.ceil(last.rank/25));
+   near.set(k,page);await probe(page);considered++;
   }
+  const nextTarget=ordered.length?ordered[considered%ordered.length]:null;
   for(const [k,page] of near){
    if(rows[k].length||chosen.size>=3)continue;
    const direction=cycle%2?-1:1;
    const n=page+direction;
    await probe(n<first||n>max||chosen.has(n)?page-direction:n);
   }
-  for(let n=0;n<Math.min(2,max-first+1)&&chosen.size<4;n++){
+  // A pinned page may coincide with the rolling cursor. Do not waste the
+  // reserved discovery slot or probe a page twice in one pass.
+  const goal=Math.min(4,chosen.size+2);
+  for(let n=0;n<max-first+1&&chosen.size<goal;n++){
    const p=cursor;cursor=p>=max?first:p+1;await probe(p);
   }
   for(const k of Object.keys(names))if(rows[k].length)extras[k][s]={season:snap.season,at:times[k],rows:rows[k]};
-  scan[s]={season:snap.season,nextPage:cursor,cycle,checkedPages:[...chosen],failedPages:failed};
+  scan[s]={season:snap.season,nextPage:cursor,nextTarget,cycle,checkedPages:[...chosen],failedPages:failed};
  }
  return {extras,scan};
 }

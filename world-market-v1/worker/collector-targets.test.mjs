@@ -25,3 +25,33 @@ test('explicit 159 valid empty when defaults still 158; no fabricated ranks or e
  const corrupt=async u=>{const resp=await fetcher(u),d=await resp.json();if(d.seasonId===159)d.leaderboard.pagination.totalSize=37;return Response.json(d)};
  const old=await collectRegion('NA',corrupt,{minSeason:159});assert.equal(old.season,158);assert.equal(old.oldSeasonProbe,true);
 });
+
+test('expanded catalog rotates six different deep-page players and still scans unknown pages',async()=>{
+ const catalog=Array.from({length:6},(_,i)=>({symbol:'TEST'+i,lookup:'Fixture'+i,quoteEngine:'ladder'}));
+ const p={products:Object.fromEntries(catalog.map((x,i)=>[x.symbol,{regions:{AP:{rank:(20+i*2-1)*25+1}}}]))};
+ const seen=new Set();
+ for(let i=0;i<3;i++){
+  const pages=[];
+  const result=await collectProductTargets({AP:{at:t,season:159,rows:[],totalPages:100}},p,async u=>{
+   const page=+new URL(u).searchParams.get('page');pages.push(page);
+   const k=catalog.find((x,j)=>page===20+j*2);
+   return Response.json({region:'AP',seasonId:159,leaderboard:{rows:[{rank:(page-1)*25+1,accountid:k?.lookup??'Unknown'}],pagination:{totalPages:100}}});
+  },catalog);
+  for(const [k,v] of Object.entries(result.extras))if(v.AP)seen.add(k);
+  assert.ok(pages.length<=4&&pages.some(page=>page<20));
+  p.targetScan=result.scan;
+ }
+ assert.equal(seen.size,6);
+});
+
+test('discovery still runs when the first two cursor slots already have named targets',async()=>{
+ const catalog=Array.from({length:4},(_,i)=>({symbol:'TEST'+i,lookup:'Fixture'+i,quoteEngine:'ladder'}));
+ const p={products:Object.fromEntries(catalog.map((x,i)=>[x.symbol,{regions:{AP:{rank:(11+i-1)*25+1}}}]))};
+ const pages=[];
+ const result=await collectProductTargets({AP:{at:t,season:159,rows:[],totalPages:100}},p,async u=>{
+  const page=+new URL(u).searchParams.get('page');pages.push(page);
+  const k=catalog.find((x,j)=>page===11+j);
+  return Response.json({region:'AP',seasonId:159,leaderboard:{rows:[{rank:(page-1)*25+1,accountid:k?.lookup??'Unknown'}],pagination:{totalPages:100}}});
+ },catalog);
+ assert.deepEqual(pages,[11,12,13,14]);
+});
