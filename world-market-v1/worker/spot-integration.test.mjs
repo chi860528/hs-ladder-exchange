@@ -55,7 +55,15 @@ test('scheduled AP first-place alone lists all three on one clock. A drop-out pa
   assert.equal((await get('/api/summary')).linked.status,'stale');
   now+=300000;valid=true;assert.equal(await poll(env),true);
   const back=await get('/api/summary');assert.deepEqual(back.linked.listing,s.linked.listing);
-  assert.equal(back.linked.status,'active');now+=720001;
+  assert.equal(back.linked.status,'active');now+=480000;
+  assert.equal((await get('/api/summary')).linked.status,'active');
+  assert.equal((await get('/health')).listing.leveraged,'active');
+  now++;
+  assert.equal((await get('/api/summary')).linked.status,'stale');
+  const health=await get('/health');
+  assert.equal(health.listing.leveraged,'stale');
+  assert.equal(health.listing.spot,'active');
+  now+=240000;
   assert.equal((await get('/api/market')).feed.fresh,false);
  }finally{globalThis.fetch=realFetch;Date.now=realNow;db.close()}
 });

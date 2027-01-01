@@ -14,6 +14,9 @@ import {advanceNative} from './native-quote.mjs';
 import {nativePublication} from './native-public.mjs';
 import {publicBookRoute} from './public-book.mjs';
 import {SEED,INITIAL,INITIAL_HISTORY,PAGE,STOCK_PAGE,PRODUCT_PAGE,PRODUCT_INITIAL_RAW} from './generated.mjs';
+// Match the existing 8 minute limit enforced by the order book and trade confirmation.
+const LEVERAGED_MAX_AGE=480000;
+const leveragedCurrent=(at,now)=>Number.isSafeInteger(at)&&at<=now&&now-at<=LEVERAGED_MAX_AGE;
 const json=(x,status=200,cacheable=true)=>new Response(JSON.stringify(x),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cacheable&&status===200?'public,max-age=60':'no-store','x-content-type-options':'nosniff'}});
 const dkey=t=>new Date(t+8*3600000).toISOString().slice(0,10);
 const err=e=>String(e?.message||e).slice(0,100);
@@ -180,7 +183,7 @@ const marketWorker={
     const c=await loadMarketContext(env),state=c.state,out=publicSummary(c.seed,state),now=Date.now();
     const health=sourceStatus(state,now);
     out.storage='connected';out.rankCollector=health.collector;
-    const linkedLive=out.linked.status==='active'&&out.linked.quoteSeason>=health.minimumSeason&&now-out.linked.at<720000;
+    const linkedLive=out.linked.status==='active'&&out.linked.quoteSeason===health.minimumSeason&&leveragedCurrent(out.linked.at,now);
     if(!linkedLive)out.linked.status='stale';
     out.collector=health.collector!=='stale'||linkedLive?'recent':'stale';
     if(out.collector==='stale')markPublicStale(out);
@@ -196,9 +199,9 @@ const marketWorker={
     const x=publicProduct(p,k,now);return [k,{status:x.status,at:x.at,season:x.quoteSeason??null}];
    }));
    const publication=nativePublication(s,now);
-   const listing={source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
+   const listing={leveragedMaxAgeMs:LEVERAGED_MAX_AGE,source:publication.source,season:publication.feed?.season??null,quoteAt:publication.feed?.quoteAt??null,
     spot:publication.feed?.fresh?'active':publication.feed?'stale':'pending',
-    leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
+    leveraged:publication.feed?.fresh&&s.leveraged?.listing&&s.leveraged.at===publication.feed.quoteAt&&leveragedCurrent(s.leveraged.at,now)?s.leveraged.status:s.leveraged?.listing?'stale':'pending'};
    return json({...health,version:'V33.1',listing,discovery:discoveryHealth(s,c.roster,now),service:'up',asOf:s.lastAt,lastSuccessAt:s.lastSuccessAt??null,
     regionSeasons:s.regionSeasons,memberCount:s.members.length,rosterRevision:c.revision,lastError:s.lastError,
     productsAt:p.at||null,products},health.ok?200:503,false);
