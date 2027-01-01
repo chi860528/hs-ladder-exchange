@@ -1,6 +1,5 @@
 import http from "node:http";
-import {readFileSync} from "node:fs";
-import {resolve,dirname} from "node:path";
+import {resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {randomBytes} from "node:crypto";
 import {fetchLeaderboard} from "../worker/leaderboard-service.mjs";
@@ -20,11 +19,11 @@ import {createMarketEngine} from "./market-engine.mjs";
 import {createPublicSync,PUBLIC_URL} from "./public-sync.mjs";
 import {reply,jump,validHost,form,adminSession,isAdminCurrent,requireAdmin} from "./http-middleware.mjs";
 import {renderStatusPage,renderOAuthPage} from "./views/status-page.mjs";
+import {readLocalPage,renderOverlayPage} from "./views/local-pages.mjs";
 
-const home=dirname(fileURLToPath(import.meta.url));
 export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>fetch(...args),marketWorker=fetchLeaderboard,clock=Date.now}={}){
  const host="127.0.0.1",origin="http://localhost:"+port,redirect=origin+"/oauth/callback";
- const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8"),trendHtml=readFileSync(resolve(home,"trend.html"),"utf8");
+ const dashboardHtml=renderOverlayPage({mode:"local-live"}),holderOverlayHtml=renderOverlayPage({mode:"local-live",overlay:true}),quotesHtml=readLocalPage("quotes.html"),tickerHtml=readLocalPage("ticker.html"),trendHtml=readLocalPage("trend.html");
  const store=createStore(dir,{clock}),initial=store.readInitialState(),holderSecret=initial.holderSecret;
  const controlKey=randomBytes(32).toString("base64url"),auth=createTwitchAuth({redirect,fetchFn}),engine=createMarketEngine({store,initial,worker:marketWorker,origin,clock}),sync=createPublicSync({store,initial,engine,fetchFn,clock});
  let rewards=[],timers=[];
@@ -59,7 +58,7 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
     const current=engine.getSnapshot(),now=clock(),{q,inverseState,ledger,connection}=current,market=marketReadModel(current,now,{includeBreadth:true});
     return reply(res,JSON.stringify({quote:q,regions:market.regions,fresh:market.fresh,points:inverseState.points.slice(-2000),breadthPoints:market.breadthPoints,intraday:market.intraday,dailyBars:inverseState.dailyBars??[],attribution:market.attribution,activity:market.activity,connection,...snapshotPair(ledger,q,{connection,now})}),200,"application/json; charset=utf-8");
    }
-   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname))return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'));
+   if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname))return reply(res,u.pathname==="/overlay"?holderOverlayHtml:dashboardHtml);
    if(req.method==="GET"&&u.pathname==="/admin"){
     const session=adminSession(req,auth);
     if(!session)return reply(res,statusPage("請先在同一瀏覽器登入 Twitch 授權，再開啟私人名冊。"),403);
