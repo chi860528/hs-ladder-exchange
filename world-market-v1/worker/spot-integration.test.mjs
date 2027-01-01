@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker,{poll} from './handler.mjs';
+import {overlaySnapshot} from './overlay.mjs';
 import {advanceNative} from './native-quote.mjs';
 import {SEED,INITIAL} from './generated.mjs';
 import {advance,publicSummary} from './engine.mjs';
@@ -46,6 +47,7 @@ test('scheduled AP first-place alone lists all three on one clock. A drop-out pa
   const m=await get('/api/market'),s=await get('/api/summary'),p=await get('/api/products');
   assert.deepEqual([m.source,m.syncedAt,m.feed.fresh,m.feed.long.price,m.feed.inverse.price],['official-ladder-v1',t0,true,100,100]);
   const ticker=await get('/api/ticker');
+  assert.deepEqual([ticker.quote.primaryRegion,ticker.quote.rank],['AP',1]);
   assert.deepEqual([ticker.source,ticker.quote.market.price,ticker.quote.inverse.price,ticker.nagi2.price,ticker.nagi2.observedAt,ticker.quote.quoteAt,ticker.fresh],['official-ladder-v1',100,100,54.08,t0,t0,true]);
   const overlay=await worker.fetch(new Request('https://example.invalid/overlay'),env);
   assert.equal(overlay.status,200);assert.match(await overlay.text(),/official-ladder-v1/);
@@ -70,4 +72,9 @@ test('scheduled AP first-place alone lists all three on one clock. A drop-out pa
   now+=240000;
   assert.equal((await get('/api/market')).feed.fresh,false);
  }finally{globalThis.fetch=realFetch;Date.now=realNow;db.close()}
+});
+
+test('missing price data does not undo a listing or report an IPO indication',()=>{
+ const empty=overlaySnapshot({leveraged:{listing:{seriesId:'NAGI2-IPO-2027'}}},t0);
+ assert.equal(empty.nagi2.phase,'unknown');assert.equal(empty.nagi2.price,null);assert.equal(empty.fresh,false);
 });

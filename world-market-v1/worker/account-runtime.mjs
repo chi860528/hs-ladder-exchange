@@ -211,7 +211,7 @@ async function paperQuote(env,symbol,now,snapshot={}){
   if(symbol==='NAGIR'&&typeof f.inverseSeriesId!=='string')throw Error();
   const cents=paperCents(v?.price);if(cents===null)throw Error();
   return {symbol,cents,quoteAt:f.quoteAt};
- }catch(e){if(e.paperStatus)throw e;throw paperIssue('目前沒有正式上市的有效新行情，請稍後重新報價',409)}
+ }catch(e){if(e.paperStatus)throw e;throw paperIssue('目前無法核對最新天梯報價，暫停新增委託。原有委託可撤銷，請稍後重新報價',409)}
 }
 function paperPositionMap(json){
  const x=JSON.parse(json);if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid position state');
