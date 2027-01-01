@@ -5,8 +5,7 @@ import {fileURLToPath} from "node:url";
 import {randomBytes} from "node:crypto";
 import worker from "../worker/index.js";
 import {holderCode} from "./holder-crypto.mjs";
-import {intradaySeries,breadthPoints} from "./intraday.mjs";
-import {activitySummary,attribution} from "./market-tape.mjs";
+import {marketReadModel} from "./market-read-model.mjs";
 import {freshQuote} from "./quote.mjs";
 import {snapshot,snapshotPair} from "./ledger-snapshot.mjs";
 import {createSocketManager} from "./twitch-socket.mjs";
@@ -23,11 +22,11 @@ import {reply,jump,validHost,form,adminSession,isAdminCurrent,requireAdmin} from
 import {renderStatusPage,renderOAuthPage} from "./views/status-page.mjs";
 
 const home=dirname(fileURLToPath(import.meta.url));
-export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>fetch(...args),marketWorker=worker}={}){
+export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>fetch(...args),marketWorker=worker,clock=Date.now}={}){
  const host="127.0.0.1",origin="http://localhost:"+port,redirect=origin+"/oauth/callback";
  const html=readFileSync(resolve(home,"overlay.html"),"utf8"),quotesHtml=readFileSync(resolve(home,"quotes.html"),"utf8"),tickerHtml=readFileSync(resolve(home,"ticker.html"),"utf8"),trendHtml=readFileSync(resolve(home,"trend.html"),"utf8");
- const store=createStore(dir),initial=store.readInitialState(),holderSecret=initial.holderSecret;
- const controlKey=randomBytes(32).toString("base64url"),auth=createTwitchAuth({redirect,fetchFn}),engine=createMarketEngine({store,initial,worker:marketWorker,origin}),sync=createPublicSync({store,initial,engine,fetchFn});
+ const store=createStore(dir,{clock}),initial=store.readInitialState(),holderSecret=initial.holderSecret;
+ const controlKey=randomBytes(32).toString("base64url"),auth=createTwitchAuth({redirect,fetchFn}),engine=createMarketEngine({store,initial,worker:marketWorker,origin,clock}),sync=createPublicSync({store,initial,engine,fetchFn,clock});
  let rewards=[],timers=[];
  const sockets=createSocketManager({
   config:engine.getConfig,canRetry:()=>Boolean(auth.hasToken()&&engine.getConfig()),
@@ -35,7 +34,7 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
   onStatus:engine.setConnection,onGap:()=>{},onEvent:engine.recordEvent
  });
  function statusPage(message=""){
-  const {connection,ledger,q}=engine.getSnapshot(),{long:snapshotLong,inverse:snapshotInverse}=snapshotPair(ledger,q);
+  const {connection,ledger,q}=engine.getSnapshot(),{long:snapshotLong,inverse:snapshotInverse}=snapshotPair(ledger,q,{now:clock()});
   return renderStatusPage({connection,hasLedger:store.hasLedger(),snapshotLong,snapshotInverse,rewards,config:engine.getConfig(),clientId:auth.getClientId(),publicStatus:sync.getStatus(),controlKey,publicUrl:PUBLIC_URL,dir,message});
  }
  const readForm=req=>form(req,controlKey);
@@ -54,11 +53,11 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
    if(req.method==="GET"&&u.pathname==="/api/sync-status")return reply(res,JSON.stringify({status:sync.getStatus()}),200,"application/json; charset=utf-8");
    if(req.method==="GET"&&u.pathname==="/api/ticker"){
     const {q,regions,inverseState}=engine.getSnapshot();
-    return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q),regions:regionalStatus(regions),points:inverseState.points.slice(-120).map(({t,season,seriesId,long,inverse})=>({t,season,seriesId,long,inverse}))}),200,"application/json; charset=utf-8");
+    return reply(res,JSON.stringify({quote:q,fresh:freshQuote(q,clock()),regions:regionalStatus(regions),points:inverseState.points.slice(-120).map(({t,season,seriesId,long,inverse})=>({t,season,seriesId,long,inverse}))}),200,"application/json; charset=utf-8");
    }
    if(req.method==="GET"&&u.pathname==="/api/quotes"){
-    const {q,regions,inverseState,ledger,connection}=engine.getSnapshot(),activity=activitySummary(ledger);
-    return reply(res,JSON.stringify({quote:q,regions:regionalStatus(regions),fresh:freshQuote(q),points:inverseState.points.slice(-2000),breadthPoints:breadthPoints(inverseState,q),intraday:intradaySeries(q,inverseState,activity),dailyBars:inverseState.dailyBars??[],attribution:freshQuote(q)?attribution(q,inverseState.points):null,activity,connection,...snapshotPair(ledger,q,{connection})}),200,"application/json; charset=utf-8");
+    const current=engine.getSnapshot(),now=clock(),{q,inverseState,ledger,connection}=current,market=marketReadModel(current,now,{includeBreadth:true});
+    return reply(res,JSON.stringify({quote:q,regions:market.regions,fresh:market.fresh,points:inverseState.points.slice(-2000),breadthPoints:market.breadthPoints,intraday:market.intraday,dailyBars:inverseState.dailyBars??[],attribution:market.attribution,activity:market.activity,connection,...snapshotPair(ledger,q,{connection,now})}),200,"application/json; charset=utf-8");
    }
    if(req.method==="GET"&&["/dashboard","/overlay"].includes(u.pathname))return reply(res,html.replace('const MODE="site-demo";','const MODE="local-live";').replace('const OVERLAY=false;','const OVERLAY='+String(u.pathname==="/overlay")+';'));
    if(req.method==="GET"&&u.pathname==="/admin"){
@@ -67,9 +66,9 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
     const v=await auth.ensureToken(),config=engine.getConfig();
     if(!isAdminCurrent(auth,session))return reply(res,"授權已失效",403,"text/plain");
     if(!config||v.user_id!==config.broadcasterId)return reply(res,statusPage("請先選擇認購獎勵，載入本機名冊。"),403);
-    const copy=structuredClone(engine.getSnapshot().ledger),lookup=await accountNames(copy,auth.helix);
+    const current=engine.getSnapshot(),now=clock(),copy=structuredClone(current.ledger),lookup=await accountNames(copy,auth.helix);
     if(!isAdminCurrent(auth,session))return reply(res,"授權已失效",403,"text/plain");
-    return reply(res,renderAdmin(copy,engine.getSnapshot().q,{...lookup,lookupCodes:holderSecret?new Map(Object.values(copy.events).filter(e=>e.state==="granted"&&e.reference).map(e=>[e.uid,holderCode(holderSecret,e.uid)])):new Map(),controlKey,dailyLimit:true,notice:u.searchParams.get("switched")==="1"?"換邊成功，原始兌換與總股數均已保留。":u.searchParams.get("reset")==="1"?"人氣週期已重置。所有人的股數、買點與操作歷史保持不變。":u.searchParams.get("confirmed")==="1"?"已確認本期股東立場；股數與買點不變。":""}));
+    return reply(res,renderAdmin(copy,current.q,{...lookup,now,lookupCodes:holderSecret?new Map(Object.values(copy.events).filter(e=>e.state==="granted"&&e.reference).map(e=>[e.uid,holderCode(holderSecret,e.uid)])):new Map(),controlKey,dailyLimit:true,notice:u.searchParams.get("switched")==="1"?"換邊成功，原始兌換與總股數均已保留。":u.searchParams.get("reset")==="1"?"人氣週期已重置。所有人的股數、買點與操作歷史保持不變。":u.searchParams.get("confirmed")==="1"?"已確認本期股東立場；股數與買點不變。":""}));
    }
    if(req.method==="POST"&&["/admin/sentiment-reset","/admin/stance"].includes(u.pathname)){
     const proof=await adminForm(req);if(!proof)return noAdmin(res);
@@ -81,7 +80,7 @@ export function createTwitchServer({dir=dataDir(),port=8789,fetchFn=(...args)=>f
    }
    if(req.method==="GET"&&u.pathname==="/api/state"){
     const {ledger,q,connection}=engine.getSnapshot();
-    return reply(res,JSON.stringify(snapshot(ledger,q,{mode:"live",connection,instrument:u.searchParams.get("instrument")==="inverse"?"inverse":"long"})),200,"application/json; charset=utf-8");
+    return reply(res,JSON.stringify(snapshot(ledger,q,{mode:"live",connection,now:clock(),instrument:u.searchParams.get("instrument")==="inverse"?"inverse":"long"})),200,"application/json; charset=utf-8");
    }
    if(req.method==="POST"&&u.pathname==="/public-pair"){const f=await readForm(req);sync.pair(f.get("publishKey")||"");return jump(res,"/")}
    if(req.method==="POST"&&u.pathname==="/public-pause"){await readForm(req);sync.pause();return jump(res,"/")}
