@@ -15,17 +15,25 @@ async function getPage(server,page,season,fetcher){
  const rows=d.leaderboard.rows.map(r=>({name:r.accountid,rank:r.rank}));if(rows.some(x=>typeof x.name!=='string'||!Number.isInteger(x.rank)||x.rank<1))throw Error('invalid row');
  const pg=d.leaderboard.pagination;
  if(!pg||!Number.isInteger(pg.totalPages)||pg.totalPages<0)throw Error('invalid pagination');
+ if(!rows.length&&(page!==1||pg.totalSize!==0||![0,1].includes(pg.totalPages)))throw Error('unverified empty page');
  if(rows.some(x=>x.rank<1+(page-1)*25||x.rank>page*25)||new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('unreliable rank page');
  return {season:d.seasonId,rows,totalPages:pg.totalPages};
 }
 export async function collectRegion(server,fetcher=fetch,{minSeason=null}={}){
  try{
- const first=await getPage(server,1,undefined,fetcher),oldSeason=Number.isInteger(minSeason)&&first.season<minSeason,end=oldSeason?1:Math.max(1,Math.min(MAX_PAGE,first.totalPages)),pages=[first];
+ let first=await getPage(server,1,undefined,fetcher),explicitSeasonProbe=false;
+ // Defaults switch only after the first player appears in a realm. The exact
+ // requested current season can already be valid and EMPTY. Query the official
+ // season explicitly, verify the response, and keep old header only on failure.
+ if(Number.isInteger(minSeason)&&first.season<minSeason){
+   try{const current=await getPage(server,1,minSeason,fetcher);first=current;explicitSeasonProbe=true}catch{}
+ }
+ const oldSeason=Number.isInteger(minSeason)&&first.season<minSeason,end=oldSeason?1:Math.max(1,Math.min(MAX_PAGE,first.totalPages)),pages=[first];
  for(let i=2;i<=end;i+=4){const group=await Promise.all(Array.from({length:Math.min(4,end-i+1)},(_,n)=>getPage(server,i+n,first.season,fetcher)));pages.push(...group);}
  let rows=pages.flatMap(x=>x.rows);
  if(new Set(rows.map(x=>x.rank)).size!==rows.length)throw Error('cross-page rank conflicts');
  // A mutable board can overlap by name as actual same-name accounts. Engine handles duplicates conservatively.
- return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages,oldSeasonProbe:oldSeason};
+ return {season:first.season,at:Date.now(),rows,limit:Math.min(end*25,first.totalPages*25),totalPages:first.totalPages,oldSeasonProbe:oldSeason,explicitSeasonProbe};
  }catch(e){return {error:String(e.message).slice(0,100)}}
 }
 export async function collectLinked(fetcher=fetch,env){
