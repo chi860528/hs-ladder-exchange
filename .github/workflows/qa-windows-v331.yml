@@ -1,0 +1,59 @@
+name: Windows launcher verification only
+on:
+  push:
+    branches: [qa/windows-v331-eb7b84e0]
+    paths: ['verify-only/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: verify-only
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Windows CMD and PowerShell with isolated local data
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dst = Join-Path $env:RUNNER_TEMP '爐石 測試'
+          New-Item -ItemType Directory -Path $dst | Out-Null
+          $zip = Join-Path $dst 'HS-Exchange-V33.1.zip'
+          $cmd = Join-Path $dst 'Start-V331.cmd'
+          [IO.File]::WriteAllBytes($cmd, [Convert]::FromBase64String((Get-Content -Raw 'verify-only/launcher.b64')))
+          $b64 = ((Get-ChildItem 'verify-only/part*.b64' | Sort-Object Name | ForEach-Object { (Get-Content -Raw $_.FullName).Trim() }) -join '')
+          [IO.File]::WriteAllBytes($zip,[Convert]::FromBase64String($b64))
+          if((Get-FileHash $zip).Hash -ne 'eb7b84e0e0bf18471ed0f4998c92cd9dd7269c078a3ab47b1e33b1d1fcf994c4'){ throw 'zip hash' }
+          if((Get-FileHash $cmd).Hash -ne '22054cfa778e064e740d3cd23e1911c8433c1286c03a083fe60db6083989a2d1'){throw 'cmd hash'}
+          $env:NAGI_DATA_DIR = Join-Path $dst '空白帳本'
+          $env:NAGI_BACKUP_DIR = Join-Path $dst '備份'
+          $p = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c Start-V331.cmd' -WorkingDirectory $dst -PassThru -NoNewWindow -RedirectStandardOutput "$dst/stdout.log" -RedirectStandardError "$dst/stderr.log"
+          try {
+            $ready = $false
+            for($i=0;$i -lt 75;$i++){
+              if($p.HasExited){break}
+              Start-Sleep -Milliseconds 800
+              try {
+                $html = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest 'http://127.0.0.1:8789/' -TimeoutSec 3).RawContentStream.ToArray())
+                if($html.Contains('V33.1 全球行情版')){ $ready = $true; break }
+              } catch { continue }
+            }
+            if(!$ready) { Get-Content "$dst/stderr.log" | Select-Object -Last 8; throw 'Launcher not ready' }
+            foreach($path in '/overlay','/api/quotes','/ladder-scan'){
+              $res = Invoke-WebRequest ('http://127.0.0.1:8789'+$path) -TimeoutSec 5
+              if($res.StatusCode -ne 200 -or $res.RawContentLength -le 0){throw 'Local response'}
+            }
+            Write-Output 'PASS real CMD, Expand-Archive, Windows filenames, 8789, OBS and ladder'
+          } finally {
+            if(!$p.HasExited){taskkill /F /T /PID $p.Id | Out-Null}
+          }
+          Set-Location (Join-Path $dst 'HS-Exchange-V33.1')
+          node sync-start.mjs --verify-only
+          if($LASTEXITCODE -ne 0){throw 'Verify failed'}
+          node 回歸檢查/run.mjs
+          if($LASTEXITCODE -ne 0){throw 'Regression failed'}
