@@ -39,3 +39,35 @@ jobs:
       - name: Reconstruct and verify desktop release
         shell: bash
         run: python scripts/build-desktop-release.py "$RUNNER_TEMP/hs-release" --verify
+
+      - name: Preserve exact Linux-built archive for cross-platform launcher smoke test
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: linux-release-zip
+          path: ${{ runner.temp }}/hs-release/output/HS-Exchange-*.zip
+          if-no-files-found: error
+          retention-days: 1
+  launcher-cross-platform:
+    needs: desktop-release
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: linux-release-zip
+          path: ${{ runner.temp }}/hs-linux-release
+      - name: Test the actual CMD on the exact Linux-built release ZIP
+        shell: bash
+        run: |
+          archives=("$RUNNER_TEMP/hs-linux-release"/HS-Exchange-V*.zip)
+          test "${#archives[@]}" -eq 1
+          version=$(node -p "require('./release.json').version.replaceAll('.','')")
+          python scripts/windows-launcher.py "${archives[0]}" "$RUNNER_TEMP/hs-linux-release/Start-V${version}-Node-Fix1.cmd" --verify-windows
