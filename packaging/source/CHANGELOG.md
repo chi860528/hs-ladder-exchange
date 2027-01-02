@@ -1,3 +1,9 @@
+# V34.3.0 (2027-01-02)
+
+- Players belong to a nationality-based market, not a rank server. Remove realm-only roster authorization. Exact IDs can join AP, NA, EU with immediate equal weights and neutral admission. Existing stable IDs, monthly ETF membership, old prices and historical audit remain unchanged.
+- Deduplicate exact cross-realm discoveries; reject same-realm duplicate IDs and conflicting normalized spellings. Keep individual protected identity rules.
+- Keep all V34.2.1 Windows launcher checks.
+
 # V34.2.1 (2027-01-02)
 
 - Remove Windows device redirection from every CMD entry point; validate every shipped CMD in Windows CI and refuse regressions at packaging time.

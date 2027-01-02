@@ -132,7 +132,7 @@ function eligible(seed,raw,at,season,extra){
  const result=[],seen=new Set;for(const m of seed.members.filter(x=>x.country==='TW'&&x.type==='rank'&&!x.identityPolicy)){
   if(seen.has(m.lookup))continue;seen.add(m.lookup);
   const target=Object.keys(PRODUCTS).find(k=>PRODUCTS[k].lookup===m.lookup);
-  const obs=Object.fromEntries(Object.entries(observations(raw,m.lookup,at,target?extra[target]:undefined)).filter(([s,r])=>r.season===season&&(!m.verifiedServers||m.verifiedServers.includes(s))));if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
+  const obs=Object.fromEntries(Object.entries(observations(raw,m.lookup,at,target?extra[target]:undefined)).filter(([,r])=>r.season===season));if(Object.keys(obs).length)result.push({id:m.id,name:m.name,obs,best:Math.min(...Object.values(obs).map(r=>r.rank))});
  }
  return result.sort((a,b)=>a.best-b.best||a.id.localeCompare(b.id));
 }

@@ -2,7 +2,7 @@
 import {collectRegion} from '../../開發備份/全球行情/worker/collector.mjs';
 import {minimumSeason} from '../../開發備份/全球行情/worker/season.mjs';
 import {flags} from '../../開發備份/全球行情/worker/flag-evidence.mjs';
-import {marketByCountry,norm} from '../../開發備份/全球行情/worker/classification.mjs';
+import {marketByCountry,norm,identityCollisions} from '../../開發備份/全球行情/worker/classification.mjs';
 import {GLOBAL_MARKET_ORIGIN} from './global-stock-sync.mjs';
 const servers=['AP','NA','EU'];
 export async function scan(previous=null,fetcher=fetch){
@@ -14,7 +14,7 @@ export async function scan(previous=null,fetcher=fetch){
   return data.members;
  };
  const [members,...boards]=await Promise.all([read().catch(()=>null),...servers.map(s=>collectRegion(s,fetcher,{minSeason:Math.max(season,previous?.regions?.[s]?.season||0)}))]);
- const regions={},observed=[],rows=[],counts=new Map(),at=Date.now();
+ const regions={},observed=[],rows=[],identity=identityCollisions(),at=Date.now();
  for(const [i,s] of servers.entries()){
   const b=boards[i],prior=previous?.regions?.[s];
   const ok=!!(!b.error&&!b.oldSeasonProbe&&b.season>=Math.max(minimumSeason(at),prior?.season||0)&&b.at>at-720000&&Number.isInteger(b.totalSize)&&b.totalSize>=0&&
@@ -25,7 +25,7 @@ export async function scan(previous=null,fetcher=fetch){
   }
   regions[s]={valid:true,season:b.season,at:b.at,count:Math.min(200,b.rows.length)};
   for(const x of b.rows){
-   counts.set(norm(x.name),(counts.get(norm(x.name))||0)+1);
+   identity.observe(s,x.name);
    if(x.rank>200)continue;
    const old=previous?.rows?.find(r=>r.server===s&&r.season===b.season&&r.name===x.name);
    observed.push({...x,server:s,season:b.season,at:b.at,fresh:true,isNew:!old,firstAt:old?.firstAt||b.at});
@@ -36,20 +36,20 @@ export async function scan(previous=null,fetcher=fetch){
  for(const r of members?observed:[]){
   const key=norm(r.name);
   if(!key||r.name.trim()!==r.name||Array.from(r.name).length>80||/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(r.name)||
-     counts.get(key)!==1||key==='rex')continue;
+     identity.local(r.server,r.name)||key==='rex')continue;
   const match=members.filter(m=>norm(m.lookup)===key||norm(m.name)===key);
   if(match.length>1)continue;
   if(match.length===1){
    const m=match[0];
-   if(m.lookup!==r.name||m.identityPolicy||m.verifiedServers&&(!Array.isArray(m.verifiedServers)||!m.verifiedServers.includes(r.server)))continue;
+   if(m.lookup!==r.name||m.identityPolicy)continue;
    const country=m.country||m.regionMarker;
    const market=country==='EMEA'?'EUMI':country==='AMER'?'USMI':marketByCountry.get(country);
    if(!market||market!==m.market||m.country&&m.regionMarker)continue;
    rows.push({...r,status:'已在冊',country,market});
    continue;
   }
-  if(!complete)continue;
-  const sources=flags.filter(f=>f.season===r.season&&f.server===r.server&&f.name===r.name&&Number.isSafeInteger(f.at)&&f.at<=r.at);
+  if(!complete||identity.ambiguous(r.server,r.name))continue;
+  const sources=flags.filter(f=>f.season===r.season&&f.name===r.name&&Number.isSafeInteger(f.at)&&f.at<=r.at);
   if(new Set(sources.map(f=>f.country)).size!==1)continue;
   const country=sources[0].country,market=marketByCountry.get(country);
   if(market)rows.push({...r,status:'有旗幟候選',country,market});

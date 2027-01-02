@@ -100,7 +100,6 @@ export function evaluateOperation(input,base,at){
   const c=classification(operation,base.seed.markets);
   result={id:operation.id,name:operation.name,lookup:operation.lookup,...c,type:'rank',ranks:{},sourceAt:{},sourceFlags:c.country?[c.country]:[],identityPolicy:null};
   if(operation.op==='approve'){
-   result.verifiedServers=[operation.server];
    result.detectedAt=operation.at;
    result.flagAt=at;
   }

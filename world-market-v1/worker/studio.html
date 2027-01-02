@@ -293,7 +293,7 @@ function syncMarket(){const c=$('country').value,m=c==='EMEA'?'EUMI':c==='AMER'?
 function resetEditor(){choose('add',null,false)}
 function choose(op,m,focus=true){
  mode=op;selected=m;invalidate();$('editorTitle').textContent=labels[op]+'成分'+(m?' · '+m.name:'');
- $('editorHint').textContent=op==='add'?'若官方 API 出現同名歧義，系統暫停識別，不自動猜測。':op==='update'?'可調整顯示名稱、國旗與歸屬市場，不改動官方 API 身分。':op==='remove'?'移除會封存原代碼，歷史行情與股東系統不受影響。':'恢復已核對成分，保留原代碼，以新上市基準銜接。';
+ $('editorHint').textContent=op==='add'?'核定玩家國旗與指數後，三服精確 ID 自動納入；真正同名歧義才暫停辨識。':op==='update'?'可調整顯示名稱、國旗與歸屬市場，不改動官方 API 身分。':op==='remove'?'移除會封存原代碼，歷史行情與股東系統不受影響。':'恢復已核對成分，保留原代碼，以新上市基準銜接。';
  $('memberId').value=m?.id??('S-'+crypto.randomUUID().replaceAll('-',''));$('memberId').readOnly=op!=='add';$('memberName').value=m?.name??'';$('lookup').value=m?.lookup??'';$('lookup').readOnly=op!=='add';$('country').value=m?.country??m?.regionMarker??'';$('market').value=m?.market??'';$('reason').value='';$('identity').checked=false;
  const fieldsVisible=op==='add'||op==='update';
  for(const id of ['nameLabel','lookupLabel','countryLabel','marketLabel'])$(id).hidden=!fieldsVisible;

@@ -48,7 +48,7 @@ test('six prices advance every minute, actual AP US EU collection stays on the f
  db.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));
  const env={DB:storage(db),STOCK_PUBLISH_HASH:createHash('sha256').update(key).digest('hex')};
  const taiwan=SEED.members.filter(m=>m.country==='TW'&&m.type==='rank'&&!m.identityPolicy&&
-  (!m.verifiedServers||m.verifiedServers.includes('AP'))&&!['js5','Shaxy','Nagitololz'].includes(m.lookup))
+  !['js5','Shaxy','Nagitololz'].includes(m.lookup))
   .slice(0,10).map(m=>m.lookup);
  assert.equal(new Set(taiwan).size,10);
  const names=['Nagitololz','js5','Shaxy',...taiwan],requests=[];
