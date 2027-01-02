@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {cleanPublicFeed,makePublicFeed} from "./public-feed.mjs";
+import {readFileSync} from "node:fs";
+const now=Date.now(),q={season:158,observedAt:now,quoteAt:now,market:{price:153.53},inverse:{price:98,dayChange:-1,longDayChange:1,seriesId:"current"}};
+const state={points:[{t:now,season:158,long:153.53,inverse:98,seriesId:"current",uid:"SECRET_UID"}],dailyBars:[{t:now,season:158,side:"long",o:150,h:154,l:149,c:153.53,alias:"PRIVATE_ALIAS"}]};
+const a={total:100,sides:{long:{volume:100,buy:100,sell:0,positions:[{uid:"PRIVATE_ID"}]},inverse:{volume:0,buy:0,sell:0}},recent:[{alias:"PRIVATE_ALIAS"}]};
+const reg=[{region:"AP",status:"found",last:{rank:18,observedAt:now},baseRank:20,weight:.5},{region:"US",status:"found",last:{rank:481,observedAt:now},baseRank:500,weight:.5},{region:"EU",status:"notFound",last:null,weight:0}];const f=makePublicFeed(q,state,reg,a,{long:{rank:.5,crowd:.5},inverse:{rank:-.5,crowd:-.5}},true);
+assert(f.fresh);assert.equal(f.regions[1].rank,481);assert.equal(f.regions[2].rank,null);assert.equal(f.regions[0].weight,.5);assert.equal(f.long.volume,100);assert.equal(f.points.length,1);assert(!JSON.stringify(f).includes("PRIVATE"));assert(!JSON.stringify(f).includes("SECRET"));assert.equal(cleanPublicFeed({...f,admin:"secret"}).admin,undefined);
+const src=readFileSync(new URL("twitch-server.mjs",import.meta.url),"utf8");
+for(const item of ['六大指數行情','個股行情（六商品總覽）','股東總名冊（券商）','正式股東交易頁'])assert(src.indexOf(item)>0&&src.indexOf(item)<src.indexOf('Client ID（公開識別碼）'));assert(src.indexOf('直播瀏覽器網址')>src.indexOf('授權憑證只存記憶體'));
+assert(!src.includes('正反個股專業行情'));assert(!src.includes('皓賢正2私人股東名冊'));assert(src.includes('t.hint=20'));assert(src.includes('public-pair'));assert(src.includes('public-pause'));
+console.log("PASS V14: aggregate-only public payload, all regional values and equal coefficients, admin homepage ordering, key controls, NA verified hint");

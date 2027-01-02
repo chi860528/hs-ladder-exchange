@@ -1,0 +1,148 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>V33.8 本機驗收</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.6 system-ui,sans-serif;background:#10151d;color:#eef3fa;color-scheme:dark}
+body{max-width:1060px;margin:0 auto;padding:clamp(16px,3vw,32px)}
+.banner{background:#42331e;border:1px solid #8c6b35;color:#f8dfb0;padding:18px 22px;border-radius:12px;font-weight:700;margin-bottom:26px}
+h1,h2{line-height:1.35;text-wrap:balance}h1{font-size:clamp(24px,3vw,30px);margin:0 0 12px}h2{font-size:21px;margin:0}p{margin:0;text-wrap:pretty}
+.card{display:grid;gap:20px;background:#192332;border:1px solid #3e5269;padding:clamp(18px,3vw,28px);border-radius:14px;margin:28px 0}
+button,input,select,a.btn{font:inherit;border-radius:9px;border:1px solid #5b7591;padding:11px 15px;background:#21374d;color:white;min-height:44px;min-width:0;max-width:100%}
+button,a.btn{cursor:pointer;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;justify-self:start;text-align:center;text-wrap:balance}
+button:hover,a.btn:hover{background:#365d7d}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #e8bf6b;outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:end}
+.fields.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.field{display:grid;gap:8px;min-width:0;color:#d3deeb;font-weight:600}
+.field input,.field select{width:100%;font-weight:400}
+.field.product{width:min(100%,320px)}
+.options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.option{display:flex;align-items:center;gap:9px;min-width:0;min-height:50px;padding:12px;border-radius:9px;background:#202e40;border:1px solid #3e5269;cursor:pointer;line-height:1.4;text-wrap:balance}
+.option:has(input:checked){border-color:#e8bf6b;background:#383226}
+.option input{margin:0;min-height:0;flex:0 0 auto;width:17px;height:17px;accent-color:#e8bf6b}
+.muted{color:#b4c4d7}.result{border-top:1px solid #38495e;padding-top:14px}
+#status{white-space:pre-wrap;padding:16px;border:1px solid #4d617a;border-radius:9px}
+#apply,#grant,#approvalSave{background:#e8bf6b;color:#17202c;border-color:#e8bf6b}
+#apply:hover,#grant:hover,#approvalSave:hover{background:#f3d08d}
+button:disabled{opacity:.5;cursor:not-allowed}#reset{border-color:#ac7373;color:#ffd0d0;background:#432d34}
+@media(max-width:760px){.options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){body{padding:16px}.card{gap:18px;margin:24px 0;padding:18px}.fields,.fields.three{grid-template-columns:1fr;gap:16px}.row{align-items:stretch;gap:12px}.row button,.row a.btn{width:100%}.options{gap:12px}.option{padding:11px 9px}#apply,#grant,#approvalSave,#reset{width:100%}}
+[hidden]{display:none!important}
+.card,.card>*{min-width:0}
+.entry{margin:18px auto;gap:14px}
+.entry .banner{margin:0;padding:12px 15px;font-size:14px}
+.entry .row{gap:10px}
+#makerDemo,#makerTrade{border-color:#e8bf6b;color:#ffe4aa}
+#depth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:20px;background:#111c2a;padding:16px;border-radius:10px;font-variant-numeric:tabular-nums}
+#depth p{font-size:14px;margin-top:8px}
+#depth table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+#depth :is(td,th){padding:4px 2px;text-align:center;overflow-wrap:anywhere}
+#depth th{font-weight:500;color:#afc4db;font-size:13px}
+#depth td{border-top:1px solid #33495c}
+#depth tbody tr:first-child{font-weight:700;background:#22374e}
+#depth :is(td,th):nth-child(2){color:#ffabb1;border-right:1px solid #33495c}
+#depth :is(td,th):nth-child(3){color:#70dfbf}
+#depth select{padding:7px 10px}
+@media(max-width:760px){#depth{grid-template-columns:1fr;gap:10px;padding:12px}#depth th,#depth td{font-size:12px}}
+@media(max-width:380px){#depth{padding:8px}#depth th{font-size:11px}}
+</style>
+<body>
+<h1>V33.8 券商驗收控制台</h1>
+<p class="muted">離線沙盒只使用虛構帳戶與行情。重建情境或關閉啟動視窗會清除本次操作。</p>
+<section class="card entry">
+ <h2>選擇驗收情境</h2>
+ <div class="row">
+  <button id="makerDemo" type="button">重建六檔自動造市</button>
+  <button id="trialDemo" type="button">重建零持股試撮</button>
+  <button id="fullDemo" type="button">重建完整驗收環境</button>
+ </div>
+ <p id="scene" class="banner" role="status">正在讀取模式…</p>
+ <div id="depth" hidden>
+  <div>
+   <label class="field product">撮合簿五檔
+    <select id="depthSymbol">
+     <option value="NAGI2">皓賢正2（NAGIL）</option><option value="NAGI">皓賢正股</option>
+     <option value="NAGIR">皓賢反1</option><option value="JS5">賊克股</option>
+     <option value="SHAXY">薛喜股</option><option value="TW10">台灣 Top10 ETF</option>
+    </select>
+   </label>
+   <p id="depthQuote" role="status">正在讀取五檔…</p>
+   <p id="depthTrade" class="muted"></p>
+   <p class="muted">每 5 秒更新。可到第 5 區調整測試報價。</p>
+  </div>
+  <table aria-label="目前撮合簿五檔"><thead><tr><th>買量（股）</th><th>委買價</th><th>委賣價</th><th>賣量（股）</th></tr></thead><tbody id="levels"></tbody></table>
+ </div>
+ <div class="row">
+  <a id="makerTrade" class="btn" href="/holders?view=trade" target="_blank" rel="noopener">開啟下單驗收</a>
+  <a id="makerBook" class="btn" href="/book?symbol=NAGI" target="_blank" rel="noopener">查看六檔撮合簿</a>
+  <button id="seedLiquidity" type="button">載入虛構五檔</button>
+ </div>
+ <p id="seedStatus" class="muted" role="status" hidden></p>
+</section>
+<div class="card"><h2>1. 開戶與測試</h2><div class="row"><a class="btn" href="/holders" target="_blank" rel="noopener">開啟沙盒股東頁</a><button id="refresh">刷新測試狀態</button></div><p class="muted">新頁會自動登入測試股東。試撮期間請先買入現股，再賣出相同股數。未正式上市不得開空。</p></div>
+<div class="card"><h2>2. 券商權限開關</h2><p class="muted">這些開關只管皓賢三檔的信用交易與現股當沖。當沖專區先賣後買仍須核准信用戶。六檔撮合簿開空另須自備 100% 保證金。掛單先按限價預扣，成交價較高時補足差額，餘額不足則整筆拒單。撤單只退回未成交部分。已成交的保證金與賣款分別鎖定，回補成交時再結算。</p>
+<div><label class="field product">商品<select id="symbol"><option value="NAGI">皓賢正股</option><option value="NAGIR">皓賢反1</option><option value="NAGI2">皓賢正2（NAGIL）</option></select></label></div>
+<div class="options"><label class="option"><input type="checkbox" id="financing">融資</label><label class="option"><input type="checkbox" id="margin_short">融券</label><label class="option"><input type="checkbox" id="borrow">借券</label><label class="option"><input type="checkbox" id="daytrade">現股先賣後買</label></div>
+<button id="apply">套用測試開關</button><div id="policy" class="muted result"></div></div>
+<div class="card"><h2>3. 個人信用戶審核</h2><p class="muted">完整驗收模式已預先核准虛構股東三類信用額度。可在這裡調整或停用並測試限制。</p><div id="approvalInfo" class="result muted">目前尚未收到申請。</div><div class="fields three"><label class="field">融資本金額度<input id="financeLimit" type="number" min="0" max="1000000" value="100000"></label><label class="field">融券額度<input id="shortLimit" type="number" min="0" max="1000000" value="100000"></label><label class="field">借券額度<input id="borrowLimit" type="number" min="0" max="1000000" value="100000"></label></div><div class="fields"><label class="field">決定<select id="approvalDecision"><option value="approved">核准額度</option><option value="denied">不核准</option><option value="suspended">停用</option></select></label><label class="field">理由<input id="approvalReason" value="本機驗收"></label></div><button id="approvalSave" disabled>確認個人授信</button></div>
+<div class="card"><h2>4. 發放交易所符文石</h2><div class="fields"><label class="field">發放數量<input id="amount" type="number" min="1" max="100000" step="1" value="1000"></label><label class="field">原因<input id="reason" value="本機驗收補助" maxlength="160"></label></div><button id="grant">發放給虛構測試股東</button><div id="balance" class="muted result">尚未開戶。</div></div>
+<div class="card"><h2>5. 測試行情與跨日</h2><p class="muted">造市模式會按新價格重新掛單，行情過期時撤回造市委託。試撮模式套用有效行情後保留原有委託，六檔改用人工報價。</p><div class="fields three"><label class="field">正股<input id="NAGI" type="number" min="1" value="100"></label><label class="field">反1<input id="NAGIR" type="number" min="1" value="100"></label><label class="field">正2<input id="NAGI2" type="number" min="1" step=".01" value="54.08"></label><label class="field">賊克<input id="JS5" type="number" min="1" value="100"></label><label class="field">薛喜<input id="SHAXY" type="number" min="1" value="100"></label><label class="field">台灣Top10<input id="TW10" type="number" min="1" value="100"></label></div><div class="row"><button id="mark">套用有效測試行情</button><button id="stale">模擬正股、反1行情暫停</button><button id="nextDay">向前一天（測試逾期）</button></div><p id="clock" class="muted"></p></div>
+<div class="card"><h2>6. 重置</h2><p>清除沙盒全部持倉、權限、符文石及記錄，回復未開戶及全部關閉的初始狀態，方便測試授權與拒單。清空後請重建完整驗收環境，才能測試開空。</p><button id="reset">清空本機測試資料</button></div>
+<p id="status" role="status">準備中…</p>
+<script>
+const $=id=>document.getElementById(id);let policies={},day=[],account=null,approval=null,busy=false,grantRetry=null;
+async function api(path,data){const r=await fetch(path,{method:data===undefined?'GET':'POST',headers:data===undefined?{}:{'content-type':'application/json'},...(data===undefined?{}:{body:JSON.stringify(data)})}),j=await r.json();if(!r.ok)throw Error(j.error||'操作失敗');return j}
+function status(t){$('status').textContent=t}
+let makerMode=false,depthRequest=0;
+const price=cents=>(cents/100).toFixed(2);
+async function refreshDepth(){
+ const request=++depthRequest;
+ const symbol=$('depthSymbol').value;
+ $('makerTrade').href=makerMode?'/holders?view=trade&symbol='+symbol+'&side=buy':'/holders?view=trade';
+ $('makerBook').href='/book?symbol='+(makerMode?symbol:'NAGI');
+ if(!makerMode)return;
+ const rows=$('levels');
+ try{
+  const b=await api('/api/exchange/book?symbol='+symbol);
+  if(request!==depthRequest)return;
+  if(b.symbol!==symbol)throw Error('請重新選擇商品。');
+  $('depthQuote').textContent=b.reference?'參考價 '+price(b.reference.priceCents)+'　當日成交 '+b.daily.volume.toLocaleString('zh-TW')+' 股':'行情失效，停止自動報價。';
+  $('depthTrade').textContent=b.lastTrade?'最近成交 '+price(b.lastTrade.priceCents)+' × '+b.lastTrade.quantity.toLocaleString('zh-TW')+' 股':'尚無成交';
+  rows.replaceChildren();
+  for(let i=0;i<5;i++){
+   const bid=b.bids[i],ask=b.asks[i],row=rows.insertRow();
+   for(const value of [bid?bid.quantity.toLocaleString('zh-TW'):'—',bid?price(bid.priceCents):'—',ask?price(ask.priceCents):'—',ask?ask.quantity.toLocaleString('zh-TW'):'—'])row.insertCell().textContent=value;
+  }
+ }catch(e){
+  if(request!==depthRequest)return;
+  rows.replaceChildren();$('depthQuote').textContent='五檔暫時無法讀取。';$('depthTrade').textContent=e.message;
+ }
+}
+$('depthSymbol').onchange=refreshDepth;
+setInterval(()=>{if(makerMode&&!document.hidden)refreshDepth()},5000);
+document.addEventListener('visibilitychange',()=>{if(makerMode&&!document.hidden)refreshDepth()});
+async function load(){const [p,d,c,m,a]=await Promise.all([api('/demo/broker/margin'),api('/demo/broker/daytrade'),api('/demo/broker/credits'),api('/demo/mark'),api('/demo/broker/approval')]);makerMode=m.makerDemo;
+ $('depth').hidden=!makerMode;
+ $('seedLiquidity').textContent=makerMode?'重新核對造市':'載入虛構五檔';
+ $('stale').textContent=makerMode?'模擬六檔行情過期':'模擬正股、反1行情暫停';
+ $('seedStatus').hidden=true;
+ $('scene').textContent=makerMode?'六檔自動造市 ｜ 測試股東起始 50 萬符文石。預設皓賢正2 可用 51.61 買進 9,500 股，從委託回報查看分批成交。':m.trialDemo?'零持股試撮模式 ｜ 皓賢正2 基準 54.08，限價 51.38 至 56.78。其他五檔基準 100，限價 95 至 105。試撮價不列入天梯報價。':m.fullDemo?'人工行情模式 ｜ 六檔可提交限價委託，成交須有對手單。完整驗收情境另含每檔 5 股與三檔信用、當沖權限。':'重置模式 ｜ 請開啟股東頁登入，或從上方選擇測試情境。';$('stale').disabled=m.trialDemo;approval=a.items.find(x=>x.accountRef===m.viewerAccount)||null;$('approvalSave').disabled=!approval;$('approvalInfo').textContent=approval?'狀態：'+({pending:'待審',approved:'已核准',denied:'未核准',suspended:'停用'}[approval.status])+' ｜ 核對碼 '+approval.accountRef.slice(-12):'目前尚未收到申請。';policies=p.policy;day=d.policies;account=c.accounts.find(x=>x.account_id===m.viewerAccount)||null;for(const v of ['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'])$(v).value=m.mark[v];$('clock').textContent=new Date(m.now).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'})+'（人工時鐘）';$('balance').textContent=account?'可用交易所符文石 '+(account.balance_cents/100).toLocaleString('zh-TW',{maximumFractionDigits:2})+' ｜ 帳戶版本 '+account.revision:'尚未開戶。';showPolicy();await refreshDepth()}
+function showPolicy(){const s=$('symbol').value,p=policies[s]||{},d=day.find(x=>x.symbol===s);for(const k of ['financing','margin_short','borrow'])$(k).checked=!!p[k];$('daytrade').checked=!!d?.enabled;$('policy').textContent='目前：融資 '+(p.financing?'開':'關')+' ／ 融券 '+(p.margin_short?'開':'關')+' ／ 借券 '+(p.borrow?'開':'關')+' ／ 先賣後買 '+(d?.enabled?'開':'關')}
+async function run(fn){if(busy)return;busy=true;try{await fn()}catch(e){status(e.message)}finally{busy=false}}
+$('makerDemo').onclick=()=>run(async()=>{
+ if(!confirm('重建六檔自動造市並清空本次虛構操作？'))return;
+ const r=await api('/demo/maker',{});grantRetry=null;$('depthSymbol').value='NAGI2';await load();status(r.notice+' 請重新開啟股東頁。');
+});
+$('seedLiquidity').onclick=()=>run(async()=>{
+ const r=await api('/demo/liquidity',{});$('seedStatus').textContent=r.notice;$('seedStatus').hidden=false;await refreshDepth();
+});
+$('trialDemo').onclick=()=>run(async()=>{if(!confirm('要清空本次沙盒資料，改用零持股、未授信的試撮情境嗎？'))return;const r=await api('/demo/trial',{});grantRetry=null;await load();status(r.notice+' 請重新開啟股東頁。')});
+$('fullDemo').onclick=()=>run(async()=>{if(!confirm('重建完整離線驗收環境並清空本次虛構操作？'))return;const r=await api('/demo/full',{});grantRetry=null;await load();status(r.notice+' 請重新開啟股東頁。')});$('symbol').onchange=showPolicy;$('refresh').onclick=()=>run(async()=>{await load();status('測試狀態已更新。')});
+$('apply').onclick=()=>run(async()=>{const s=$('symbol').value,p=policies[s]||{revision:0},d=day.find(x=>x.symbol===s);await api('/demo/broker/margin',{symbol:s,revision:p.revision,financing:$('financing').checked,margin_short:$('margin_short').checked,borrow:$('borrow').checked});await api('/demo/broker/daytrade-policy',{symbol:s,revision:d.revision,enabled:$('daytrade').checked});await load();status('測試開關已套用，請在股東工作台重新整理。')});
+$('approvalSave').onclick=()=>run(async()=>{if(!approval)return;const statusVal=$('approvalDecision').value,values=['financeLimit','shortLimit','borrowLimit'].map(k=>Number($(k).value)),reason=$('approvalReason').value.trim();if(!reason||values.some(n=>!Number.isInteger(n)||n<0||n>1000000))throw Error('額度或理由不符');if(!confirm('確認只在離線測試帳戶設定授信？'))return;await api('/demo/broker/approval',{account:approval.accountRef,revision:approval.revision,status:statusVal,financing_cents:statusVal==='approved'?values[0]*100:0,short_cents:statusVal==='approved'?values[1]*100:0,borrow_cents:statusVal==='approved'?values[2]*100:0,reason});await load();status('已儲存測試股東個人額度。')});
+$('grant').onclick=()=>run(async()=>{const amount=Number($('amount').value),reason=$('reason').value.trim();if(!account)throw Error('請先在股東頁開立免費模擬帳戶');if(!Number.isInteger(amount)||amount<1||amount>100000||!reason)throw Error('請輸入 1～100000 整數與原因');if(!grantRetry){if(!confirm('確認發放 '+amount+' 測試符文石？'))return;grantRetry={account:account.account_id,revision:account.revision,grantId:crypto.randomUUID(),amountPoints:amount,reason}}try{const g=await api('/demo/broker/grant',grantRetry);grantRetry=null;await load();status(g.replayed?'此筆發放已完成，未重複入帳。':'測試符文石已發放。')}catch(e){grantRetry=null;await load();throw e}});
+$('mark').onclick=()=>run(async()=>{await api('/demo/mark',Object.fromEntries(['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'].map(k=>[k,Number($(k).value)])));await load();status('人工測試行情已更新。')});
+$('stale').onclick=()=>run(async()=>{await api('/demo/mark',{stale:true});await load();status(makerMode?'六檔行情已過期，套用有效測試行情後恢復報價。':'已模擬正股及反1行情失效。')});
+$('nextDay').onclick=()=>run(async()=>{await api('/demo/mark',{advance:true});await load();status('測試時間跳至翌日。股東頁需重新登入。')});
+$('reset').onclick=()=>run(async()=>{if(!confirm('清除本機測試資料？'))return;await api('/demo/reset',{});grantRetry=null;await load();status('所有測試資料已清除，請重新開戶。')});
+run(async()=>{await load();status('已載入目前的沙盒設定。')});
+</script></body></html>

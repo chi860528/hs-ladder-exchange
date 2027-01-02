@@ -307,3 +307,28 @@ test('broker split requires all six original receipts at their exact IPO basis b
  run("DELETE FROM exchange_issuance WHERE symbol='SHAXY'");
  await unchanged();
 });
+
+test('historical custody split restores six original receipts, preserves personal lots and liabilities, then never moves again',async t=>{
+ const {db,ledger,run,acct}=await setup(t,{fullNative:true});
+ await fundLegacy(ledger,source,now);
+ const personal=JSON.parse(acct().positions_json);
+ personal.NAGI.quantity+=2;personal.NAGI.costCents+=18000;
+ personal.NAGI.lots.push({quantity:2,costCents:18000,day:'2027-01-01'});
+ run('UPDATE paper_accounts SET positions_json=? WHERE account_id=?',JSON.stringify(personal),A);
+ const pre=exportNativeLedger(db),restored=new DatabaseSync(':memory:');t.after(()=>restored.close());
+ restoreNativeLedger(restored,pre);assert.deepEqual(exportNativeLedger(restored),pre);
+ const r=(sql,...args)=>restored.prepare(sql).get(...args);
+ function prepare(sql,args=[]){return {bind:(...a)=>prepare(sql,a),first:async()=>r(sql,...args)??null,
+ all:async()=>({results:restored.prepare(sql).all(...args)}),run:()=>({success:true,meta:{changes:Number(restored.prepare(sql).run(...args).changes)}})}}
+ const adapter={prepare,async batch(q){restored.exec('BEGIN');try{const out=q.map(x=>x.run());restored.exec('COMMIT');return out}catch(e){restored.exec('ROLLBACK');throw e}}};
+ const before=r('SELECT * FROM paper_accounts WHERE account_id=?',A),debt=r('SELECT * FROM exchange_short_positions');
+ await splitBroker(adapter,now);
+ const after=r('SELECT * FROM paper_accounts WHERE account_id=?',A);
+ assert.equal(after.balance_cents,before.balance_cents);assert.equal(after.realized_cents,before.realized_cents);
+ assert.deepEqual(JSON.parse(after.positions_json),{NAGI:{quantity:2,costCents:18000,lots:[{quantity:2,costCents:18000,day:'2027-01-01'}]}});
+ assert.deepEqual(r('SELECT * FROM exchange_short_positions'),debt);
+ const wallet=r('SELECT * FROM paper_accounts WHERE account_id=?','0'.repeat(64));
+ assert.deepEqual(Object.keys(JSON.parse(wallet.positions_json)).sort(),['NAGI','NAGIR','NAGI2','JS5','SHAXY','TW10'].sort());
+ assert.equal(r("SELECT count(*) n FROM exchange_issuance WHERE symbol='QA7'").n,0);
+ const post=exportNativeLedger(restored);await splitBroker(adapter,now+10);assert.deepEqual(exportNativeLedger(restored),post);
+});

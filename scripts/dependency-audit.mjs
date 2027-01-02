@@ -12,14 +12,16 @@ const mainEntries = [
   'independent-host/dist/index.mjs', 'market-design/thmi/thmi.mjs'
 ]
 // review-v337 is documented as incomplete source excerpts, not an application.
-// Keep following any explicit imports into that directory from live modules.
+// packaging is an assembly input, not a standalone module tree. Its complete
+// dependency graph is verified after assembly by build-desktop-release.py --verify.
+// Keep following explicit imports into either directory from live modules.
 const skip = new Set(['.git', 'node_modules', 'dist', '.wrangler', '.nagi-local'])
 const isCode = file => /\.(?:js|mjs)$/.test(file)
 const slash = name => name.split(path.sep).join('/')
 
 function* sources(dir, baseDir = dir) {
   for (const item of readdirSync(dir, {withFileTypes:true})) {
-    if (skip.has(item.name) || (dir === baseDir && item.name === 'review-v337')) continue
+    if (skip.has(item.name) || (dir === baseDir && ['review-v337','packaging'].includes(item.name))) continue
     const file = path.join(dir, item.name)
     if (item.isDirectory()) yield* sources(file, baseDir)
     else if (item.isFile() && isCode(file)) yield file

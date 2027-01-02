@@ -9,12 +9,13 @@ import {strict as assert} from 'node:assert'
 const tmp = mkdtempSync(join(tmpdir(),'exchange-build-'))
 const source = fileURLToPath(new URL('../world-market-v1/',import.meta.url))
 try {
-  for (const file of ['build.mjs','build-studio.mjs','worker','data','test-support','package.json','schema.sql']) {
+  for (const file of ['build.mjs','build-studio.mjs','build-account.mjs','account-source','worker','data','test-support','package.json','schema.sql']) {
     cpSync(join(source,file),join(tmp,file),{recursive:true})
   }
   execFileSync(process.execPath,['build.mjs'],{cwd:tmp,stdio:'inherit'})
-  for (const file of ['worker/public-views.mjs','worker/studio-view.mjs','worker/ticker-view.mjs']) {
+  execFileSync(process.execPath,['build-account.mjs'],{cwd:tmp,stdio:'inherit'})
+  for (const file of ['worker/account-runtime.mjs','worker/public-views.mjs','worker/studio-view.mjs','worker/ticker-view.mjs']) {
     assert(readFileSync(join(tmp,file)).equals(readFileSync(join(source,file))),file+' requires regeneration')
   }
-  console.log('PASS isolated Worker build and byte-identical public, studio and OBS views')
+  console.log('PASS isolated Worker build and byte-identical account runtime, public, studio and OBS views')
 } finally {rmSync(tmp,{recursive:true,force:true})}

@@ -1,0 +1,124 @@
+{
+  "base": "V34.1.0 Windows",
+  "version": "V34.1.1",
+  "commit": "6cb3384644146223a2e0e69c45e6d5515ddc154c",
+  "scope": "套件程式 SHA-256，排除本表、校驗清單與開發用 dist 目錄。null 表示該版本沒有這個檔案。",
+  "files": {
+    "CHANGELOG.md": {
+      "before": "8520f7008c9d8f940011e5b04259b7cc3ab22034b433803b83d0f4c6353538b3",
+      "after": "0521b808c2735454d07a953cd2282624165f0e18f34c459c91cd915e4c2b36a0"
+    },
+    "一鍵回歸檢查.cmd": {
+      "before": "08f2966511e576404cb9a9716d92e4245ea9c4d33f9e163d702332d6bf43977d",
+      "after": "3db50cfeea60e89235264badd6ed6b6e4b503f24c1830bfdcbe9d4ddb7fc0ed2"
+    },
+    "先讀我.txt": {
+      "before": "bc13a9f11e2726b34c0a64ca9af81235a29c886da5f0d3b9605956760d20080e",
+      "after": "4e66720d7b4f21bf361c2556560227cbcc008bf4c3a71b46b55e549d8c9154cb"
+    },
+    "同步並啟動.cmd": {
+      "before": "ffea4bf9a59684afc6330d5a830ae350f8f3482593b59d63e307e969de7b0941",
+      "after": "60f44c818be1db92fb74978d276e6de92c34508e0481894aced6cdef0a809ce5"
+    },
+    "正式串接/README.txt": {
+      "before": "00e4bb3321b8dd696cecdb98746faa407257b1ce123f9ab9edb1014ceac953f7",
+      "after": "d164982739c1c9f7f198780be3b0a04365e0a5200b950392732464062ebf0b11"
+    },
+    "正式串接/package.json": {
+      "before": "d631e5b8e33023d87213e24c982456186246f0f3a29c7644cf8d046e3dde0844",
+      "after": "b6ed3ec3493882d6343686af0990d361f5f0ed42f835949897758f5effda7a28"
+    },
+    "正式串接/scripts/test-worker-assets.mjs": {
+      "before": "a58ddfaf08315c9c2160deaeb518ba298280f8997c2457dfb2de81ffa6925b37",
+      "after": "e5778c51a777991edbe6d6dcfc2cfeafe428c563b2e9febd1fccb7227be5a0d8"
+    },
+    "正式串接/stream/fifo-reporting.test.mjs": {
+      "before": null,
+      "after": "783ea4ecd82c7c9b6f54235bd90707e3a52b70ac7a1ce31f052d2431eb166cd6"
+    },
+    "正式串接/stream/rank-provider-refactor-test.mjs": {
+      "before": "52aa411c41aeb276b7ebf5d3ee03896108fe6d03eb5e9b16b314b9820f060d1d",
+      "after": "fcea52a1a408fc25b645a9b315550f6f44e0c272166bd9c9d99c41650d9c6386"
+    },
+    "正式串接/stream/rank-search.mjs": {
+      "before": "15d31bda4dca95052ce04e110230fd0ed60cc619470e7c579218e36561021ecd",
+      "after": "252951de6827f8ec860d75002314de9980af43976ac00c0b9be4056c24b38bc6"
+    },
+    "正式串接/stream/regions.mjs": {
+      "before": "b6dc2d51de352430fbf8910859181309446b874bbb051f35ba7ac82162988d43",
+      "after": "f9cee2e80955ac9cf2f3973b99288405b83417fce72fe3f20dbb4cc99951e49f"
+    },
+    "正式串接/stream/season-lookup.test.mjs": {
+      "before": null,
+      "after": "59aa516569129e79915c0fe71b56d2b28672fb5644987f7df1ebaef3f5495f4f"
+    },
+    "正式串接/stream/version.mjs": {
+      "before": "34e98b11236e387800da8eefd4ef87892cb71a8a92ac149074ec873814bc60f5",
+      "after": "71c22232e54d43332c0b1aeb76c8796f4787cb988c14853b1978736bc4a69345"
+    },
+    "正式串接/worker/leaderboard-query.mjs": {
+      "before": null,
+      "after": "a3b70cb90841284e8a7a652ada6e48ac4ae7c059a6d5bd74e558f853c6b508a5"
+    },
+    "正式串接/worker/player-locator.mjs": {
+      "before": "d30c331fdcf338197f1adf0eacc9daf0358547e608f7995a6546256c564c2811",
+      "after": "ccf87325ef5d49908033998b43ac54a968dbe8e257196d00cfa6f98632d8d470"
+    },
+    "開發備份/README.txt": {
+      "before": "d9428ffc07e76bc04062dbff959921e36c8fa5a87eee472ae037e0f1631b3673",
+      "after": "2927ae145b3fa19d4be5edb754a4f9fba1a94702edd46559ba345483f89b1239"
+    },
+    "開發備份/release.json": {
+      "before": "26f046265214aaa00f49e299ca6aaf4bcffae41cb4aa809d14498310b774d897",
+      "after": "9dfb8be5e572578ddd1a469544e2110f8b6f1c872116c41ee814298506d9a9ad"
+    },
+    "開發備份/全球行情/README.md": {
+      "before": "a2e208a0fcafd861473d2bb0fc606daa3e0b9a0aa95aa545a7eeac869dc1d66f",
+      "after": "63330c728c132d34f4c94b483da1d46130a32d682c082971202cd140e8d10502"
+    },
+    "開發備份/全球行情/package.json": {
+      "before": "62fd790484037a9de202c2f65687f227bc376fc0bb25fc78459b06203aa83f22",
+      "after": "bcf626a3d63e211ca0e221cfb67587017abe4c5ac769de12aa89f1011c8d1182"
+    },
+    "開發備份/全球行情/worker/account-runtime.mjs": {
+      "before": "9c75e6934e636c5332713721f0c7c41e2bed09fa0f627893a9b7c949c20a176f",
+      "after": "df0f9945c87cd06f733081f1d6fc941847bf2ea8e110d77faf8720964305fc81"
+    },
+    "開發備份/全球行情/worker/generated.mjs": {
+      "before": "39da452248d3a129e94b688875bae1397b0cd9bc4033323de27e0097e56d7e6e",
+      "after": "6998b28eaaae1bff9bb372f906e066eff0d461bccbd3a43d2ab19f4ad52dbb24"
+    },
+    "開發備份/全球行情/worker/public-book-panel.html": {
+      "before": "f9827cd1d6cb2a8abcd13c6d7e1764a7cae0311c79c1e7b76f568bd40f44260a",
+      "after": "b1062047ed4cb06ffec8fd683abe0227e3e8b744f7e26d1a943087a544719aca"
+    },
+    "開發備份/全球行情/worker/public-views.mjs": {
+      "before": "f24705fdf1ebac35387de875a769d7915b952ed379413efd41675d9fd751faca",
+      "after": "d7bbdfd663642eeeab4b001148e0a78dfd6afa8a906e52114a31c66fb6a6e834"
+    },
+    "開發備份/全球行情/worker/version.mjs": {
+      "before": "34e98b11236e387800da8eefd4ef87892cb71a8a92ac149074ec873814bc60f5",
+      "after": "71c22232e54d43332c0b1aeb76c8796f4787cb988c14853b1978736bc4a69345"
+    },
+    "開發備份/正式雲端/package.json": {
+      "before": "fd8b855f67965cda775e5826fa3c5a1eebe7f4497c34fce9b3a85c3a0b61f75f",
+      "after": "3aee471af5dd4e435eec9ca6b3854ab1841c1af12f578561c09ba54bcc28c72f"
+    },
+    "開發備份/正式雲端/worker/book.html": {
+      "before": "8099953f003d41065e0ba70ff0333657bef359c22b6699e23372df4a929d4439",
+      "after": "4343e32dde8de45f20ab7dd9e2222095a345a1491adf5781b2441532b3d4a476"
+    },
+    "開發備份/正式雲端/worker/holders.html": {
+      "before": "09d486e401e1c24e55d46422c953dfd9c20c3555f495fba72915ab1265cfe932",
+      "after": "e2322f40160088d383ab6443c0abd9a7331b329f7e75d9c60ffd48c6e78d6a35"
+    },
+    "離線驗收/worker/index.mjs": {
+      "before": "e529a974cf4a8fde59498a5e4852a9eb3d971db2af884290845c5393575ce178",
+      "after": "9e2484d87c10d53d6a48a90048d0104a6d911708771f50c8e1871042dcd85e9c"
+    },
+    "驗收紀錄.txt": {
+      "before": "aadbfb73831e93704dc3c79a7f2bb8c17780cf9c2c3386060560c950e4341f31",
+      "after": "ef5c50399691c9a8edd626a378bf889fc9600e417a6b9d284c3c6d89eb66adca"
+    }
+  }
+}

@@ -1,9 +1,9 @@
 // One-time transfer of the six original, unsold allocations. Called only by the
 // scheduled job after cutover and collateral verification. No public write route.
-import {marketRules} from './market-rules.mjs';
 const wallet='0'.repeat(64);
 // This one-time migration must never adopt new products automatically.
-const originalCount=6;
+const originalIpo=Object.freeze({NAGI:10000,NAGIR:10000,NAGI2:5408,JS5:10000,SHAXY:10000,TW10:10000});
+const originalCount=Object.keys(originalIpo).length;
 const requireState=x=>{if(!x)throw Error('broker split requires reconciliation')};
 const guard=q=>'SELECT CASE WHEN '+q+' THEN 1 ELSE abs(-9223372036854775808) END AS split_ok';
 export const BROKER_SPLIT_DDL=`CREATE TABLE IF NOT EXISTS exchange_broker_split (
@@ -28,8 +28,8 @@ export async function splitBroker(db,now){
  const done=await brokerStatus(db);
  if(done)return done;
  const receipts=(await db.prepare('SELECT * FROM exchange_issuance ORDER BY symbol').all()).results;
- const {ipo:prices,symbols}=marketRules;
- requireState(symbols.length===originalCount&&receipts.length===originalCount&&
+ const prices=originalIpo;
+ requireState(receipts.length===originalCount&&
   new Set(receipts.map(r=>r.symbol)).size===originalCount);
  const operator=receipts[0].account_id;
  requireState(operator!==wallet&&/^[a-f0-9]{64}$/.test(operator));

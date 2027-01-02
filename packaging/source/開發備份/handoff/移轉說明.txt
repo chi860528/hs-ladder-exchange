@@ -1,0 +1,10 @@
+﻿交易帳本移轉工具　僅供管理者
+Windows 正常升級不執行本工具。此備份未附任何實際帳本、執行環境密鑰或正式網域控制權。
+
+一、先登記觀眾 Twitch 應用的回呼網址 https://hs-global-indices.chi860528.workers.dev/holders 。保留原站回呼。請勿修改主播本機應用的回呼。
+二、在 Cloudflare 準備獨立空白 D1，綁定名稱 TRADE_DB。原行情資料庫 DB 不可覆蓋。切換前保持 TRADE_SWITCH 未設定。PUBLISH_KEY_SHA256 使用原站發布金鑰去除首尾空白後的 SHA-256 小寫十六進位摘要，只設為 Worker Secret。
+三、停用原站帳務寫入與主播同步、確認在途委託已處理後，才可從授權的完整資料庫備份產生凍結快照。勿使用被截斷的表格預覽或個別名冊。快照為 UTF-8 JSON，須含 frozen 為 true、唯一 sourceId、keyCheck、counts 和 tables。counts 為 29 張表（含 exchange_capital_events）各自的來源列數，tables 為同名列陣列，空表也要列入。keyCheck 為 hs-transfer-v1: 加上 sourceId、半形冒號、PUBLISH_KEY_SHA256 串接後的 SHA-256 小寫十六進位摘要。把金鑰、快照及 SQL 保存在私人加密磁碟，勿上傳至程式庫或分享。
+舊版已暫存的 28 表資料庫，請用新版原站和全球站的簽章同步流程核對舊摘要並補表。請勿自行補空表或以舊快照覆寫新版資料庫。
+四、以 Node.js 24 執行 node prepare-import.mjs FROZEN.json NEW-PRIVATE.sql 。工具檢查欄位、帳戶、保留資金、委託與成交關聯，以本機暫存資料庫比對匯入結果。這一步不連線。只將 SQL 匯入空白 TRADE_DB，核對來源各表、餘額、持倉、待成交及結轉收據。失敗時保留原帳，避免重複匯入。
+五、原站持續停寫，確認備份可復原、帳務與回呼核對無誤後，才可將 TRADE_SWITCH 設為 active: 加上本次 sourceId。核對 /api/account-status 為 native、access 為 true，並實測登入和帳戶，再以 HS_WORKERS_CUTOVER=1 啟動主播端。未完成時保留原站為唯一帳本。
+六、新站如已有寫入，不可直接切回舊帳。先凍結兩端、保留完整備份、對帳並合併已確認的增量後，才能恢復單一寫入。

@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>正式撮合簿｜爐石全球交易所 {{version}}</title><style>
+:root{color-scheme:dark;background:#172536;color:#eaf2fa;font-family:system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}*{box-sizing:border-box}body{margin:0}main{max-width:1180px;margin:auto;padding:22px 24px 40px}a{text-decoration:none;color:inherit}header{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}.exchange-brand{display:flex;gap:10px;align-items:center;color:#e8f3ff;font-weight:700}.exchange-emblem{width:36px;height:36px;flex:none}.exchange-words{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}.exchange-words span:last-child{font-size:12px;color:#a5c6e8}.exchange-brand:hover .exchange-emblem{filter:brightness(1.22)}.account{border:1px solid #4d6682;border-radius:8px;background:#203449;padding:10px 16px;font-weight:700}h1{font-size:27px;margin:24px 0 6px;letter-spacing:.02em}.intro{font-size:14px;color:#afc4d8;line-height:1.6;margin:0 0 20px}.catalog{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}.catalog a{border:1px solid #41596f;background:#203146;border-radius:8px;padding:12px 15px;min-width:0;display:grid;gap:5px;line-height:1.35;font-weight:700}.catalog b{font-size:12px;color:#b8cee2;letter-spacing:.05em}.catalog [aria-current=page]{border-color:#7ab5e8;background:#244965;color:#f6fbff}.catalog a:hover{border-color:#7ab5e8}.sectiontop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:15px 0 8px}.sectiontop h2{font-size:22px;margin:0}.quote-link{color:#9dd3ff;padding:8px 0;font-size:14px;font-weight:700}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.actions a{border:1px solid #8a5364;color:#ff9bae;background:#392631;border-radius:8px;text-align:center;padding:12px;font-weight:700}.actions #sellLink,.actions #shortLink{border-color:#41776c;color:#78e4ce;background:#223c3c}.footer{color:#9db0c4;font-size:12px;line-height:1.6;margin-top:18px}.public-book .pb-head h3{font-size:18px}.pb-tables table td{padding:10px 6px}@media(max-width:680px){main{padding:12px 14px 30px}header{gap:12px}.exchange-brand{font-size:14px}.exchange-words{display:grid;gap:3px}.account{font-size:12px;padding:8px 10px}h1{font-size:22px;margin:18px 0 6px}.catalog{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.catalog a{padding:10px 11px;font-size:13px}.sectiontop h2{font-size:18px}.quote-link{font-size:12px}.actions{gap:9px}.actions a{padding:11px;font-size:14px}}
+.public-book{margin:12px 0 16px;padding:14px;border:1px solid #40556b;border-radius:10px;background:#1b2b3e;color:#eaf2fa}.public-book[hidden]{display:none!important}.pb-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pb-head h3{font-size:16px;margin:0;font-weight:700}.pb-head small,.pb-note{color:#acbfd1;font-size:12px}.pb-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.pb-metrics>div{padding:9px 10px;border:1px solid #3a5065;border-radius:7px;min-width:0;background:#203247}.pb-metrics span,.pb-metrics small{display:block;color:#b3c5d7;font-size:12px;line-height:1.35}.pb-metrics b{display:block;font-size:20px;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin:6px 0}.pb-note{margin:10px 0;line-height:1.6;font-size:14px}.pb-note.trial{white-space:pre-line;text-wrap:balance;border-left:3px solid #f2d597;padding:5px 12px;color:#f6db9d;background:#213042}.pb-body summary{cursor:pointer;color:#8bd2ff;padding:6px 0;font-weight:600}.pb-tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px}.pb-tables h4{font-size:13px;margin:5px 0 8px}.pb-tables table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}.pb-tables th,.pb-tables td{padding:7px 4px;border-bottom:1px solid #344a5e;text-align:right;white-space:normal}.pb-tables th:first-child,.pb-tables td:first-child{text-align:left}.pb-tables .pb-buy{color:#ff8798}.pb-tables .pb-sell{color:#5ddbc4}@media(max-width:680px){.public-book{padding:11px;margin:10px 0 13px}.pb-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pb-metrics b{font-size:18px}.pb-tables{grid-template-columns:1fr;gap:12px}}
+
+#pbCapital.cap-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem 1rem;background:#101f31;border:1px solid #314358;border-radius:12px;padding:14px 16px;margin:14px 0;text-align:left;color:#edf5ff;line-height:1.5}
+#pbCapital.cap-strip span,#pbCapital.cap-strip small{display:block;color:#b2c6dc;font-size:13px;font-weight:400}
+#pbCapital.cap-strip b{display:block;font-size:clamp(14px,1.6vw,18px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#pbCapital .cap-stage{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:7px 10px;grid-column:1/-1;padding:0 0 10px;margin:0;border-bottom:1px solid #314358;background:none}
+#pbCapital .cap-stage strong{font-size:1rem}
+#pbCapital .cap-stage span{border:1px solid #496682;border-radius:6px;background:#20344a;padding:2px 8px;color:#bde2ff;font-size:.875rem}
+#pbCapital time{font-size:.875rem;color:#bdd1e6;margin-left:auto;font-variant-numeric:tabular-nums}
+#pbCapital.cap-strip div>span,#pbCapital.cap-strip p,#pbCapital.cap-strip small{font-size:.875rem;color:#b9ccdf;line-height:1.5}
+#pbCapital.cap-strip p{margin:10px 0}
+@media(max-width:740px){#pbCapital time{width:100%;margin-left:0}}
+
+#pbCapital.cap-strip small{grid-column:1/-1;font-size:12px;border-top:1px solid #273b52;padding-top:8px}
+@media(max-width:740px){#pbCapital.cap-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}}
+</style></head><body><main><header><a class="exchange-brand" href="https://hs-global-indices.chi860528.workers.dev/" aria-label="爐石全球交易所首頁" title="返回交易所大廳"><svg class="exchange-emblem" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M18 2 31 9l3 14-10 11H12L2 23 5 9Z" fill="#263445" stroke="#e7b75d" stroke-width="2.2"/><path d="M18 6 27 11l3 10-8 9h-8l-8-9 3-10Z" fill="#123b63" stroke="#b9863a" stroke-width="1.5"/><path d="M25 13c-3.8-5.3-12.7-3.4-13.5 3.2-.8 6.6 6.1 10 10.7 6.8 3.3-2.3 2.4-7.3-.6-8.3-3-1-5.4 1.9-3.9 4.2" stroke="#8bd9ff" stroke-width="2.8" stroke-linecap="round"/><path d="m18 2 3 5-3 3-3-3Z" fill="#fbe2a0"/></svg><span class="exchange-words"><span>Hearthstone Global Exchange</span><span>爐石全球交易所</span></span></a><a class="account" href="/holders">我的交易帳戶</a></header><h1>正式撮合簿</h1><p class="intro">五檔彙總觀眾與券商的實際委託。價格優先，同價依下單時間排隊。</p><nav class="catalog" aria-label="切換商品"><a data-stock="NAGI" href="?symbol=NAGI">皓賢正股<b>NAGI</b></a><a data-stock="NAGIL" href="?symbol=NAGIL">皓賢正2<b>NAGIL</b></a><a data-stock="NAGIR" href="?symbol=NAGIR">皓賢反1<b>NAGIR</b></a><a data-stock="JS5" href="?symbol=JS5">賊克股<b>JS5</b></a><a data-stock="SHAXY" href="?symbol=SHAXY">薛喜股<b>SHAXY</b></a><a data-stock="TW10" href="?symbol=TW10">台灣Top10 ETF<b>TW10</b></a></nav><div class="sectiontop"><h2 id="securityName">—</h2><a class="quote-link" id="quoteLink">個股天梯走勢 ↗</a></div><section id="publicBook" class="public-book" aria-label="匿名正式撮合行情"><div class="pb-head"><h3>正式撮合行情</h3><small id="pbTime">等待公開撮合簿</small></div><div class="pb-metrics"><div><span>最近實際成交價</span><b id="pbLast">—</b><small id="pbLastTime">尚未確認</small></div><div><span>今日成交量（股）</span><b id="pbVolume">—</b><small id="pbCount">尚未確認</small></div><div><span>最佳買價</span><b id="pbBid">—</b><small id="pbBidQty">—</small></div><div><span>最佳賣價</span><b id="pbAsk">—</b><small id="pbAskQty">—</small></div></div><section class="cap-strip" id="pbCapital" aria-label="股本概況">
+<header class="cap-stage"><strong>實際股本</strong><span data-cap="issue">發行待確認</span><span data-cap="stage">天梯狀態待確認</span><time data-cap="time">等待股本更新</time></header>
+<div><span>發行總股數</span><b data-cap="issued">—</b></div><div><span>庫藏股</span><b data-cap="treasury">—</b></div><div><span>發行在外股數</span><b data-cap="outstanding">—</b></div><div><span>淨流通股數</span><b data-cap="circulating">—</b></div>
+<small>發行在外股數為發行總股數扣除庫藏股。淨流通股數為目前已進入市場流通的股數。</small>
+</section><p id="pbNote" class="pb-note">等待委託與成交資料。</p><details class="pb-body" open><summary>五檔與近期成交</summary><div class="pb-tables"><div><h4>五檔未成交委託</h4><table><thead><tr><th>買量</th><th>買價</th><th>賣價</th><th>賣量</th></tr></thead><tbody id="pbDepth"></tbody></table></div><div><h4>最近8筆撮合</h4><table><thead><tr><th>成交時間</th><th>成交價</th><th>成交量</th></tr></thead><tbody id="pbTape"></tbody></table></div></div></details></section>
+<div class="actions"><a id="buyLink">買進委託</a><a id="sellLink">賣出委託</a><a id="coverLink">買進回補</a><a id="shortLink" hidden>賣出開空</a></div><p class="footer">現股賣出須有持股。完成發行且天梯正式上市後才可開空。試撮中仍可回補或撤單。成交後鎖定賣款，回補時結算差額。股價上漲會產生虧損。</p><p class="footer">以上僅公開股本統計、聚合五檔、成交時間、價格與股數，不包含股東身份。正式交易所符文石僅作免費娛樂模擬，無現金、忠誠點數或獎品兌換；以上按鈕只會開啟下單頁，不自動送出委託。</p></main><script>(function(){
+ /*@rules*/
+ const ticker = new URLSearchParams(location.search).get('symbol')
+ const sym = marketRules.toPublic(ticker) ?? 'NAGI'
+ const names = marketRules.publicLabels
+ document.querySelectorAll('[data-stock]').forEach(a=>{if(a.dataset.stock===sym)a.setAttribute('aria-current','page')});
+ document.title=names[sym]+'｜'+sym+' 撮合簿 - 爐石全球交易所 {{version}}';
+ document.getElementById('securityName').textContent=names[sym]+' · '+sym;
+ document.getElementById('quoteLink').href='https://hs-global-indices.chi860528.workers.dev/stock/'+sym;
+ for(const side of ['buy','sell','short','cover'])document.getElementById(side+'Link').href='/holders?view=trade&symbol='+sym+'&side='+side;
+ const find=id=>document.getElementById(id),write=(id,v)=>find(id).textContent=v;
+ const cash=v=>Number.isSafeInteger(v)?(v/100).toLocaleString('zh-TW',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+ const qty=v=>Number.isSafeInteger(v)?v.toLocaleString('zh-TW'):'—';
+ const clock=v=>Number.isSafeInteger(v)?new Date(v).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'—';
+ function row(values){const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.append(td)}return tr}
+ function empty(id,msg,columns){const tr=row([msg]);tr.firstChild.colSpan=columns;find(id).replaceChildren(tr)}
+ let inFlight=false;
+ function unavailable(){find("shortLink").hidden=true;find('pbNote').className='pb-note';for(const id of ['pbLast','pbVolume','pbBid','pbAsk','pbBidQty','pbAskQty'])write(id,'—');write('pbLastTime','未取得');write('pbCount','未取得');write('pbTime','暫時無法讀取撮合簿');write('pbNote','公開撮合暫不可用，不將缺值當成零成交。天梯與應援參考行情仍獨立顯示。');empty('pbDepth','未取得委託資料',4);empty('pbTape','未取得成交資料',3)}
+function bookTrial(b){
+ const t=b?.trial;
+ if(b?.reference!==null||t?.source!=="ipo"||![t.season,t.priceCents,t.minPriceCents,t.maxPriceCents].every(n=>Number.isSafeInteger(n)&&n>0))return null;
+ return t.minPriceCents<=t.priceCents&&t.priceCents<=t.maxPriceCents&&t.maxPriceCents<=100000000?t:null;
+}
+ async function refreshBook(){
+  if(inFlight)return;inFlight=true;
+  try{
+   const r=await fetch('/api/exchange/book?symbol='+sym,{cache:'no-store',credentials:'omit'});if(!r.ok)throw Error();const b=await r.json();
+   if(b.symbol!==marketRules.toLedger(sym)||!Number.isSafeInteger(b.asOf)||Date.now()-b.asOf>90000||b.asOf>Date.now()+10000)throw Error();
+   const bid=b.bids[0],ask=b.asks[0],last=b.lastTrade;write('pbTime','撮合簿 '+clock(b.asOf));
+   write('pbLast',cash(last?.priceCents));write('pbLastTime',last?clock(last.at):'尚無成交');
+   write('pbVolume',qty(b.daily?.volume));write('pbCount',b.daily?qty(b.daily.count)+' 筆・台北日界':'今日統計待取得');
+   write('pbBid',cash(bid?.priceCents));write('pbBidQty',bid?qty(bid.quantity)+' 股':'無買單');
+   write('pbAsk',cash(ask?.priceCents));write('pbAskQty',ask?qty(ask.quantity)+' 股':'無賣單');
+   const trial=bookTrial(b);
+   find("shortLink").hidden=!!trial||!b.reference||b.shortAllowed!==true;
+   find("pbNote").className=trial?"pb-note trial":"pb-note";
+   if(trial){
+    const band=cash(trial.minPriceCents)+"–"+cash(trial.maxPriceCents);
+    const status="上榜前試撮 ｜ IPO 試撮基準 "+cash(trial.priceCents)+" ｜ 限價 "+band+"。"+(!ask?"目前沒有賣單，可先掛買單。":"");
+    const rules="已發行商品在試撮基準有效時，由券商按 IPO 基準自動造市，僅限現股。試撮期間禁止新增開空，可回補或撤單。";
+    write("pbNote",status+"\n"+rules);
+   }else write("pbNote",b.reference?"正式委託參考價 "+cash(b.reference.priceCents)+"（"+clock(b.reference.at)+"）。券商自動造市隨參考價調整。資金不足時減少或暫停委買，庫存不足時減少或暫停委賣。":"缺少有效參考價，券商暫停自動造市。暫停新增委託，舊單仍可撤銷。");
+   const d=find('pbDepth'),t=find('pbTape');d.replaceChildren();t.replaceChildren();
+   for(let i=0;i<5;i++){const x=b.bids[i],y=b.asks[i];d.append(row([qty(x?.quantity),cash(x?.priceCents),cash(y?.priceCents),qty(y?.quantity)]))}
+   for(const x of b.trades.slice(0,8))t.append(row([clock(x.at),cash(x.priceCents),qty(x.quantity)]));if(!b.trades.length)empty('pbTape','尚無成交',3);
+  }catch{unavailable()}finally{inFlight=false}
+ }
+
+/*@capitalStrip*/
+
+ const updateCap=capStrip(()=>sym);updateCap();setInterval(()=>updateCap(),30000);
+ find('publicBook').hidden=false;refreshBook();setInterval(refreshBook,15000);
+})();
+</script></body></html>

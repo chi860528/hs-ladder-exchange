@@ -1,0 +1,134 @@
+ // The directory is a read-only view. Each quote owns its previous close and its chart.
+ const sessionDay=t=>Math.floor((t+28800000)/86400000);
+ const stamp=t=>new Date(t+28800000).toISOString().slice(11,19);
+ const recent=(at,now,ttl=720000)=>Number.isSafeInteger(at)&&at>0&&at<=now+10000&&now-at<=ttl&&sessionDay(at)===sessionDay(now);
+ const positive=x=>Number.isFinite(x)&&x>0;
+ const cut=n=>Math.abs(n)<.005?0:n;
+ const lastCards=new Map();
+ const core=['NAGI','NAGIR','NAGIL'],other=['JS5','SHAXY','TW10'];
+ function mini(id,samples,at,value,base,start=0){
+  const box=$('mini-'+id), pts=new Map();
+  for(const [t,v] of samples)if(Number.isSafeInteger(t)&&t>=start&&t<=at&&sessionDay(t)===sessionDay(at)&&positive(v))pts.set(t,v);
+  pts.set(at,value);
+  const list=[...pts].sort((a,b)=>a[0]-b[0]);
+  if(list.length<2){box.textContent='走勢累積中';return}
+  const values=list.map(p=>p[1]),hi=Math.max(base,...values),lo=Math.min(base,...values),span=Math.max(hi-lo,.01);
+  const x=t=>+(4+192*(t-list[0][0])/(at-list[0][0])).toFixed(2);
+  const y=v=>+(32-49*(v-(hi+lo)/2)/span).toFixed(2);
+  const flat=y(base),runs=[];
+  // A gap is not a flat quote. Keep min/max/last within each horizontal pixel.
+  let bucket=-1,group=[],prev=0,run=[];
+  function flush(){
+   if(group.length){
+    const keep=new Set([group[0],group.at(-1),group.reduce((a,b)=>a[1]<b[1]?a:b),group.reduce((a,b)=>a[1]>b[1]?a:b)]);
+    for(const pair of group)if(keep.has(pair))run.push([x(pair[0]),y(pair[1])]);
+   }
+   group=[];
+  }
+  for(const pair of list){
+   const b=Math.floor(x(pair[0]));
+   if(prev&&pair[0]-prev>390000){flush();runs.push(run);run=[]}
+   if(bucket!==b)flush();
+   group.push(pair);prev=pair[0];bucket=b;
+  }
+  flush();runs.push(run);
+  let ink='<defs><linearGradient id="tint-'+id+'" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".36"/><stop offset="1" stop-color="currentColor" stop-opacity=".03"/></linearGradient></defs>';
+  ink+='<path d="M1 '+flat+'H199" stroke="#a6bace" stroke-opacity=".62" stroke-dasharray="4 4" stroke-width="1" fill="none"/>';
+  for(const r of runs){
+   if(!r.length)continue;
+   if(r.length===1){ink+='<circle cx="'+r[0][0]+'" cy="'+r[0][1]+'" r="1.8" fill="currentColor"/>';continue}
+   const path='M'+r.map(v=>v.join(',')).join('L');
+   ink+='<path d="'+path+'L'+r.at(-1)[0]+','+flat+'H'+r[0][0]+'Z" fill="url(#tint-'+id+')"/><path d="'+path+'" stroke="currentColor" vector-effect="non-scaling-stroke" stroke-width="1.8" stroke-linejoin="round" fill="none"/>';
+  }
+  ink+='<circle cx="196" cy="'+y(value)+'" r="3" fill="currentColor"/>';
+  box.innerHTML='<svg viewBox="0 0 200 64" preserveAspectRatio="none" role="img" aria-label="當日走勢，基準 '+fmt(base)+'，高 '+fmt(Math.max(...values))+'，低 '+fmt(Math.min(...values))+'">'+ink+'</svg>';
+ }
+ function waiting(id,label,note,keep=false){
+  const last=lastCards.get(id),ok=keep&&last&&recent(last.at,Date.now(),id==='NAGIL'?480000:720000);
+  $('snap-'+id).dataset.mode='waiting';
+  $('price-'+id).textContent=ok?fmt(last.value):'—';
+  $('move-'+id).textContent=ok?'末筆 · 待更新':label;
+  $('mini-'+id).textContent=ok?'暫停更新':note;
+  $('stock-state-'+id).textContent=ok?'末筆 '+stamp(last.at):label==='待上市'?'尚無日漲跌':'等待有效報價';
+  if(!ok)lastCards.delete(id);
+ }
+ function showCard(id,value,rate,at,points,base=null,start=0,note=''){
+  if(!positive(value)||!Number.isFinite(rate)||rate<=-100||!Number.isSafeInteger(at))return waiting(id,'報價待更新','資料不足',true);
+  base=base??value/(1+rate/100);
+  if(!positive(base))return waiting(id,'報價待更新','暫無基準',true);
+  const last=lastCards.get(id);
+  if(last&&last.at>at&&recent(last.at,Date.now()))return;
+  lastCards.set(id,{at,value});
+  const pctChange=cut(rate),diff=cut(value-base),dir=pctChange||diff;
+  $('snap-'+id).dataset.mode=dir>0?'rise':dir<0?'fall':'flat';
+  $('price-'+id).textContent=fmt(value);
+  $('move-'+id).textContent=(dir>0?'▲ ':dir<0?'▼ ':'')+sign(diff)+' ('+pct(pctChange)+')';
+  $('stock-state-'+id).textContent=(note||'參考價')+' '+stamp(at);
+  mini(id,points,at,value,base,start);
+ }
+ const directoryGet=async path=>{
+  const r=await fetch(path,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9500)});
+  if(!r.ok)throw Error('quote');
+  return r.json();
+ };
+ let histAt=0,leverRows=[],mainPending=false,productsPending=false;
+ async function refreshCommonStocks(){
+  if(mainPending||document.hidden)return;
+  mainPending=true;
+  try{
+   const v=await directoryGet('/api/market'),f=v.feed,now=Date.now(),at=f?.quoteAt;
+   if(v.source!=='official-ladder-v1'||f?.fresh!==true||f.season!==marketSeasonFloor()||
+     !recent(at,now)||!recent(f.observedAt,now)||f.observedAt>at)throw Error('stale');
+   $('timestamp').textContent='行情 '+stamp(at)+'　天梯 '+stamp(f.observedAt);
+   const rows=Array.isArray(f.intraday)?f.intraday:[];
+   for(const [k,p,i] of [['NAGI',f.long,1],['NAGIR',f.inverse,2]]){
+    showCard(k,p?.price,p?.change,at,rows.map(row=>[row?.[0],row?.[i]]));
+   }
+   const a=v.leveragedSummary,l=a?.linked,b=l?.listing;
+   if(!b&&l?.phase==='pre-ipo'){waiting('NAGIL','待上市','等待正式報價');return}
+   if(!positive(f.long?.price)||!l||a.storage!=='connected'||a.collector!=='recent'||!recent(a.ladderAt,now,480000)||a.ladderAt>at||
+      l.at!==at||l.underlying!==f.long.price||l.phase!=='listed'||l.status!=='active'||l.quoteSeason!==f.season||
+      b?.seriesId!=='NAGI2-IPO-2027'||b.shareExposure!==2||b.indexExposure!==0||!Number.isSafeInteger(b.at)||b.at>at||
+      l.symbol!=='NAGIL'||!recent(at,now,480000)){
+    waiting('NAGIL','報價待更新','待同步',true);return
+   }
+   const paint=()=>showCard('NAGIL',l.price,l.pct,l.at,leverRows,null,b.at);
+   paint();
+   if(histAt!==at){
+    try{
+     const h=await directoryGet('/api/history?range=1');
+     if(!Array.isArray(h.points))return;
+     const valid=h.points.filter(p=>p?.leveraged?.phase==='listed'&&p.leveraged.seriesId===b.seriesId&&p.leveraged.status==='active'&&p.at>=b.at&&p.at<=at&&sessionDay(p.at)===sessionDay(at)&&positive(p.leveraged.v));
+     if(valid.length&&recent(a.ladderAt,Date.now(),480000)){leverRows=valid.map(p=>[p.at,p.leveraged.v]);histAt=at;paint()}
+    }catch{/* A missing history panel cannot invalidate the verified current quote. */}
+   }
+  }catch{
+   $('timestamp').textContent='行情待更新';
+   for(const id of core)waiting(id,'報價待更新','等待報價',true);
+  }finally{mainPending=false}
+ }
+ function productCard(k,d,now){
+  const p=d?.products?.[k],l=p?.listing,t=d?.ladderAt;
+  if(!p||p.symbol!==k||!recent(t,now)||p.ladderAt!==t||!recent(d.asOf,now)||t>d.asOf)throw Error();
+  if(p.phase==='pre-ipo'&&p.status==='pending'&&!l&&p.price===null){
+   const count=p.candidatesCurrent===true&&p.candidateSeason===marketSeasonFloor()&&Number.isInteger(p.candidateCount)&&p.candidateCount>=0&&p.candidateCount<10;
+   return waiting(k,'待上市',k==='TW10'?(count?'台灣成分 '+p.candidateCount+'/10':'成分待核對'):'第 '+marketSeasonFloor()+' 季待上榜')
+  }
+  if(p.phase!=='listed'||!['active','partial'].includes(p.status)||!Number.isSafeInteger(l?.at)||l.at>p.at||
+     l.seriesId!==k+':'+l.at||p.at!==p.asOf||p.quoteSeason!==marketSeasonFloor()||
+     !recent(p.at,now)||p.at<t||p.at>d.asOf||!positive(p.prevClose)||!positive(p.price))throw Error();
+  const history=Array.isArray(p.history)?p.history:[];
+  showCard(k,p.price,(p.price/p.prevClose-1)*100,p.at,history.map(x=>[x?.at,x?.v]),p.prevClose,l.at,p.status==='partial'?'部分觀測':'');
+ }
+ async function refreshProducts(){
+  if(productsPending||document.hidden)return;
+  productsPending=true;
+  try{
+   const d=await directoryGet('/api/products'),now=Date.now();
+   for(const k of other)try{productCard(k,d,now)}catch{waiting(k,'報價待更新','暫無有效報價',true)}
+  }catch{for(const k of other)waiting(k,'更新失敗','等待報價',true)}
+  finally{productsPending=false}
+ }
+ function readCards(){refreshCommonStocks();refreshProducts()}
+ readCards();setInterval(readCards,15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){readCards();refreshDirectoryCapital()}});
