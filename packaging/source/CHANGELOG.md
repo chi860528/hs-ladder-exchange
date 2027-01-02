@@ -1,3 +1,8 @@
+# V34.2.1 (2027-01-02)
+
+- Remove Windows device redirection from every CMD entry point; validate every shipped CMD in Windows CI and refuse regressions at packaging time.
+- No pricing, account, or schema change.
+
 # V34.2.0 (2027-01-02)
 
 - Approved immediate equal-weight admission of verified current-season regions without price jumps. Existing earned returns, daily cap, monthly settlement and historical records remain intact. Regional pricing and user-facing descriptions share the same logic across products.

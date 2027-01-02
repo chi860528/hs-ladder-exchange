@@ -7,6 +7,8 @@ in packaging/source. No local account files, environment or network are read.
 from pathlib import Path, PurePosixPath
 import argparse, json, shutil, subprocess, sys, hashlib
 ROOT=Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode=True
+from windows_launcher import verify_command_source
 def safe(s):
     p=PurePosixPath(s)
     if p.is_absolute() or not p.parts or any(x in ('.','..') or '\\' in x for x in p.parts):
@@ -25,6 +27,11 @@ def main():
         raise ValueError('Output must be a new or empty directory outside the checkout')
     out.mkdir(parents=True,exist_ok=True);pack=out/'package';pack.mkdir()
     mapping=json.loads((ROOT/'packaging/source-map.json').read_text(encoding='utf-8'))
+    for src in sorted(set(mapping.values())):
+        if src.lower().endswith(('.cmd','.bat')):
+            verify_command_source((ROOT/src).read_bytes(),src)
+    for shortcut in list(ROOT.glob('*.cmd'))+list(ROOT.glob('*.bat')):
+        verify_command_source(shortcut.read_bytes(),shortcut.name)
     for name,source in mapping.items():
         dest=pack.joinpath(*safe(name).parts);src=ROOT.joinpath(*safe(source).parts)
         if not src.is_file() or src.is_symlink() or ROOT not in src.resolve().parents:

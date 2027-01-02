@@ -1,9 +1,9 @@
 {
-  "version": "34.2.0",
+  "version": "34.2.1",
   "date": "2027-01-02",
   "stage": "release",
-  "baseVersion": "34.1.2",
-  "baseCommit": "50be11397a2c424950b9faed2eaa19444b7d514c",
+  "baseVersion": "34.2.0",
+  "baseCommit": "f49f82f1c6cd700f1c58c54e3ba6df8e8b8cb19f",
   "branch": "main",
   "reviewedPullRequest": "https://github.com/chi860528/hs-ladder-exchange/pull/1",
   "reviewedHead": "64d8ccf639cedd6903dade02b8f9c83896c6fb8c",

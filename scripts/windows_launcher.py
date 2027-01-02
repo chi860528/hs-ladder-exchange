@@ -8,6 +8,13 @@ from pathlib import Path
 import argparse, hashlib, re, subprocess, tempfile, zipfile, os, shutil
 
 
+def verify_command_source(data: bytes, name: str):
+    # Device aliases can trigger the user's security policy even if merely
+    # used to silence a command.
+    if re.search(rb'(?i)\bNUL\b', data):
+        raise ValueError("Forbidden Windows NUL reference: " + name)
+
+
 def make(zip_path: Path, output: Path):
     version = re.fullmatch(r'HS-Exchange-(V\d+\.\d+\.\d+)\.zip', zip_path.name)
     if not version:
@@ -20,6 +27,9 @@ def make(zip_path: Path, output: Path):
         assert z.testzip() is None
         count = len(z.infolist())
         assert 'sync-start.mjs' in z.namelist() and '版本與檔案校驗.json' in z.namelist()
+        for entry in z.infolist():
+            if entry.filename.lower().endswith(('.cmd', '.bat')):
+                verify_command_source(z.read(entry), entry.filename)
     # Use standard Windows PowerShell only, not a nested cmd/start command,
     # no NUL redirection, no execution-policy changes, no network.
     ps = "; ".join([
@@ -70,7 +80,9 @@ if not defined mode pause
 exit /b 1
 '''
     assert max(map(len, script.splitlines()))<7500
-    output.write_bytes(script.replace('\n','\r\n').encode('ascii'))
+    data=script.replace('\n','\r\n').encode('ascii')
+    verify_command_source(data, output.name)
+    output.write_bytes(data)
     return output
 
 
@@ -93,6 +105,18 @@ def verify_windows(zip_path: Path, cmd_path: Path):
         dest=root/zip_path.stem
         assert (dest/'sync-start.mjs').is_file()
         run(True)
+        # Exercise every shipped Windows shortcut, not just the outer
+        # archive launcher. --verify-only never starts the stream/ledger.
+        scripts=sorted(dest.rglob('*.cmd'))+sorted(dest.rglob('*.bat'))
+        assert scripts, 'Missing inner shortcuts'
+        for shortcut in scripts:
+            verify_command_source(shortcut.read_bytes(), str(shortcut.relative_to(dest)))
+            child=subprocess.run(['cmd.exe','/d','/c',shortcut.name,'--verify-only'],
+                                 cwd=shortcut.parent, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, timeout=60)
+            assert child.returncode==0,(str(shortcut.relative_to(dest)),child.returncode,child.stdout)
+            print(('PASS Windows inner shortcut: '+str(shortcut.relative_to(dest))).encode('ascii','backslashreplace').decode('ascii'))
+        print(f'PASS {len(scripts)} inner Windows shortcuts')
         f=dest/'sync-start.mjs';baseline=f.read_bytes();f.write_bytes(b'// synthetic tamper')
         run(False);assert f.read_bytes()==b'// synthetic tamper'
         f.write_bytes(baseline)

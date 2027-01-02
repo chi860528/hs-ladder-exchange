@@ -1,8 +1,12 @@
 @echo off
-chcp 65001 >nul
+chcp 65001
+if /i "%~1"=="--verify-only" (
+  node --version
+  exit /b
+)
 setlocal
 cd /d "%~dp0"
-where node >nul 2>&1
+where node
 if errorlevel 1 (
   echo Please install Node.js 24.
   pause

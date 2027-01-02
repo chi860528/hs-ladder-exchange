@@ -10,5 +10,5 @@
     "stream:live": "node stream/server.mjs --live",
     "stream:twitch": "node stream/twitch-server.mjs"
   },
-  "version": "34.2.0"
+  "version": "34.2.1"
 }

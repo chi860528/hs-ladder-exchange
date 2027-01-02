@@ -15,5 +15,5 @@
     "verify:desktop": "node scripts/check-shared-core.mjs",
     "verify:account": "node world-market-v1/build-account.mjs --check"
   },
-  "version": "34.2.0"
+  "version": "34.2.1"
 }

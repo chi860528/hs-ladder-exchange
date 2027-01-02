@@ -50,6 +50,10 @@ jobs:
           retention-days: 1
   launcher-cross-platform:
     needs: desktop-release
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
@@ -58,7 +62,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
-          node-version: '24'
+          node-version: '${{ matrix.node }}'
           package-manager-cache: false
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
