@@ -18,6 +18,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('target',type=Path,help='new, empty output parent directory')
     parser.add_argument('--verify',action='store_true',help='run complete isolated package regression')
+    parser.add_argument('--sync-generated',action='store_true',help='regenerate tracked Worker outputs from the canonical release and templates')
     a=parser.parse_args()
     out=a.target.resolve()
     if out==ROOT or ROOT in out.parents or (out.exists() and any(out.iterdir())):
@@ -35,16 +36,16 @@ def main():
     # sources; the generated bundle in the desktop package must match exactly.
     canonical=ROOT/'world-market-v1/worker/account-runtime.mjs'
     generated=dev/'全球行情/worker/account-runtime.mjs'
+    if a.sync_generated:
+        target=ROOT/'world-market-v1'
+        # These are the same build artifacts checked by the existing clean package gate.
+        names=['generated.mjs','public-views.mjs','studio-view.mjs','account-runtime.mjs',
+               'version.mjs','session-schema.mjs','public-book-panel.js','public-book-panel.html','page.html','ticker-view.mjs']
+        for name in names:shutil.copyfile(dev/'全球行情/worker'/name,target/'worker'/name)
+        shutil.copyfile(dev/'全球行情/package.json',target/'package.json')
     if canonical.read_bytes()!=generated.read_bytes():
         raise ValueError('Desktop vs GitHub native account runtime differs')
     run(sys.executable,'package.py',cwd=dev)
-    # Build the current compatibility launcher beside the immutable original.
-    release=json.loads((ROOT/'release.json').read_text(encoding='utf-8'))['version']
-    archive=out/'output'/('HS-Exchange-V'+release+'.zip')
-    fixed=out/'output'/('Start-V'+release.replace('.','')+'-Node-Fix1.cmd')
-    args=[sys.executable,str(ROOT/'scripts/windows-launcher.py'),str(archive),str(fixed)]
-    if a.verify and sys.platform=='win32':args.append('--verify-windows')
-    run(*args,cwd=ROOT)
     if a.verify:run('node','verify-release.mjs',cwd=dev)
     print('PASS clean checkout desktop distribution; no private runtime data!')
 if __name__=='__main__':main()

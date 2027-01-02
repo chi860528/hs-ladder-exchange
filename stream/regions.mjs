@@ -75,9 +75,10 @@ export function composeRegionalFair(state,verified,{now=Date.now(),legacyFundame
   }
   for(const r of fresh)seeded[toFair(r)]??=fairObs(verified[r]);
   const oldMembers=state.basket?.members??[];
-  const eligible=oldMembers.length?oldMembers.map(toFair):fresh.map(toFair);
+  const current=Object.fromEntries(Object.entries(seeded).filter(([,r])=>r.season===observedSeason));
+  const eligible=[...new Set([...oldMembers.map(toFair).filter(r=>current[r]),...fresh.map(toFair)])];
   const rawPrice=Number.isFinite(legacyFundamental)&&legacyFundamental>0&&Number.isFinite(legacyScale)&&legacyScale>0?legacyFundamental/legacyScale:state.basket?.baseValue??price(verified[fresh[0]].rank);
-  fair=startFair({price:rawPrice,at:now,observations:seeded,eligible});
+  fair=startFair({price:rawPrice,at:now,observations:current,eligible});
  }
  const input=Object.fromEntries(fresh.map(r=>[toFair(r),fairObs(verified[r])]));
  fair=stepFair(fair,input,now);
@@ -86,7 +87,7 @@ export function composeRegionalFair(state,verified,{now=Date.now(),legacyFundame
  if(!active.length){state.fairPricing=fair;return null}
  const members=fair.eligible.map(fromFair),primary=active.includes('AP')?'AP':active[0];
  const baseRanks=Object.fromEntries(members.map(r=>[r,fair.anchors[toFair(r)]?.rank??fair.observations[toFair(r)].rank]));
- state.basket={season:observedSeason,members,baseValue:fair.base,baseRanks,at:fair.activatedAt,reason:'公平計價：固定月權重／單日品質差'};
+ state.basket={season:observedSeason,members,baseValue:fair.base,baseRanks,at:fair.activatedAt,reason:'公平計價：當季有效伺服器等權／單日品質差'};
  state.fairPricing=fair;
  return {region:'GLOBAL',player:'Nagitololz',season:observedSeason,rank:verified[primary].rank,primaryRegion:primary,
   fundamentalPrice:fair.value,includedRegions:members,regionBaseAt:fair.activatedAt,regionBaseReason:state.basket.reason,

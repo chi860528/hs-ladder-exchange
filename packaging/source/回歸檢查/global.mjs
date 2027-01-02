@@ -198,8 +198,8 @@ async function run() {
     await poll(jan + step, {AP: board(159, {100:'js5'}), US: board(159, {73:'js5'})});
     const d = await poll(jan + step * 2, {AP: board(159, {90:'js5'})});
     const p = d.products.JS5, q = await quote(d, 'JS5');
-    result('G06', '美服僅途中出現一次，當月計價亞服正常', p.regions.AP?.rank === 90 && p.price > 100 && q.ok,
-      `亞服 #${p.regions.AP?.rank}，${p.status}，${q.text}`, '亞服 #90 的有效計價不因非計價服缺榜中斷');
+    result('G06', '美服即時等權，日後暫時缺榜仍保留亞服有效計價', p.regions.AP?.rank === 90 && p.price > 100 && p.status==='partial' && p.pricingServers?.join(',')==='AP,NA' && q.ok,
+      `亞服 #${p.regions.AP?.rank}，${p.status}，${q.text}`, '美服已等權，暫缺美服時亞服仍有效且可報價');
   });
 
   await check('G07', async () => {

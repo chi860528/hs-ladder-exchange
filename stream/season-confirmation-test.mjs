@@ -67,10 +67,10 @@ for(const delay of [false,true]){
  assert.equal(open.q.season,160);
  assert.equal(open.q.isFallback,false);
  assert.equal(open.q.primaryRegion,"US");
- assert.deepEqual(open.regions.basket.members,["AP","US"],"retain fixed monthly weights even when only US has a valid observation");
+ assert.deepEqual(open.regions.basket.members,["US"],"current season admits only the verified US rank");
  assert.equal(open.inverseState.continuity.closes.length,1);
  assert.ok(open.inverseState.continuity.closes[0].openedAt);
- assert.equal((await poll(null,161)).q.season,160,"AP must confirm the next month while it is still a constituent");
+ assert.equal((await poll(null,161)).q.season,161,"US may confirm the next season when AP is not in the current cohort");
  assert.equal((await poll(161,161)).q.season,161);
 }
 console.log("PASS AP outage defers rollover and claims, verified no-rank page permits immediate or delayed US opening");

@@ -1,7 +1,7 @@
 @echo off
 setlocal DisableDelayedExpansion
 chcp 65001 >nul
-title 爐石全球交易所 V34.1.2 六檔自動造市版
+title 爐石全球交易所 V34.2.0 六檔自動造市版
 pushd "%~dp0" || exit /b 1
 set "runner=node.exe"
 if exist "%ProgramFiles%\nodejs\node.exe" set "runner=%ProgramFiles%\nodejs\node.exe"

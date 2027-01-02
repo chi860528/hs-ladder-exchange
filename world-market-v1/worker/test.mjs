@@ -26,7 +26,7 @@ test('fairness migration preserves six actual last prices, original stock and le
  const idx=seed.members.findIndex(m=>m.type==='rank'&&m.ranks.AP!==null&&!m.identityPolicy),spec=seed.members[idx];
  const t2=t+1000,raw={...blank,AP:snap('AP',[[spec.lookup,50]],t2,159)};
  let first=advance(seed,JSON.parse(JSON.stringify(next)),raw,null,t2+1);
- approx(first.members[idx].value,next.members[idx].value);assert.deepEqual(first.members[idx].activeServers,next.members[idx].activeServers);
+ approx(first.members[idx].value,next.members[idx].value);assert.deepEqual(first.members[idx].activeServers,['AP']);
  const t3=t2+1000;raw.AP=snap('AP',[[spec.lookup,49]],t3,159);
  let third=advance(seed,first,raw,null,t3+1);assert.ok(third.members[idx].value>first.members[idx].value);
 });

@@ -67,8 +67,8 @@
   "正式串接/stream/execution-refactor-test.mjs": "packaging/source/正式串接/stream/execution-refactor-test.mjs",
   "正式串接/stream/execution.mjs": "stream/execution.mjs",
   "正式串接/stream/fair-transition-test.mjs": "packaging/source/正式串接/stream/fair-transition-test.mjs",
-  "正式串接/stream/fairness-proposal.mjs": "stream/fairness-proposal.mjs",
-  "正式串接/stream/fairness-state.mjs": "stream/fairness-state.mjs",
+  "正式串接/stream/fairness-proposal.mjs": "world-market-v1/worker/fairness-proposal.mjs",
+  "正式串接/stream/fairness-state.mjs": "world-market-v1/worker/fairness-state.mjs",
   "正式串接/stream/feed-transport.mjs": "stream/feed-transport.mjs",
   "正式串接/stream/fifo-reporting.test.mjs": "stream/fifo-reporting.test.mjs",
   "正式串接/stream/flow-pricing-test.mjs": "stream/flow-pricing-test.mjs",
@@ -430,5 +430,6 @@
   "離線驗收/啟動V31驗收.cmd": "packaging/source/離線驗收/啟動V31驗收.cmd",
   "驗收紀錄.txt": "packaging/source/驗收紀錄.txt",
   "體驗六檔自動造市.cmd": "packaging/source/體驗六檔自動造市.cmd",
-  "開發備份/全球行情/build-account.mjs": "world-market-v1/build-account.mjs"
+  "開發備份/全球行情/build-account.mjs": "world-market-v1/build-account.mjs",
+  "開發備份/windows_launcher.py": "scripts/windows_launcher.py"
 }

@@ -98,3 +98,23 @@ test('Windows NAGIL redemption reaches the next committed OBS minute exactly onc
  assert.equal(next.nativeQuote.feed.inverse.price,n.feed.inverse.price)
  assert.equal(next.ladderAt,start)
 })
+
+test('previous Windows reader accepts neutral two- and three-region entry and subsequent price movement',async()=>{
+ const t=Date.parse('2027-01-02T17:35:08+08:00'),display=officialDisplay();
+ const snap=(rank,at)=>({at,season:159,rows:[{name:'Nagitololz',rank}]});
+ let state=advanceNative(null,{AP:snap(6,t)},t);
+ for(const [i,raw] of [[1,{AP:snap(6,t+300000),NA:snap(24,t+300000)}],
+                      [2,{AP:snap(6,t+600000),NA:snap(24,t+600000),EU:snap(50,t+600000)}],
+                      [3,{NA:snap(20,t+900000)}]]){
+  const prior=state.feed.long.price;
+  state=advanceNative(state,raw,t+i*300000);
+  if(i<3)assert.equal(state.feed.long.price,prior);
+  else assert.ok(state.feed.long.price>prior);
+  const data=packet(state);
+  await display.poll(async()=>Response.json(data),()=>t+i*300000+1000);
+  const v=display.view(t+i*300000+1000);
+  assert.equal(v.fresh,true);
+  assert.equal(v.quote.market.price,state.feed.long.price);
+  assert.equal(v.quote.inverse.price,state.feed.inverse.price);
+ }
+});
