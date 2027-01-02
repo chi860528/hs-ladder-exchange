@@ -87,7 +87,7 @@ def verify_windows(zip_path: Path, cmd_path: Path):
         def run(expected):
             p=subprocess.run(['cmd.exe','/d','/c',cmd.name,'--verify-only'],cwd=root,
                              stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=120)
-            print(p.stdout.decode('utf-8',errors='replace'))
+            print(p.stdout.decode('utf-8',errors='backslashreplace').encode('ascii','backslashreplace').decode('ascii'))
             assert (p.returncode==0)==expected,(p.returncode,expected)
         run(True)
         dest=root/zip_path.stem
@@ -109,4 +109,6 @@ if __name__=='__main__':
     parser.add_argument('--verify-windows',action='store_true')
     args=parser.parse_args()
     make(args.zip,args.output)
+    print('ZIP SHA256',hashlib.sha256(args.zip.read_bytes()).hexdigest())
+    print('CMD SHA256',hashlib.sha256(args.output.read_bytes()).hexdigest())
     if args.verify_windows:verify_windows(args.zip,args.output)
