@@ -1,7 +1,11 @@
 @echo off
-chcp 65001 >nul
+chcp 65001
+if /i "%~1"=="--verify-only" (
+  node --version
+  exit /b
+)
 cd /d "%~dp0"
-where node >nul 2>&1
+where node
 if errorlevel 1 (
   echo Node.js 22+ is required. Install from https://nodejs.org/en/download
   pause
