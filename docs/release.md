@@ -1,4 +1,6 @@
-# V34.1.1 發布與驗收
+# V34.1.2 發布與驗收
+
+[本版修正與乾淨 clone 重建](v34.1.2.md)
 
 [PR #1 整合與跨版本測試](pr1-integration.md) · [自 V34.1.0 起的檔案差異](https://github.com/chi860528/hs-ladder-exchange/compare/103977a3c84d88306bd41b1dd76016ba6df649e7...main)
 

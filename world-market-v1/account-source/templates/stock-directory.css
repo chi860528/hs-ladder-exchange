@@ -1,0 +1,129 @@
+/* Price, day return and today's trace are peers. Preserve the full quote links. */
+.directory-mode #stock-directory{padding:0;border:0;background:none}
+.directory-mode .directory-head{padding:0 0 12px}
+.directory-head h1{font-size:21px;margin:0}
+.directory-head small{display:none}
+.directory-head p{font-size:12px;margin-top:4px}
+.directory-item .stock-directory-card{padding:15px 16px 12px;gap:9px;font-variant-numeric:tabular-nums;background:#141f2d}
+.directory-item .stock-directory-card:hover,.stock-directory-card:focus-visible{background:#192b3c;border-color:var(--cyan)}
+.directory-item .instrument{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.directory-item .directory-type{margin-left:auto}
+.instrument strong{font-size:19px;letter-spacing:.01em}
+.instrument .directory-symbol{font-size:12px;color:#a9bdcf}
+.snapshot{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:12px;min-height:72px;color:var(--ink)}
+.snapshot[data-mode=rise]{color:var(--up)}
+.snapshot[data-mode=fall]{color:var(--down)}
+.snapshot[data-mode=waiting]{color:#b7c7d8}
+.snapshot .last{font:750 clamp(31px,2.7vw,43px)/1.14 system-ui;letter-spacing:-.045em}
+.snapshot .delta{font:650 clamp(14px,1.2vw,17px)/1.5 system-ui;white-space:nowrap}
+.snapshot[data-mode=waiting] .delta{color:#f7ce91}
+.thumb{display:grid;place-items:center;width:100%;min-width:0;height:68px;font-size:12px}
+.snapshot[data-mode=waiting] .thumb{background:#192838;border-radius:6px;font-size:13px}
+.thumb svg{width:100%;height:100%;overflow:visible}
+.directory-item .stock-directory-card small{font-size:12px;line-height:1.3;color:var(--muted)}
+.directory-item .directory-bottom{font-size:12px;padding-top:9px;gap:4px;flex-wrap:wrap;color:#b1c2d4}
+.directory-item .sv-card,.directory-item .directory-state{font-size:12px;line-height:1.45}
+.directory-item .directory-state{color:#e7c789}
+.directory-mode .status{margin:0 0 10px}
+@media(max-width:960px){
+ .directory-item .stock-directory-card{padding:12px;gap:6px}
+ .directory-item .directory-type{display:none}
+ .snapshot{grid-template-columns:1fr;gap:4px}
+ .snapshot>div:first-child{display:flex;align-items:baseline;gap:5px 10px;flex-wrap:wrap}
+ .snapshot .last{font-size:26px}
+ .snapshot .delta{font-size:14px}
+ .thumb{height:48px}
+ .directory-item .instrument{gap:3px 6px}
+ .instrument strong{font-size:16px}
+ .directory-item .stock-directory-card small{display:none}
+}
+@media(max-width:680px){
+ .directory-mode .wrap{padding:8px}
+ .directory-item .stock-directory-card{padding:10px 9px;gap:6px}
+ .directory-item .instrument{display:grid;grid-template-columns:1fr;gap:1px}
+ .instrument .directory-symbol{font-size:10px}
+ .snapshot>div:first-child{display:grid;gap:1px}
+ .snapshot .delta{font-size:clamp(12px,3.45vw,15px)}
+ .directory-item .sv-card,.directory-item .directory-state,.directory-item .directory-bottom{font-size:11px}
+ .directory-item .directory-bottom b,.directory-head p,.directory-mode .status .badge{display:none}
+ .directory-mode .directory-head{padding:0 1px 8px}
+ .directory-mode .directory-head h1{font-size:18px}
+ .directory-mode .product-market{margin:0 0 10px}
+ .directory-mode .status{font-size:11px;margin:0 0 7px}
+ .directory-item .directory-actions a{min-height:36px;padding:9px 3px;font-size:13px}
+ .directory-mode header a.exchange-brand .exchange-words span:first-child{display:none}
+}
+@media(max-width:370px){.directory-mode .stock-directory-list{grid-template-columns:repeat(2,minmax(0,1fr))}.directory-item .stock-directory-card{padding:9px 7px}.instrument strong{font-size:14px}.snapshot .delta{font-size:11.5px}}
+/* NAGIL uses the index chart engine but opens its intraday panel first. */
+.product-mode .status,.product-mode .main-head #symbol,.product-mode .quote-titlebar #quote-meta{display:none}
+.product-mode #quote{background:var(--surface)}
+.product-mode .quote-titlebar{border:0;min-height:auto;padding:12px 16px 0}
+.product-mode .main-head{display:block;min-height:0;padding:7px 16px 12px}
+.product-mode .quote-primary{display:flex;align-items:baseline;gap:10px 16px;flex-wrap:wrap}
+.product-mode .quote{font-size:39px;margin:0}
+.product-mode .quote-pct{font-size:19px}
+.product-mode .toolbar{background:#141c25}
+.product-mode #quote .quote-body{padding:10px 14px;background:#151e29;display:flex;flex-direction:column}
+.product-mode #chartnote{order:3;margin:8px 0 0;min-height:0}
+.product-mode .chart{margin-top:9px}
+.product-mode #chart-legend[hidden]{display:none}
+.product-mode .product-metrics{display:flex;flex-wrap:wrap;gap:12px 30px;padding:16px}
+.product-mode .trade-entry{padding:12px 14px 0}
+.product-mode #supportPanel,.product-mode #publicBook{margin-inline:14px}
+.product-mode #source-details{margin:12px 0 0}
+.product-mode .quote-titlebar time{font-size:12px;color:#b1c4d8}
+.product-mode header,.directory-mode header{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 20px}
+.product-mode header nav,.directory-mode header nav{display:flex;margin:0;gap:6px}
+.product-mode header nav a,.directory-mode header nav a{padding:7px 13px;min-height:36px}
+.product-mode header nav a.home-link,.directory-mode header nav a.home-link{display:none}
+@media(max-width:720px){
+ .product-mode header,.directory-mode header{padding:8px 9px;flex-wrap:nowrap}
+ .product-mode header a.exchange-brand,.directory-mode header a.exchange-brand{font-size:14px;gap:5px}
+ .product-mode header a.exchange-brand .exchange-words span:first-child,.directory-mode header a.exchange-brand .exchange-words span:first-child{display:none}
+ .product-mode header a.exchange-brand svg.exchange-emblem,.directory-mode header a.exchange-brand svg.exchange-emblem{width:25px;height:25px}
+ .product-mode header nav a,.directory-mode header nav a{font-size:12px;padding:6px 9px}
+ .product-mode .wrap{padding:6px 9px}
+ .product-mode .quote-titlebar{padding:10px 11px 0;gap:6px}
+ .product-mode .quote-titlebar h1{font-size:16px}
+ .product-mode .quote-titlebar time{font-size:11px}
+ .product-mode .main-head{padding:7px 11px 10px}
+ .product-mode .quote{font-size:31px}
+ .product-mode .quote-pct{font-size:16px}
+ .product-mode #quote .quote-body{padding:8px}
+ .product-mode .toolbar{padding:0}
+ .product-mode .toolbar .tab{flex:1;padding:11px 3px}
+ .product-mode .chart-tools h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .product-mode .chart-sub{width:100%;display:flex;gap:4px;flex-wrap:wrap}
+ .product-mode .chart-sub[hidden],.product-mode #ma-controls[hidden]{display:none}
+ .product-mode .chart-sub .tab{flex:1;padding:7px 3px;font-size:12px;white-space:nowrap;min-height:35px}
+ .product-mode .chart-legend{font-size:10px;justify-content:space-between;padding:5px 6px 0;gap:2px}
+ .product-mode .chart-legend i{display:none}
+ .product-mode .chart{height:242px}
+ .product-mode .trade-entry{padding:10px 9px 0}
+ .product-mode .quote-metric b{font-size:16px}
+ .product-mode .product-metrics{gap:10px}
+ .product-mode #supportPanel,.product-mode #publicBook{margin-inline:8px}
+}
+@media(max-width:345px){.product-mode header .exchange-emblem,.directory-mode header .exchange-emblem{display:none}.product-mode .quote-pct{font-size:14px}.product-mode .quote-primary{gap:6px}}
+@media(min-width:961px){
+ .directory-mode .wrap{padding-top:12px}
+ .directory-mode .directory-head{padding-bottom:10px}
+ .directory-mode .directory-item .stock-directory-card{padding:13px 15px 10px;gap:6px}
+ .directory-mode .stock-directory-list{gap:12px}
+ .directory-mode .snapshot{min-height:65px}
+ .directory-mode .thumb{height:60px}
+ .directory-item .directory-actions a{padding:9px 4px}
+ .product-mode .main-head{min-height:0}
+ .product-mode #quote{position:relative}
+ .product-mode .quote-titlebar{min-height:75px;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;max-width:36%;padding:10px 18px}
+ .product-mode .main-head{position:absolute;top:0;right:0;max-width:64%;height:75px;display:flex;align-items:center;padding:0 18px}
+}
+@media(max-width:680px){
+ .directory-mode .directory-item .stock-directory-card{gap:4px;padding:9px}
+ .directory-item .instrument{display:flex;flex-wrap:wrap;gap:4px 7px}
+ .directory-mode .directory-item .directory-bottom{padding-top:6px}
+ .directory-mode .directory-item .directory-actions a{padding:7px 0}
+ .directory-mode .snapshot>div:first-child{gap:0}
+ .directory-mode .thumb{height:44px}
+ .directory-mode header nav.product-market{margin:0}
+}

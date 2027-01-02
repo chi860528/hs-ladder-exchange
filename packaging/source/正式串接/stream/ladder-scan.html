@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>三服天梯匡列｜主播端</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;color:#eaf1fa;background:#101a26;max-width:1100px;margin:auto;padding:clamp(14px,4vw,34px)}nav,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}a{color:#f9d277}a:last-child{margin-left:auto}h1{font-size:25px;margin-bottom:8px}p,small{color:#b7c6d8}section{margin:18px 0}article{flex:auto;min-width:125px;background:#192c40;border:1px solid #31465d;padding:14px;border-radius:10px}b{font-weight:650}article b{display:block;font-size:19px}input,select{color:inherit;background:#192c40;border:1px solid #456079;border-radius:6px;padding:10px;min-height:44px;font:inherit}input{flex:1;min-width:130px}.item{display:grid;gap:12px;grid-template-columns:100px minmax(0,1fr) 140px 150px;border-top:1px solid #33465c;align-items:center;padding:11px 3px;overflow-wrap:anywhere}.new{color:#ffdc85}.old{opacity:.62}.muted{color:#aec1d7}#status{color:#9de0ce} @media(max-width:610px){.item{grid-template-columns:1fr 1.5fr;gap:3px 8px}.item span:last-child{text-align:left}select,input{max-width:100%}} </style>
+<nav><a href="/">← 主播首頁</a><a href="https://hs-global-indices.chi860528.workers.dev/studio" target="_blank" rel="noreferrer">雲端工作室 ↗</a><a href="https://hs-global-indices.chi860528.workers.dev/studio#review" target="_blank" rel="noopener noreferrer">略過審核 ↗</a></nav>
+<h1>天梯自動匡列</h1><p>本機每 5 分鐘比對暴雪標準天梯各服前 200 名與公開名冊。關閉主播端會停止此頁更新。只顯示身分與市場均可確認的在冊成分和旗幟候選。正式成分以雲端工作室為準。</p>
+<section id="boards"></section><div id="status" role="status">正在取得三服名單…</div>
+<section><select id="mode" aria-label="匡列狀態"><option>全部已辨識</option><option>有旗幟候選</option><option>本輪首次看到</option><option>已在冊</option></select><select id="server" aria-label="伺服器"><option value="">全部伺服器</option><option>AP</option><option>NA</option><option>EU</option></select><input type="search" placeholder="搜尋 ID 或國別" id="q" aria-label="搜尋 ID 或國別"></section>
+<div id="list"></div><p>「有旗幟候選」依已提供的 HSGuru 旗幟資料比對。本機只顯示已辨識的 ID，可點「略過審核」檢視雲端本輪明細並核定。「首次看到」以本次啟動期間的前一輪為準。</p>
+<script>
+const $=id=>document.getElementById(id),el=(tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;return e};
+let data;
+const when=t=>t?new Date(t).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'—';
+const names={THMI:'台港澳',CNMI:'上證',JPMI:'日經',KRMI:'韓股',EUMI:'歐股',USMI:'美股'};
+function draw(){
+ if(!data)return;
+ const mode=$('mode').selectedIndex,q=$('q').value.toLowerCase().trim(),s=$('server').value;
+ const rows=data.rows.filter(r=>data.rosterCount&&r.country&&Object.hasOwn(names,r.market)&&['已在冊','有旗幟候選'].includes(r.status)&&(!s||r.server===s)&&[true,r.status==='有旗幟候選',r.isNew,r.status==='已在冊'][mode]&&[r.name,r.country,names[r.market]].join(' ').toLowerCase().includes(q));
+ $('boards').replaceChildren();$('list').replaceChildren();
+ for(const [k,v] of Object.entries(data.regions)){
+  const card=el('article');card.append(el('b',k+'　'+(v.valid&&Date.now()-v.at<720000?'掃描 '+v.count+' 人':'更新中斷')),el('small',when(v.at)));$('boards').append(card)
+ }
+ const old=Date.now()-data.at>=720000;
+ $('status').textContent=(old?'上次資料已逾時　':'')+'台北 '+when(data.at)+'　'+(data.rosterCount?'雲端名冊 '+data.rosterCount+' 組':'雲端名冊待同步')+'　已辨識 '+data.rows.length+' 筆 · 略過 '+data.skipped+' 筆　篩選結果 '+rows.length+' 筆';
+ for(const r of rows){
+  const row=el('div','','item'+(r.fresh&&!old?'':' old'));
+  row.append(el('span',r.server+' #'+r.rank,'muted'),el('b',r.name,r.isNew?'new':''),el('span',[r.country,names[r.market]].filter(Boolean).join(' · ')||'—'),el('span',r.fresh&&!old?r.status:'上次紀錄'));$('list').append(row)
+ }
+ if(!rows.length)$('list').append(el('p','目前沒有符合篩選條件的資料。'));
+}
+async function load(){
+ try{const r=await fetch('/api/ladder-scan',{cache:'no-store'});if(!r.ok)throw Error();const next=await r.json();if(!Array.isArray(next?.rows))throw Error();data=next;draw()}
+ catch{data=null;$('boards').replaceChildren();$('list').replaceChildren();$('status').textContent='本機未連線，稍後自動更新。'}
+}
+for(const k of ['mode','server','q'])$(k).oninput=draw;load();setInterval(load,15000);
+</script></html>

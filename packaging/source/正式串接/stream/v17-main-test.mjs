@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
+import worker from "../scripts/test-worker.mjs";
+class E{constructor(){this.children=[];this.textContent="";this.className="";this.dataset={};this.checked=true;this.classList={toggle(){},add(){},remove(){}}}append(...a){this.children.push(...a)}replaceChildren(){this.children=[]}setAttribute(k,v){this[k]=v}}
+const host="https://test.local",h=await (await worker.fetch(new Request(host+"/stock/Nagitololz"))).text(),nodes=new Map([...h.matchAll(/id="([^"]+)"/g)].map(m=>[m[1],new E()])),tabs=(k)=>[...h.matchAll(new RegExp("data-"+k+'="(\\d+)"',"g"))].map(m=>Object.assign(new E(),{dataset:{[k.replace(/-([a-z])/g,(_,x)=>x.toUpperCase())]:m[1]}})),allTabs={"[data-min]":tabs("min"),"[data-day-range]":tabs("day-range"),"[data-session-days]":tabs("session-days")};
+const document={getElementById:k=>nodes.get(k),createElementNS:(ns,tag)=>Object.assign(new E(),{tag}),createElement:tag=>Object.assign(new E(),{tag}),querySelectorAll:k=>allTabs[k]||[]};
+const t=Date.parse("2026-12-31T00:00:00+08:00"),d=86400000,now=t+3600000;
+const quote={syncedAt:now,feed:{season:158,observedAt:now,quoteAt:now,fresh:true,long:{price:151.8,change:-.13,volume:0,buy:0,sell:0},inverse:{price:97.23,change:.13,volume:0,buy:0,sell:0},regions:[],daily:[{t:t-d,side:"long",o:153.5,h:154,l:150,c:151.99},{t,side:"long",o:151.99,h:152.03,l:151.7,c:151.8},{t:t-d,side:"inverse",o:98,h:99,l:97,c:97.11},{t,side:"inverse",o:97.11,h:97.23,l:97.1,c:97.23}],points:[{t:now-300000,long:151.99,inverse:97.11},{t:now,long:151.8,inverse:97.23}]}};
+runInNewContext(h.match(/<script>([\s\S]+)<\/script>/)[1],{document,location:{href:host+"/stock/Nagitololz",search:""},history:{replaceState(){}},URL,URLSearchParams,Intl,Date,Number,Math,Map,fetch:async()=>({ok:true,json:async()=>quote}),setInterval:()=>{},setTimeout,localStorage:{getItem:()=>null}});
+await new Promise(r=>setTimeout(r,25));
+const chart=nodes.get("chart");let c=chart.children.filter(x=>x.tag==="rect"&&x["data-source"]);assert(c.length===24,"main chart should show 22 historical + 2 current candles");assert(nodes.get("ohlc").textContent.includes("2 根共同計價K"));assert(nodes.get("chartNote").textContent.includes("均線各自計算"));assert(!chart.children.some(x=>x.tag==="line"&&x["stroke-dasharray"]==="6 4"));assert.equal(nodes.get("price").textContent,"151.80");
+nodes.get("inverseBtn").onclick();assert(nodes.get("ohlc").textContent.includes("歷史回算 22 根"));assert(nodes.get("chartNote").textContent.includes("非反1實際成交"));assert(chart.children.filter(x=>x.tag==="rect"&&x["data-source"]).length===24);
+assert(!allTabs["[data-min]"].some(x=>x.dataset.min==="43200"));nodes.get("longBtn").onclick();assert(nodes.get("chartNote").textContent.includes("近30日"));
+console.log("PASS V18 main chart: 30-day default, AP reference and inverse backtest, no divider, month button removed, actual price unchanged");

@@ -1,0 +1,2 @@
+# Source and artifact builders verify exact bytes; preserve committed line endings on all hosts.
+* -text
