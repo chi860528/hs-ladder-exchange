@@ -269,6 +269,8 @@
   "開發備份/全球行情/worker/build-ticker.mjs": "world-market-v1/worker/build-ticker.mjs",
   "開發備份/全球行情/worker/channel.mjs": "world-market-v1/worker/channel.mjs",
   "開發備份/全球行情/worker/classification.mjs": "world-market-v1/worker/classification.mjs",
+  "開發備份/全球行情/worker/constituent-table.mjs": "world-market-v1/worker/constituent-table.mjs",
+  "開發備份/全球行情/worker/constituent-table.test.mjs": "world-market-v1/worker/constituent-table.test.mjs",
   "開發備份/全球行情/worker/collector-targets.test.mjs": "world-market-v1/worker/collector-targets.test.mjs",
   "開發備份/全球行情/worker/collector.mjs": "world-market-v1/worker/collector.mjs",
   "開發備份/全球行情/worker/d1.mjs": "world-market-v1/worker/d1.mjs",

@@ -6,5 +6,5 @@
     "build": "node build.mjs",
     "test": "node --test \"worker/*test*.mjs\""
   },
-  "version": "34.3.0"
+  "version": "34.4.0"
 }
