@@ -5,7 +5,7 @@ if /i "%~1"=="--verify-only" (
   node --version
   exit /b
 )
-title 爐石全球交易所 V34.4.0 離線回歸檢查
+title 爐石全球交易所 V34.4.1 離線回歸檢查
 pushd "%~dp0" || exit /b 1
 set "runner=node.exe"
 if exist "%ProgramFiles%\nodejs\node.exe" set "runner=%ProgramFiles%\nodejs\node.exe"

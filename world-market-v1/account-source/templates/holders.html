@@ -319,11 +319,14 @@ function clearPaperSession(holdForSplit=false){
  if(!brokerPaused&&expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}
  if(!config?.clientId)loadLoginConfig();
  legacyBonusExpected=false;$("availableRunes").textContent="—";$("legacyBonusStatus").textContent="";$("legacyReceiptAudit").textContent="";$("grantDetails").open=false;$("legacyOrderAudit").open=false;$("legacyOrderAudit").hidden=true;$("portfolioFillStatus").textContent="";if(typeof dtClear==="function")dtClear();if($("creditRows"))$("creditRows").replaceChildren();if($("creditStatus"))$("creditStatus").textContent="";if(typeof clearRecognition==="function")clearRecognition();if($("accountNav"))$("accountNav").hidden=true;if($("loginPanel"))$("loginPanel").hidden=false;if($("accountLogout"))$("accountLogout").hidden=true;paperEpoch++;if(!brokerPaused)paperSession=null;paperState=null;paperBusy=false;paperClearPreview();$("paper").hidden=true;$("paperBody").hidden=true;$("paperStart").hidden=true;$("paperCards").replaceChildren();$("paperPositions").replaceChildren();$("paperOrders").replaceChildren()}
+function boundedRead(options){
+ const signal=globalThis.AbortSignal?.timeout?.(12000);return signal?{...options,signal}:options
+}
 async function paperFetch(path,body){
  const epoch=paperEpoch;
  if(brokerPaused&&(path!=="/api/paper/account"||body!==undefined))throw Error(splitMessage);
  if(!paperSession||Date.now()>=paperSession.expiresAt)throw Object.assign(Error("登入逾時，請重新以 Twitch 登入"),{status:401});const auth=paperSession.nonce?{"x-holder-session":paperSession.nonce}:{authorization:"Bearer "+paperSession.token};
- const o={method:body===undefined?"GET":"POST",headers:auth,cache:"no-store",credentials:"same-origin",mode:"same-origin",referrerPolicy:"strict-origin",redirect:"error"};if(body!==undefined){o.headers["content-type"]="application/json";o.body=JSON.stringify(body)}const r=await fetch(path,o),j=await r.json();
+ const o={method:body===undefined?"GET":"POST",headers:auth,cache:"no-store",credentials:"same-origin",mode:"same-origin",referrerPolicy:"strict-origin",redirect:"error"};if(body!==undefined){o.headers["content-type"]="application/json";o.body=JSON.stringify(body)}const r=await fetch(path,body===undefined?boundedRead(o):o),j=await r.json();
  if(epoch!==paperEpoch)throw Error("已切換帳戶，請重新整理。");
  const account=path==="/api/paper/start"||path==="/api/paper/account";
  const mixed=r.ok&&(hasBrokerLots(j)||hasBrokerLots(j?.account)||
@@ -882,13 +885,13 @@ function bookRender(x){
 /*@capitalStrip*/
 
 const updateTradeCap=capStrip(()=>$("bookSymbol").value);
-async function bookRefresh(announce=true){if(!paperSession||accountViewMode!=="trade")return;updateTradeCap(announce);const seq=++bookSeq,symbol=$("bookSymbol").value;try{const r=await fetch("/api/exchange/book?symbol="+encodeURIComponent(symbol),{cache:"no-store"}),x=await r.json();if(!r.ok)throw Error(x.error||"五檔暫不可用");if(seq!==bookSeq||symbol!==$("bookSymbol").value||!paperSession)return;if(x.symbol!==symbol)throw Error("商品行情回覆不一致");const changed=bookModeKey(bookData)!==bookModeKey(x),preview=bookPending;
+async function bookRefresh(announce=true,preserveReceipt=false){if(!paperSession||accountViewMode!=="trade")return;updateTradeCap(announce);const seq=++bookSeq,symbol=$("bookSymbol").value;try{const r=await fetch("/api/exchange/book?symbol="+encodeURIComponent(symbol),boundedRead({cache:"no-store"})),x=await r.json();if(!r.ok)throw Error(x.error||"五檔暫不可用");if(seq!==bookSeq||symbol!==$("bookSymbol").value||!paperSession)return;if(x.symbol!==symbol)throw Error("商品行情回覆不一致");const changed=bookModeKey(bookData)!==bookModeKey(x),preview=bookPending;
  bookRender(x);
- if(preview&&!bookPending)bookSay("交易狀態已變更，請重新核對限價並預覽。");
- else if(announce||changed||!bookCanOrder(symbol)||!$("bookStatus").textContent)bookSay(bookTrial(x)?"已開放試撮，可於委託回報撤銷未成交股數。":bookCanOrder(symbol)?"行情及五檔已更新。":"尚無有效報價，暫停新增掛單。")
+ if(!preserveReceipt&&preview&&!bookPending)bookSay("交易狀態已變更，請重新核對限價並預覽。");
+ else if(!preserveReceipt&&(announce||changed||!bookCanOrder(symbol)||!$("bookStatus").textContent))bookSay(bookTrial(x)?"已開放試撮，可於委託回報撤銷未成交股數。":bookCanOrder(symbol)?"行情及五檔已更新。":"尚無有效報價，暫停新增掛單。")
  }catch(e){if(seq===bookSeq){
   if(!bookPendingAttempted)bookResetPreview();
-  bookClearVisuals("行情暫不可用，舊五檔已清除");bookInputs();bookSay("行情讀取失敗："+e.message)
+  bookClearVisuals("行情暫不可用，舊五檔已清除");bookInputs();if(!preserveReceipt)bookSay("行情讀取失敗："+e.message)
  }}
 }
 function reportRow(blocks,action){const r=node("div","","report-row");for(const [main,sub,style] of blocks){const d=node("div","");d.append(node("b",main,style||""),node("small",sub||""));r.append(d)}if(action)r.append(action);else r.append(node("div",""));return r}
@@ -1115,16 +1118,21 @@ $("bookConfirm").onclick=async()=>{
   const r=await paperFetch("/api/exchange/order",p);
   if(ep!==paperEpoch)return;
   accepted=true;bookResetPreview();
-  const a=await paperFetch("/api/paper/account");
-  if(ep!==paperEpoch)return;
-  paperRender(a);await bookRefresh(false);
-  if(ep!==paperEpoch)return;
-  await ownRefresh();
+  // A committed receipt is authoritative even if subsequent reads are slow or fail.
+  // Never display a pending spinner or a new order retry after this point.
+  const receipt=o=>"委託已送出，"+ownStatus(o)+"。已成 "+integer(o.filled)+" 股，剩餘 "+integer(o.remaining)+" 股。";
+  bookSay(receipt(r.order)+" 帳務同步中，勿重複下單。");
+  const results=await Promise.allSettled([
+   paperFetch("/api/paper/account").then(a=>{if(ep===paperEpoch&&(!paperState||a.revision>=paperState.revision||(a.revision===undefined&&paperState.revision===undefined)))paperRender(a)}),
+   ownRefresh(),
+   bookRefresh(false,true)
+  ]);
   if(ep===paperEpoch){
+   if(results[0].status==="rejected"&&results[0].reason?.status===401){clearPaperSession();status("委託已受理，登入逾時，請重新登入查詢。");return}
    const latest=bookOwn?.orders?.find(o=>o.orderId===p.orderId);
    const result=latest&&latest.filled>=r.order.filled?latest:r.order;
-   bookSay(r.refreshRequired&&!latest?"已收到委託，請到委託回報確認最新狀態，勿重複送單。":
-    "委託已送出，"+ownStatus(result)+"。已成 "+integer(result.filled)+" 股，剩餘 "+integer(result.remaining)+" 股。")
+   bookSay(receipt(result)+(results[0].status==="rejected"||r.refreshRequired&&!latest?
+    " 帳務尚待更新，請至委託回報確認，勿重複下單。":""));
   }
  }catch(e){
   if(ep!==paperEpoch)return;

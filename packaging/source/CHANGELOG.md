@@ -1,3 +1,7 @@
+# V34.4.1 (2027-01-02)
+
+- Display confirmed order receipt immediately and refresh holdings, order history and market depth concurrently. Preserve the confirmed receipt on read failure; bounded read timeout, same-ID retry for unknown outcome unchanged. No ledger or price change.
+
 # V34.4.0 (2027-01-02)
 
 - Constituent observation table: numerical rank and baseline-return sorting, filters by rank server/count and status, high/low and visible totals, accessible column buttons and mobile controls. Current ranks first, retained ranks next, missing last in either direction; no price or accounting changes.
