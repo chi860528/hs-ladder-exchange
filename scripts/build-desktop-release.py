@@ -38,6 +38,13 @@ def main():
     if canonical.read_bytes()!=generated.read_bytes():
         raise ValueError('Desktop vs GitHub native account runtime differs')
     run(sys.executable,'package.py',cwd=dev)
+    # Build the current compatibility launcher beside the immutable original.
+    release=json.loads((ROOT/'release.json').read_text(encoding='utf-8'))['version']
+    archive=out/'output'/('HS-Exchange-V'+release+'.zip')
+    fixed=out/'output'/('Start-V'+release.replace('.','')+'-Node-Fix1.cmd')
+    args=[sys.executable,str(ROOT/'scripts/windows-launcher.py'),str(archive),str(fixed)]
+    if a.verify and sys.platform=='win32':args.append('--verify-windows')
+    run(*args,cwd=ROOT)
     if a.verify:run('node','verify-release.mjs',cwd=dev)
     print('PASS clean checkout desktop distribution; no private runtime data!')
 if __name__=='__main__':main()
