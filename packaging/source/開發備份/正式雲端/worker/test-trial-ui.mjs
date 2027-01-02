@@ -17,7 +17,7 @@ class El {
  setAttribute(name,v){this[name]=v}
  addEventListener(){}
 }
-let book,submitted=[],interrupt=false,rejection=null;
+let book,submitted=[],interrupt=false,rejection=null,holdReads=null,receiptFilled=false;
 const trial={source:'ipo',season:159,priceCents:5408,minPriceCents:5138,maxPriceCents:5678};
 const ask=(p,n)=>({priceCents:p,quantity:n});
 book={symbol:'NAGI2',asOf:Date.now(),bids:[],asks:[],trades:[],reference:null,lastTrade:null,trial};
@@ -32,8 +32,11 @@ async function fetch(path,opt={}){
   const body=JSON.parse(opt.body);submitted.push(body);
   if(interrupt)throw Error('disconnected');
   if(rejection)return {ok:false,status:409,json:async()=>rejection};
-  data={order:{...body,remaining:body.quantity,filled:0,status:'open'}};
+  data={order:{...body,remaining:receiptFilled?0:body.quantity,filled:receiptFilled?body.quantity:0,status:receiptFilled?'filled':'open'}};
  }else throw Error(path);
+ if(holdReads&&opt.method!=='POST'&&['/api/paper/account','/api/exchange/orders','/api/exchange/book'].includes(path.split('?')[0])){
+  await new Promise((resolve,reject)=>holdReads.set(path.split('?')[0],{resolve,reject}));
+ }
  return {ok:true,json:async()=>data}
 }
 function page(file){
@@ -163,3 +166,25 @@ vm.runInContext('bookSelectSymbol("JS5")',ctx);
 assert.equal(v.ticketAsk.textContent,'—');assert.equal(v.ticketBidQty.textContent,'—');
 assert.equal(submitted.length,sent);
 console.log('PASS V33.8 actual best bid/ask, unfilled and partial limit previews, quote refresh preserves manual limit');
+
+
+// An actual confirmed 100-share receipt must appear before slow reads settle;
+// a GET failure must not turn it into a failed/retryable trade.
+book={symbol:'SHAXY',asOf:Date.now(),bids:[ask(9999,100)],asks:[ask(10000,1000)],trades:[],reference:null,lastTrade:null,trial:{source:'ipo',season:159,priceCents:10000,minPriceCents:9500,maxPriceCents:10500}};
+vm.runInContext('bookSelectSymbol("SHAXY");bookChoose("buy")',ctx);
+await refresh();set(v.bookQty,'100');set(v.bookPrice,'100.00');
+v.bookSubmit.onclick();receiptFilled=true;holdReads=new Map();
+const before=submitted.length,commit=v.bookConfirm.onclick();
+await new Promise(r=>setImmediate(r));
+assert.equal(submitted.length,before+1);
+assert.match(v.bookStatus.textContent,/已全部成交.*已成 100 股.*同步中/);
+assert.equal(holdReads.size,3,'portfolio, own orders, and depth start together');
+await v.bookConfirm.onclick();assert.equal(submitted.length,before+1);
+holdReads.get('/api/paper/account').reject(Error('fixture read timeout'));
+holdReads.get('/api/exchange/orders').resolve();
+holdReads.get('/api/exchange/book').resolve();
+await commit;holdReads=null;
+assert.match(v.bookStatus.textContent,/已全部成交.*已成 100 股.*帳務尚待更新.*勿重複下單/);
+assert.equal(vm.runInContext('bookPending',ctx),null);
+assert.equal(submitted.length,before+1);
+console.log('PASS committed receipt is visible while three slow reads run in parallel; failed portfolio read does not undo receipt');
