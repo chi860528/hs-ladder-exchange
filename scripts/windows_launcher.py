@@ -13,6 +13,9 @@ def verify_command_source(data: bytes, name: str):
     # used to silence a command.
     if re.search(rb'(?i)\bNUL\b', data):
         raise ValueError("Forbidden Windows NUL reference: " + name)
+    normalized=data.replace(b'\r\n',b'')
+    if b'\r' in normalized or b'\n' in normalized or data.startswith(b'\xef\xbb\xbf'):
+        raise ValueError("Windows command scripts require CRLF and no BOM: " + name)
 
 
 def make(zip_path: Path, output: Path):
