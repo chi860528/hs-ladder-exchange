@@ -72,16 +72,16 @@ export function advanceNative(previous,raw,at,support=null){
  const observed=Object.keys(observations);
  if(!observed.length)return stale(previous);
 
- // The first genuine rank fixes both issue prices. Monthly rebalance includes
- // monitored regions, but only current observations can price the new season.
+ // The first genuine rank fixes both issue prices. A new season starts from
+ // the last price, with equal weight only for newly verified regions.
  const transition=!!prior&&season!==prior.season;
  const reset=!prior||transition;
  const fair=reset
-  ?startFair({price:previous?.fair.value??100,at,observations:{...previous?.fair.observations,...observations}})
+  ?startFair({price:previous?.fair.value??100,at,observations})
   :stepFair(previous.fair,observations,at);
  const priced=fair.eligible.filter(s=>observations[s]?.at>(prior?.observedAt??0));
  if(!priced.length){
-  // Remember new monitored regions without turning them into current prices.
+  // With no eligible fresh observations, retain the last priced snapshot.
   const held=stale(previous);
   if(held)held.fair={...previous.fair,observations:fair.observations};
   return held;

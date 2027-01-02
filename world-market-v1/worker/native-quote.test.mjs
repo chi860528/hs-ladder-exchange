@@ -59,21 +59,33 @@ test('invalid, stale or ambiguous results cannot list or extend quote history',(
  assert.deepEqual(a,before);
 });
 
-test('regional weights remain fixed, partial observations do not invent a rank or reprice alone',()=>{
+test('regional weights expand immediately, partial observations do not invent a rank or remove last verified eligibility',()=>{
  const a=advanceNative(null,{AP:snap(t,40),NA:snap(t+1,80)},t+2);
  assert.equal(a.feed.observedAt,t+1);
  assert.deepEqual(a.linked.ranks,{AP:40,NA:80});
  assert.deepEqual(a.feed.regions.map(x=>x.weight),[.5,.5,0]);
+ const b0=advanceNative(a,{AP:snap(t+tick,30)},t+tick+2);
  const b=advanceNative(a,{AP:snap(t+tick,30),EU:snap(t+tick+1)},t+tick+2);
- assert.deepEqual(b.feed.regions.map(x=>x.weight),[.5,.5,0]);
+ near(b.feed.long.price,b0.feed.long.price);
+ assert.deepEqual(b.feed.regions.map(x=>x.weight),[1/3,1/3,1/3]);
  assert.deepEqual(b.linked.ranks,{AP:30,EU:1});
  assert.equal(b.feed.regions[1].rank,null);
  assert.equal(b.feed.observedAt,t+tick+1);
  const c=advanceNative(b,{EU:snap(t+2*tick)},t+2*tick);
- assert.equal(c.feed.fresh,false);
- assert.equal(c.feed.quoteAt,b.feed.quoteAt);
+ assert.equal(c.feed.fresh,true);near(c.feed.long.price,b.feed.long.price);
+ assert.deepEqual(c.feed.regions.map(x=>x.weight),[1/3,1/3,1/3]);
 });
-
+test('replays the observed AP #6 and NA #24 situation, anchors NA without altering historical points',()=>{
+ const a=next(null,t,6);
+ const before=structuredClone(a.feed.points);
+ const b=advanceNative(a,{AP:snap(t+tick,6),NA:snap(t+tick+1,24)},t+tick+2);
+ near(b.feed.long.price,a.feed.long.price);near(b.feed.inverse.price,a.feed.inverse.price);
+ assert.deepEqual(b.feed.regions.map(x=>x.weight),[.5,.5,0]);
+ assert.deepEqual(b.feed.points.slice(0,-1),before);
+ const c=advanceNative(b,{NA:snap(t+2*tick,20)},t+2*tick);
+ assert.ok(c.feed.long.price>b.feed.long.price);assert.ok(c.feed.inverse.price<b.feed.inverse.price);
+ assert.deepEqual(c.feed.points.slice(0,-1),b.feed.points);
+});
 test('daily inverse resets against the last observed close, with daily and intraday bars',()=>{
  const a=next(null,t,12),b=next(a,t+tick,10),c=next(b,t+tick*2,11);
  assert.ok(b.feed.long.price>100&&b.feed.inverse.price<100);
@@ -221,4 +233,26 @@ test('own premiums do not compound at midnight or after restart, and expire with
   near(c.leveraged.price,baseline.leveraged.price);
   near(c.nativeQuote.feed.inverse.price,baseline.nativeQuote.feed.inverse.price);
  }
+});
+
+test('legacy monthly-locked NA observation joins through native publication at its next verified timestamp',()=>{
+ const a=next(null,t,200),b=next(a,t+tick,6);
+ near(b.feed.long.price,103);
+ // Recreate the exact V34.1.2 persisted state: NA already observed, weight 0.
+ const legacy=structuredClone(b),naAt=t+tick+1000;
+ legacy.fair.observations.NA={rank:24,season:159,at:naAt};
+ legacy.fair.at=naAt+1;legacy.feed.quoteAt=naAt+1;legacy.feed.observedAt=naAt;
+ legacy.feed.regions[1]={region:'US',rank:24,status:'found',observedAt:naAt,weight:0,price:null,change:null};
+ legacy.linked.at=naAt+1;legacy.linked.ranks.NA=24;
+ const same=advanceNative(legacy,{NA:snap(naAt,24)},naAt+500);
+ assert.equal(same.feed.fresh,false);
+ const c=advanceNative(legacy,{NA:snap(t+2*tick,24)},t+2*tick);
+ assert.equal(c.feed.fresh,true);
+ near(c.feed.long.price,legacy.feed.long.price);near(c.feed.inverse.price,legacy.feed.inverse.price);
+ assert.deepEqual(c.feed.regions.map(x=>x.weight),[.5,.5,0]);
+ assert.equal(c.feed.regions[1].price,100);
+ assert.deepEqual(c.feed.points.slice(0,-1),legacy.feed.points);
+ const d=advanceNative(c,{NA:snap(t+3*tick,20)},t+3*tick);
+ near(d.feed.long.price,c.feed.long.price); // earlier AP gain already exhausted daily cap
+ assert.ok(d.fair.targets.NA>d.fair.appliedLogs.NA);
 });

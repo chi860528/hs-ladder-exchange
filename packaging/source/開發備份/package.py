@@ -10,6 +10,10 @@ import json
 import re
 import subprocess
 import zipfile
+import sys
+import os
+sys.dont_write_bytecode = True
+from windows_launcher import make as make_launcher, verify_windows
 
 BASE = Path(__file__).resolve().parent
 RELEASE = json.loads((BASE/'release.json').read_text(encoding='utf-8'))
@@ -81,82 +85,6 @@ def inputs(pack, trade):
     require(b'test-capital.mjs' in files['回歸檢查/run.mjs'],'Missing capital regression')
     return files
 
-def launcher(zip_bytes, count):
-    # Use a single quoted argument to Node so the launcher does not depend on
-    # PowerShell, the system locale, or a separately installed ZIP utility.
-    code = r"""
-    'use strict';
-    const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto'), zlib=require('node:zlib');
-    const dest='@FOLDER@', zip=dest+'.zip';
-    let temp;
-    function check(ok,message){ if(!ok)throw new Error(message); }
-    try{
-      check(+process.versions.node.split('.')[0]>=24,'Please install Node.js 24.');
-      const stat=fs.lstatSync(zip);
-      check(stat.isFile()&&stat.size===@BYTES@,'Incorrect or incomplete ZIP.');
-      const archive=fs.readFileSync(zip);
-      check(crypto.createHash('sha256').update(archive).digest('hex')==='@HASH@','ZIP checksum mismatch. Use the original @VERSION@ ZIP.');
-      const previous=fs.lstatSync(dest,{throwIfNoEntry:false});
-      if(previous)check(previous.isDirectory(),'Invalid existing folder.');
-      else temp=fs.mkdtempSync(dest+'.extract-');
-      const root=temp||dest;
-      let count=0,p=0;
-      while(archive.readUInt32LE(p)===0x04034b50){
-        const u16=i=>archive.readUInt16LE(p+i),u32=i=>archive.readUInt32LE(p+i);
-        const start=p+30+u16(26)+u16(28),end=start+u32(18);
-        check((u16(6)===0||u16(6)===2048)&&u16(8)===8&&end<=archive.length,'Unexpected ZIP format.');
-        const name=archive.toString('utf8',p+30,p+30+u16(26)),parts=name.split('/');
-        check(parts.every(s=>s&&s!=='.'&&s!=='..'&&!s.includes('\\')&&!s.includes(':')),'Invalid entry.');
-        const data=zlib.inflateRawSync(archive.subarray(start,end),{maxOutputLength:8388608});
-        check(data.length===u32(22),'Incomplete entry.');
-        let folder=root;
-        for(const part of parts.slice(0,-1)){
-          folder=path.join(folder,part);
-          if(temp&&!fs.existsSync(folder))fs.mkdirSync(folder);
-          check(fs.lstatSync(folder).isDirectory(),'Invalid existing directory.');
-        }
-        const target=path.join(root,...parts);
-        if(temp)fs.writeFileSync(target,data,{flag:'wx'});
-        check(fs.lstatSync(target).isFile()&&fs.readFileSync(target).equals(data),'Existing files differ. Use a new folder.');
-        p=end;
-        count++;
-      }
-      check(count===@COUNT@&&archive.readUInt32LE(p)===0x02014b50,'Incomplete ZIP.');
-      if(temp){fs.renameSync(temp,dest);temp=undefined;}
-      console.log('@VERSION@ ZIP verified. All @COUNT@ entries match.');
-    }catch(e){console.error('Setup stopped: '+e.message);process.exitCode=1;}
-    finally{if(temp)fs.rmSync(temp,{force:true,recursive:true});}
-    """
-    code = ' '.join(line.strip() for line in code.splitlines() if line.strip())
-    code = (code.replace('@FOLDER@',NAME).replace('@VERSION@',VERSION).replace('@BYTES@',str(len(zip_bytes)))
-                .replace('@HASH@',digest(zip_bytes)).replace('@COUNT@',str(count)))
-    require('"' not in code and '%' not in code and len(code)<7000, 'Unsafe command-line argument')
-    cmd = r'''@echo off
-setlocal DisableDelayedExpansion
-pushd "%~dp0" || exit /b 1
-if not exist "@NAME@.zip" goto missing
-set "runner=node.exe"
-if exist "%ProgramFiles%\nodejs\node.exe" set "runner=%ProgramFiles%\nodejs\node.exe"
-echo Checking original @NAME@.zip with Node.js ...
-"%runner%" --input-type=commonjs -e "@CODE@"
-if errorlevel 1 goto fail
-if not errorlevel 0 goto fail
-if not exist "@NAME@\sync-start.mjs" goto fail
-"%runner%" "@NAME@\sync-start.mjs"
-set "result=%errorlevel%"
-popd
-pause
-exit /b %result%
-:missing
-echo Place @NAME@.zip beside this CMD and keep its original name.
-:fail
-echo Stopped. Use Node.js 24 and a new folder. Existing program files were not replaced.
-popd
-pause
-exit /b 1
-'''.replace('@NAME@',NAME).replace('@CODE@',code)
-    return cmd.replace('\n','\r\n').encode('ascii'), code
-
 def build(pack,trade,out):
     files = inputs(pack,trade)
     manifest = {'version':VERSION,'basedOn':RELEASE['baseCommit'],
@@ -175,25 +103,20 @@ def build(pack,trade,out):
         with zipfile.ZipFile(archive) as check:
             require(check.testzip() is None and check.namelist()==list(files),'ZIP layout error')
         payload=archive.read_bytes()
-        cmd,code=launcher(payload,len(files))
-        run=['node','--input-type=commonjs','-e',code]
-        # Exercise first run, re-opening and a modified installation with the exact
-        # JavaScript embedded in the CMD. Never access the desktop ledger.
-        for _ in range(2):
-            subprocess.run(run,cwd=root,check=True,capture_output=True)
+        launcher_path=root/START
+        make_launcher(archive,launcher_path)
+        cmd=launcher_path.read_bytes()
+        # All platforms verify exact extraction and the Node entry point.
+        # The Windows job additionally executes the *actual* shipped CMD,
+        # including repeated extraction and both tamper-refusal paths.
         extracted=root/NAME
+        with zipfile.ZipFile(archive) as check:
+            check.extractall(extracted)
         for n,data in files.items():
-            require((extracted/n).read_bytes()==data,'Node extraction differs: '+n)
+            require((extracted/n).read_bytes()==data,'Extraction differs: '+n)
         subprocess.run(['node','sync-start.mjs','--verify-only'],cwd=extracted,check=True)
-        sentinel=extracted/'sync-start.mjs'
-        sentinel.write_bytes(b'// test modification')
-        r=subprocess.run(run,cwd=root,capture_output=True)
-        require(r.returncode!=0 and sentinel.read_bytes()==b'// test modification','Modified file overwritten')
-        damaged=bytearray(payload)
-        damaged[len(damaged)//2]^=1
-        archive.write_bytes(damaged)
-        r=subprocess.run(run,cwd=root,capture_output=True)
-        require(r.returncode!=0 and b'checksum mismatch' in r.stderr,'Bad archive was not refused')
+        if os.name == 'nt':
+            verify_windows(archive, launcher_path)
     (pack/MANIFEST).write_bytes(files[MANIFEST])
     out.mkdir(parents=True,exist_ok=True)
     (out/(NAME+'.zip')).write_bytes(payload)

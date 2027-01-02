@@ -63,12 +63,23 @@ test('both known pages pinned every cycle while the rotating search stays bounde
  }
 });
 
-test('nonpricing observation alone cannot produce a quote, nor block a later AP observation',()=>{
- let a=advanceProducts(SEED,initial(),all(jan),jan);
- let b=advanceProducts(SEED,a,{NA:{...all(jan+1).AP}},jan+1);
- for(const k of three){assert.equal(b.products[k].status,'stale');assert.equal(b.products[k].history.length,1)}
- let c=advanceProducts(SEED,b,all(jan+2),jan+2);
- for(const k of three)assert.equal(c.products[k].status,'active');
+test('fresh newly verified server alone admits a neutral anchor without changing the locked ETF selection',()=>{
+ const a=advanceProducts(SEED,initial(),all(jan),jan);
+ const b=advanceProducts(SEED,a,{NA:{...all(jan+1).AP}},jan+1);
+ for(const k of three){
+  assert.equal(b.products[k].price,a.products[k].price);
+  assert.equal(b.products[k].history.length,2);
+  assert.deepEqual(b.products[k].history[0],a.products[k].history[0]);
+ }
+ for(const k of ['JS5','SHAXY']){
+  assert.deepEqual(b.products[k].fair.eligible,['AP','NA']);
+  assert.equal(b.products[k].status,'partial');
+ }
+ assert.deepEqual(b.products.TW10.constituents.map(c=>c.id),a.products.TW10.constituents.map(c=>c.id));
+ assert.ok(b.products.TW10.constituents.every(c=>c.fair.eligible.includes('NA')));
+ const c=advanceProducts(SEED,b,all(jan+2),jan+2);
+ for(const k of three)assert.equal(c.products[k].price,b.products[k].price);
+ for(const k of ['JS5','SHAXY'])assert.equal(c.products[k].status,'partial');
 });
 
 test('TW10 accepts a verified deep-page candidate, repairs a legacy wrong-month selection',()=>{

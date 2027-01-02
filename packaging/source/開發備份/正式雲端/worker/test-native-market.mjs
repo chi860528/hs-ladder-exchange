@@ -82,6 +82,20 @@ try{
  assert.equal((await book('NAGI2')).reference,null);
  summary.linked.listing.initialPrice=54.08;
  assert.equal((await book('JS5')).reference.priceCents,10038);
+ // New region membership is retained when one board is missing. Partial
+ // individual quotes require a current weighted observation; forged/stale ones do not trade.
+ const oldPart=structuredClone(products),partial=products.products.JS5;
+ partial.status='partial';partial.pricingServers=['AP','NA'];
+ partial.regions={AP:{rank:90,season:159,at,status:'active'},NA:{rank:73,season:159,at:at-100,status:'unobserved'}};
+ partial.ladderAt=at;partial.asOf=at;products.ladderAt=at;
+ assert.equal((await book('JS5')).reference.priceCents,10038);
+ for(const change of [p=>p.regions.AP.status='unobserved',p=>p.regions.AP.at=now-720001,p=>p.regions.AP.season=158,p=>p.pricingServers=['AP','AP'],p=>p.regions.AP.rank=null]){
+  const before=structuredClone(partial);change(partial);
+  assert.equal((await book('JS5')).reference,null);
+  for(const k of Object.keys(partial))delete partial[k];Object.assign(partial,before);
+ }
+ delete products.ladderAt;products.products=oldPart.products;
+
  calls=[];
  const view=await request('paper/account',{authorized:true});
  assert.deepEqual(view.products.slice(0,4).map(x=>x.cents),[10341,9659,5555,10038]);

@@ -18,11 +18,11 @@ for(const compose of [composeRegional,composeRegionalFair]){
  assert.deepEqual(confirmed.includedRegions,["AP","US"]);
 
  // A verified AP page without this player's rank still supplies seasonHint.
- // Fixed monthly weights remain intact in fair pricing, with US as the source.
+ // Current-season weights include only the verified US rank.
  const noRank=compose(state,{US},{now,seasonHint:160});
  assert.equal(noRank.season,160);
  assert.equal(noRank.primaryRegion,"US");
- assert.deepEqual(noRank.includedRegions,compose===composeRegional?["US"]:["AP","US"]);
+ assert.deepEqual(noRank.includedRegions,["US"]);
  assert.equal(noRank.isFallback,false);
 
  const usOnly=newRegions();

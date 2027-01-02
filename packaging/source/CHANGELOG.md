@@ -1,3 +1,7 @@
+# V34.2.0 (2027-01-02)
+
+- Approved immediate equal-weight admission of verified current-season regions without price jumps. Existing earned returns, daily cap, monthly settlement and historical records remain intact. Regional pricing and user-facing descriptions share the same logic across products.
+
 # V34.1.2 (2027-01-02)
 
 - FIX: atomic replay-safe day-trade receipt and position writes; competing requests must not mutate a denied order.

@@ -70,4 +70,4 @@ jobs:
           archives=("$RUNNER_TEMP/hs-linux-release"/HS-Exchange-V*.zip)
           test "${#archives[@]}" -eq 1
           version=$(node -p "require('./release.json').version.replaceAll('.','')")
-          python scripts/windows-launcher.py "${archives[0]}" "$RUNNER_TEMP/hs-linux-release/Start-V${version}-Node-Fix1.cmd" --verify-windows
+          python scripts/windows-launcher.py "${archives[0]}" "$RUNNER_TEMP/hs-linux-release/Start-V${version}-Node.cmd" --verify-windows

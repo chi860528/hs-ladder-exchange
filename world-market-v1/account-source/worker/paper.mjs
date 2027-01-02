@@ -190,6 +190,22 @@ function paperListedQuote(s,p,symbol,now){
     (product&&p.asOf!==p.at))throw Error('invalid ladder clock');
  return {...q,validUntil:at+ttl};
 }
+// A currently observed subset of an admitted individual stock cohort still
+// has a genuine quote. Only explicit season, priced roster, fresh rank and
+// synchronized ladder-clock evidence qualify; an entirely missing book does not.
+function paperVerifiedPartialStock(snapshot,p,now){
+ if(p?.status!=='partial'||p.symbol==='TW10'||!Array.isArray(p.pricingServers)||
+    p.pricingServers.length<2||p.pricingServers.length>3||
+    new Set(p.pricingServers).size!==p.pricingServers.length||
+    p.pricingServers.some(s=>!['AP','NA','EU'].includes(s))||
+    p.quoteSeason!==paperSeasonFloor(now)||!p.regions||typeof p.regions!=='object'||Array.isArray(p.regions))return false;
+ const ttl=marketRules.quoteAge(p.symbol),ladderAt=paperLadderAt(snapshot,p,now,ttl);
+ if(ladderAt===null)return false;
+ const live=p.pricingServers.map(s=>p.regions[s]).filter(r=>r?.status==='active');
+ return live.length>0&&live.length<p.pricingServers.length&&live.every(r=>
+   r.season===p.quoteSeason&&Number.isSafeInteger(r.rank)&&r.rank>0&&
+   paperCurrentMark(r.at,r.season,now)&&paperValidTime(r.at,now,ttl)&&r.at<=ladderAt);
+}
 async function paperQuote(env,symbol,now,snapshot={}){
  if(!PAPER_SYMBOLS.includes(symbol))throw paperIssue('商品不在模擬清單');
  if(now<PAPER_OPEN)throw paperIssue('台北時間 1 月 1 日正式開市後才開放模擬交易',409);
@@ -197,7 +213,7 @@ async function paperQuote(env,symbol,now,snapshot={}){
   if(PAPER_NEW_SYMBOLS.includes(symbol)){
    snapshot.products??=readGlobalProducts(env);
    const s=await snapshot.products,p=s.products?.[symbol],l=p?.listing;
-   if(p?.symbol!==symbol||!paperCurrentMark(p.at,paperSourceSeason(s,p,symbol,now),now)||p.phase!=='listed'||p.status!=='active'||typeof l?.seriesId!=='string'||!l.seriesId.startsWith(symbol+':')||l.initialPrice!==marketRules.ipo[symbol]/100||!Number.isSafeInteger(l.season)||l.season<159||!paperValidTime(l.at,now,Number.MAX_SAFE_INTEGER)||!paperValidTime(s.asOf,now,marketRules.quoteAge(symbol))||!paperValidTime(p.at,now,marketRules.quoteAge(symbol))||p.at>s.asOf||l.at>p.at)throw Error();
+   if(p?.symbol!==symbol||!paperCurrentMark(p.at,paperSourceSeason(s,p,symbol,now),now)||p.phase!=='listed'||(p.status!=='active'&&!paperVerifiedPartialStock(s,p,now))||typeof l?.seriesId!=='string'||!l.seriesId.startsWith(symbol+':')||l.initialPrice!==marketRules.ipo[symbol]/100||!Number.isSafeInteger(l.season)||l.season<159||!paperValidTime(l.at,now,Number.MAX_SAFE_INTEGER)||!paperValidTime(s.asOf,now,marketRules.quoteAge(symbol))||!paperValidTime(p.at,now,marketRules.quoteAge(symbol))||p.at>s.asOf||l.at>p.at)throw Error();
    return paperListedQuote(s,p,symbol,now);
   }
   if(symbol==='NAGI2'){

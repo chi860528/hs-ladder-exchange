@@ -116,8 +116,8 @@ function stepStock(p,incoming,at,support){
   p.listing={at,season:Math.min(...Object.values(accepted).map(r=>r.season)),initialPrice:100,seriesId:p.symbol+':'+at,price:100};
   p.prevClose=100;p.fair=startFair({price:100,at,observations:accepted});
  }else p.fair=stepFair(p.fair,accepted,at);
- // A newly seen region can be observed before it receives any monthly weight.
- // Its absence must not halt the actual pricing regions, nor can it trade alone.
+ // Admission is neutral and immediate; missing observations carry the
+ // last verified eligible server contribution without inventing ranks.
  const active=p.fair.eligible.filter(s=>accepted[s]);
  if(!active.length){p.status='stale';return p}
  const last=p.history.at(-1)?.at??p.listing.at;
