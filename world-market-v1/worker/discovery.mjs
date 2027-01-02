@@ -1,6 +1,6 @@
 import {SER,reconcileRoster,readIndices} from './engine.mjs';
 import {minimumSeason} from './season.mjs';
-import {marketByCountry,norm} from './classification.mjs';
+import {marketByCountry,norm,identityCollisions} from './classification.mjs';
 import {flags} from './flag-evidence.mjs';
 import {releaseVersion} from './version.mjs';
 
@@ -33,7 +33,7 @@ function matching(roster){
 // Keep one compact top-200 snapshot per realm. Names below the cutoff are
 // used only to detect collisions and never become review candidates.
 function observe(base,raw,at){
- const saved=base.state.discovery?.boards,boards={},counts=new Map();
+ const saved=base.state.discovery?.boards,boards={},identity=identityCollisions();
  for(const s of SER){
   const x=raw[s],old=saved?.[s],floor=Math.max(minimumSeason(at),base.state.regionSeasons[s]||0,old?.season||0);
   if(!complete(x,at,floor,Math.max(old?.at||0,base.state.regionObservations?.[s]?.at||0))){
@@ -42,18 +42,21 @@ function observe(base,raw,at){
   const same=old?.season===x.season,prior=new Map(same?old.rows.map(([n,,first])=>[n,first]):[]);
   const rows=[];
   for(const r of x.rows){
-   const n=norm(r.name);counts.set(n,(counts.get(n)||0)+1);
+   identity.observe(s,r.name);
    if(r.rank<=LIMIT)rows.push([r.name,r.rank,prior.get(r.name)||x.at]);
   }
   rows.sort((a,b)=>a[1]-b[1]);
   boards[s]={valid:true,season:x.season,at:x.at,rows,count:rows.length};
  }
- for(const b of Object.values(boards))if(b.valid)for(const row of b.rows)if(counts.get(norm(row[0]))>1)row[3]=1;
+ for(const [s,b] of Object.entries(boards))if(b.valid)for(const row of b.rows){
+  if(identity.ambiguous(s,row[0]))row[3]=1;
+  if(identity.local(s,row[0]))row[4]=1;
+ }
  return {at,boards,added:0};
 }
 
 function assess(row,book,sources,full,now){
- const {server,season,name,ambiguous}=row,key=norm(name);
+ const {server,season,name,ambiguous,localConflict}=row,key=norm(name);
  const current=book.current.get(key),retired=book.retired.get(key);
  const result=(status,reason,country=null,market=null,id=null)=>({status,reason,country,market,id});
  if(retired?.length)return result('retired','已封存，僅可由管理員恢復',null,null,retired[0].id);
@@ -62,13 +65,12 @@ function assess(row,book,sources,full,now){
   if(current.length!==1)return result('conflict','與多個在冊成分同名，無法確認身分');
   if(m.lookup!==name)return result('conflict','與在冊名稱相似，但官方 ID 不完全相符',null,null,m.id);
   if(m.identityPolicy)return result('conflict','在冊成分已有個別身分辨識規則',null,null,m.id);
-  if(m.verifiedServers&&!m.verifiedServers.includes(server))
-   return result('conflict','同名成分僅核定於 '+m.verifiedServers.join('、')+'，未核定此服',null,null,m.id);
+  if(localConflict)return result('conflict','此服出現複數相同 ID，暫停辨識',null,null,m.id);
   const auto=m.classificationSource==='HSGuru 國旗自動匡列'||m.classificationSource==='工作室旗幟自動匡列';
   return result(auto?'auto':'member',m.classificationSource||'原核定名冊',m.country??m.regionMarker,m.market,m.id);
  }
  if(ambiguous)return result('conflict','榜單有同名或近似 ID，不自動合併');
- const matches=sources.filter(f=>f.season===season&&f.server===server&&f.name===name&&Number.isSafeInteger(f.at)&&f.at<=now);
+ const matches=sources.filter(f=>f.season===season&&f.name===name&&Number.isSafeInteger(f.at)&&f.at<=now);
  if(!matches.length)return result('pending','本季此服沒有可核對的國旗紀錄');
  const countries=new Set(matches.map(f=>f.country));
  if(countries.size!==1)return result('conflict','國旗來源不一致（'+[...countries].join('、')+'）');
@@ -99,8 +101,8 @@ export function discoveryView(d,roster,now=Date.now(),evidence=flags){
   // Legacy boards retained only the count of skipped ranks. Never infer IDs.
   if(fresh){validCount++;scanned+=count;unavailableSkipped+=Math.max(0,count-b.rows.length)}
   regions[server]={valid:fresh,at:b?.at??null,season:b?.season??null,count:fresh?count:null};
-  for(const [name,rank,firstAt,dup] of b?.rows||[]){
-   const row={server,season:b.season,rank,name,firstAt,at:b.at,fresh,isNew:fresh&&firstAt===b.at,ambiguous:!!dup};
+  for(const [name,rank,firstAt,dup,localDup] of b?.rows||[]){
+   const row={server,season:b.season,rank,name,firstAt,at:b.at,fresh,isNew:fresh&&firstAt===b.at,ambiguous:!!dup,localConflict:!!localDup};
    const result=assess(row,book,sources,full,now);
    if(['pending','conflict','outside'].includes(result.status)){
     if(fresh)skippedRows.push(reviewRow(row,result,book,full));
@@ -132,17 +134,18 @@ export function discover(base,raw,at,evidence=flags){
  }
  const unchanged={...base,discovery};
  if(view.status!=='recent'||new Set(SER.map(s=>view.regions[s].season)).size!==1)return unchanged;
- const members=[...base.roster.members],added=[];
+ const members=[...base.roster.members],added=[],known=new Set(members.flatMap(m=>[norm(m.lookup),norm(m.name)]));
  for(const row of view.rows){
-  if(row.status!=='waiting'||members.length>=600)continue;
+  if(row.status!=='waiting'||members.length>=600||known.has(norm(row.name)))continue;
   const {name,country,market,server,rank,season}=row;
   if(!Object.hasOwn(base.seed.markets,market))continue;
-  const f=[...evidence,...(base.roster.flagEvidence||[])].find(x=>x.name===name&&x.server===server&&x.season===season&&x.country===country&&x.at<=at);
+  const f=[...evidence,...(base.roster.flagEvidence||[])].find(x=>x.name===name&&x.season===season&&x.country===country&&x.at<=at);
   if(!f)continue;
   const id='A-'+crypto.randomUUID().replaceAll('-','');
   const classificationSource=f.manual?'工作室旗幟自動匡列':'HSGuru 國旗自動匡列';
-  members.push({id,name,lookup:name,country,market,type:'rank',classificationSource,sourceFlags:[country],verifiedServers:[server],
+  members.push({id,name,lookup:name,country,market,type:'rank',classificationSource,sourceFlags:[country],
     ranks:{},sourceAt:{},identityPolicy:null,detectedAt:at,flagAt:f.at});
+  known.add(norm(name));
   added.push({id,name,country,market,server,rank,season,flagAt:f.at,source:classificationSource});
  }
  if(!added.length)return unchanged;

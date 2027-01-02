@@ -93,11 +93,42 @@ test('top 200 ceiling, duplicates, archived names, manual override, cross-server
  const manual=evaluateOperation({op:'update',id:m.id,name:'Love',country:'JP',market:'JPMI',reason:'Owner corrected'},a,t);
  assert.equal(discoveryView(discover(manual,raw(),t).discovery,manual.roster,t).rows[4].country,'JP');
 });
-test('same approved name on a different server never changes an automatically added member or ETF identity',()=>{
- const {c,next}=prepare(),newTime=t+300000,snap={...raw(newTime),NA:board(['Love'],newTime)};
- const state=advance(c.seed,next,snap,null,newTime,{formalOpen:true,fairness:true});
- const m=state.members[c.seed.members.findIndex(m=>m.lookup==='Love')];
- assert.ok(m.regions.AP);assert.equal(m.regions.NA,undefined);
+test('legacy realm approval never restricts an existing player; new server joins neutrally and remains one constituent',()=>{
+ const {c,next}=prepare(),newTime=t+300000;
+ const i=c.seed.members.findIndex(m=>m.lookup==='Love'),spec=c.seed.members[i];
+ // Reproduce persisted V34.2.x roster, including its old realm-only metadata.
+ const members=c.seed.members.map(m=>m===spec?{...m,verifiedServers:['AP']}:m);
+ const seed={...c.seed,members},roster={...c.roster,members};
+ const snap={...raw(newTime),NA:board([...Array.from({length:22},(_,i)=>'NA filler '+i),'Love'],newTime)};
+ const d=discover({...c,seed,roster,state:next},snap,newTime);
+ const state=advance(seed,next,snap,null,newTime,{formalOpen:true,fairness:true}),m=state.members[i];
+ assert.equal(d.roster.members.length,roster.members.length);
+ assert.equal(d.roster.members.filter(m=>m.lookup==='Love').length,1);
+ assert.equal(m.id,spec.id);assert.equal(m.regions.NA.rank,23);
+ assert.deepEqual(m.fair.eligible,['AP','NA']);assert.equal(m.value,next.members[i].value);
+ assert.ok(discoveryView(d.discovery,d.roster,newTime).rows.some(r=>r.server==='NA'&&r.id===spec.id));
+ assert.equal(readIndices(seed,state).THMI.count,readIndices(seed,next).THMI.count);
+ const following=newTime+300000,move={...raw(following),NA:board([...Array.from({length:19},(_,i)=>'NA filler '+i),'Love'],following),EU:board(['Love'],following)};
+ const n=advance(seed,state,move,null,following,{formalOpen:true,fairness:true}).members[i];
+ assert.deepEqual(n.fair.eligible,['AP','NA','EU']);assert.ok(n.value>m.value);
+ // Genuine same-realm collision is rejected; it cannot change the last verified contribution.
+ const badTime=following+300000,bad={...raw(badTime),NA:board(['Love','Love'],badTime)};
+ const badNext=advance(seed,{...state,members:state.members},bad,null,badTime,{formalOpen:true,fairness:true}).members[i];
+ assert.equal(badNext.regions.NA.rank,23);assert.equal(badNext.regions.NA.status,'identity-ambiguous');
+ const badScan=discover({...c,seed,roster,state},bad,badTime);
+ assert.ok(discoveryView(badScan.discovery,roster,badTime).skippedRows.some(r=>r.server==='NA'&&r.name==='Love'&&r.localConflict&&!r.canApprove));
+});
+test('one new exact ID in two realms is admitted once using consistent flag evidence; cross-realm flag disagreement stays reviewable',()=>{
+ const b=before(),name='RealmExplorer',snap={AP:board([name]),NA:board([name]),EU:board([])};
+ const evidence=[{name,server:'AP',country:'TW',season:159,at:t},{name,server:'NA',country:'TW',season:159,at:t}];
+ const d=discover(b,snap,t,evidence),v=discoveryView(d.discovery,d.roster,t,evidence);
+ assert.equal(d.discovery.added,1);assert.equal(d.roster.members.filter(m=>m.lookup===name).length,1);
+ assert.equal(v.rows.filter(r=>r.name===name&&r.status==='auto').length,2);
+ const next=advance(d.seed,d.state,snap,null,t,{formalOpen:true,fairness:true});
+ const m=next.members.find(m=>m.id===d.roster.members.at(-1).id);
+ assert.deepEqual(m.fair.eligible,['AP','NA']);assert.equal(m.value,100);
+ const conflicting=[evidence[0],{...evidence[1],country:'JP'}],bad=discover(b,snap,t,conflicting);
+ assert.equal(bad.discovery.added,0);assert.ok(discoveryView(bad.discovery,bad.roster,t,conflicting).skippedRows.every(r=>r.status==='conflict'));
 });
 test('monthly transition never copies last-month flags or stale rows into the new observation',()=>{
  const newTime=Date.parse('2027-02-01T01:00:00+08:00'),d=discover(before(),{AP:board(names,newTime,160),NA:board([],newTime,160),EU:board([],newTime,160)},newTime);
@@ -179,7 +210,7 @@ test('legacy count-only scans do not invent IDs and are replaced by the next ful
  assert.equal(fresh.unavailableSkipped,0);assert.equal(fresh.skippedRows.length,fresh.skipped);
 });
 
-test('105 scanned, 85 skipped: private review, index-neutral confirmation and server-bound membership on next poll',async ctx=>{
+test('105 scanned, 85 skipped: private review, index-neutral confirmation and cross-realm membership on next poll',async ctx=>{
  const {db,env}=fixture();ctx.after(()=>db.close());
  let now=t;ctx.mock.method(Date,'now',()=>now);
  const unknown=Array.from({length:85},(_,i)=>'ReviewOnly'+i);
@@ -221,14 +252,15 @@ test('105 scanned, 85 skipped: private review, index-neutral confirmation and se
  assert.equal(reloaded.audit[0].memberAfter.classificationSource,'工作室人工核定');
  for(const m of reloaded.markets)assert.ok(Math.abs(m.level-snapshot.markets.find(x=>x.symbol===m.symbol).level)<1e-7);
 
- // A same-name account in another region must not inherit the approved region's classification.
+ // Exact ID in another region inherits the player, not a duplicate constituent.
  now+=300000;lists.US.push(row.name);assert.ok(await poll(env));
  const context=await loadMarketContext(env),member=context.roster.members.find(m=>m.id===operation.id);
- assert.deepEqual(member.verifiedServers,['EU']);assert.equal(member.country,'TW');assert.equal(member.market,'THMI');
+ assert.equal(member.verifiedServers,undefined);assert.equal(member.country,'TW');assert.equal(member.market,'THMI');
  const ranks=context.state.members.find(m=>m.id===member.id).regions;
- assert.equal(ranks.EU.rank,7);assert.equal(ranks.NA,undefined);
+ assert.equal(ranks.EU.rank,7);assert.equal(ranks.NA.rank,1);
  const later=(await read()).discovery;
- assert.ok(later.skippedRows.some(r=>r.server==='NA'&&r.name===row.name&&r.status==='conflict'&&!r.canApprove));
+ assert.ok(later.rows.some(r=>r.server==='NA'&&r.name===row.name&&r.id===member.id));
+ assert.ok(!later.skippedRows.some(r=>r.server==='NA'&&r.name===row.name));
  assert.ok(later.rows.some(r=>r.server==='EU'&&r.id===member.id));
 });
 

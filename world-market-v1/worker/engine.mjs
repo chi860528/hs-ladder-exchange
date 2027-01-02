@@ -45,7 +45,6 @@ export function initialize(seed){
  return state;
 }
 function pickRank(spec,reg,snap,server){
- if(spec.verifiedServers&&!spec.verifiedServers.includes(server))return {reason:'identity-unconfirmed'};
  const candidates=snap.byName.get(spec.lookup)||[];
  if(spec.identityPolicy){
   if(server!=='AP')return {reason:'identity-unconfirmed'};

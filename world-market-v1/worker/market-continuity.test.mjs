@@ -64,8 +64,9 @@ test('both known pages pinned every cycle while the rotating search stays bounde
 });
 
 test('fresh newly verified server alone admits a neutral anchor without changing the locked ETF selection',()=>{
- const a=advanceProducts(SEED,initial(),all(jan),jan);
- const b=advanceProducts(SEED,a,{NA:{...all(jan+1).AP}},jan+1);
+ const legacySeed={...SEED,members:SEED.members.map(m=>({...m,verifiedServers:['AP']}))};
+ const a=advanceProducts(legacySeed,initial(),all(jan),jan);
+ const b=advanceProducts(legacySeed,a,{NA:{...all(jan+1).AP}},jan+1);
  for(const k of three){
   assert.equal(b.products[k].price,a.products[k].price);
   assert.equal(b.products[k].history.length,2);
@@ -77,7 +78,7 @@ test('fresh newly verified server alone admits a neutral anchor without changing
  }
  assert.deepEqual(b.products.TW10.constituents.map(c=>c.id),a.products.TW10.constituents.map(c=>c.id));
  assert.ok(b.products.TW10.constituents.every(c=>c.fair.eligible.includes('NA')));
- const c=advanceProducts(SEED,b,all(jan+2),jan+2);
+ const c=advanceProducts(legacySeed,b,all(jan+2),jan+2);
  for(const k of three)assert.equal(c.products[k].price,b.products[k].price);
  for(const k of ['JS5','SHAXY'])assert.equal(c.products[k].status,'partial');
 });
