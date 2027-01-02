@@ -107,7 +107,9 @@ test('regional capture disclosure and held linked rank markers remain truthful d
  const s=await(await handler.fetch(new Request('https://test.example/'),{},null)).text();
  assert.match(s,/三服資料狀態/);
  assert.match(s,/regionObservations/);
- assert.match(s,/r\.season===data\.regionSeasons\[s\]/);
+ assert.match(s,/regionSeasons:data\.regionSeasons/);
+ assert.match(s,/r\.season===context\.regionSeasons\[s\]/);
+ assert.match(s,/constituentTable\.isCurrentRank\(m,s,context\)/);
  assert.match(s,/比較觀測（非正2曝險）/);
 });
 test('paused index does not show zero change as an actual session return and empty market clears moving averages',async()=>{

@@ -1,3 +1,7 @@
+# V34.4.0 (2027-01-02)
+
+- Constituent observation table: numerical rank and baseline-return sorting, filters by rank server/count and status, high/low and visible totals, accessible column buttons and mobile controls. Current ranks first, retained ranks next, missing last in either direction; no price or accounting changes.
+
 # V34.3.0 (2027-01-02)
 
 - Players belong to a nationality-based market, not a rank server. Remove realm-only roster authorization. Exact IDs can join AP, NA, EU with immediate equal weights and neutral admission. Existing stable IDs, monthly ETF membership, old prices and historical audit remain unchanged.

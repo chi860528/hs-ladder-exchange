@@ -2,6 +2,7 @@ import {buildTicker} from "./全球行情/worker/build-ticker.mjs"
 // Development tool only. Creates standalone assets without a browser loader.
 // Run "node render.mjs --check" to detect a stale or hand-edited result.
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
+import {createConstituentTable} from './全球行情/worker/constituent-table.mjs'
 import {createMarketRules, marketRules} from './全球行情/worker/market-rules.mjs'
 const path = name => new URL(name,import.meta.url)
 const read = name => readFileSync(path(name),'utf8')
@@ -20,6 +21,7 @@ function emit(file, contents) {
 const rules = 'const marketRules = (' + createMarketRules.toString() + ')();'
 function render(source) {
   const result = source.replaceAll('{{version}}', version)
+    .replaceAll('/*@constituentTable*/', () => 'const constituentTable = (' + createConstituentTable.toString() + ')();')
     .replaceAll('/*@stockCards*/', () => read('templates/stock-directory.js.txt'))
     .replaceAll('/*@stockStyles*/', () => read('templates/stock-directory.css'))
     .replaceAll('/*@capitalStrip*/', () => read('templates/capital-strip.js.txt'))
